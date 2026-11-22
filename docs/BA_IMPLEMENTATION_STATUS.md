@@ -1,75 +1,126 @@
 # BA — Estado de Implementação e Evidências
 
 **Atualizado em:** 2026-11-22  
-**Finalidade:** separar o estado verificável do projeto da arquitetura pretendida.  
-**Importante:** este arquivo descreve o estado conhecido a partir do trabalho de desenvolvimento reportado; não substitui uma nova execução de testes nem uma auditoria do checkout local.
+**Finalidade:** registrar o estado verificável do projeto, separando arquitetura-alvo, implementação, validação e integração.  
+**Regra:** branches e PRs não equivalem a código integrado na `main`. Resultados de CI não substituem validação física no hardware-alvo.
 
-## 1. Estado do repositório e branches
+## 1. Estado da linha principal
 
-A branch de desenvolvimento reportada para a integração de feedback alostático é `feature/ba-allostatic-resource-feedback-v1`, com HEAD conhecido `0c677125dc04bb60f07d4ce672948384e2bc6620`. Esse estado foi reportado como integrado e sincronizado com seu upstream em conversas de desenvolvimento, mas deve ser confirmado localmente antes de novas alterações.
+- Branch padrão: `main`.
+- HEAD auditado: `9b7cfda7152c73fc09e78fe8d5b8fd469eaa0c3b`.
+- A `main` contém a identidade, a visão arquitetural, o roadmap e o estado do projeto.
+- Os módulos BA Core descritos abaixo permanecem em branches de desenvolvimento e PRs empilhadas; não foram integrados à `main`.
 
-A branch `main` estava desatualizada no momento desta atualização documental. Esta atualização registra a visão e o roadmap na `main`; **não faz merge de código da branch de desenvolvimento**. Portanto, a presença desta documentação na main não significa que os módulos descritos estejam presentes ou executáveis nela.
+A atualização documental da `main` não importa código da antiga linha de integração AILocal/K.BA. A separação entre o substrato desenvolvimental BA e um eventual runtime operacional K.BA deve ser preservada.
 
-## 2. Capacidades implementadas na linha de desenvolvimento reportada
+## 2. Linha de desenvolvimento BA Core
 
-A linha de desenvolvimento da Phase 5.2 inclui, conforme registros de implementação e testes:
+Branch mais avançada auditada:
 
-- contratos de telemetria com identidade da métrica, unidade, status, provider/device, domínio temporal, tick monotônico, resolução, confiança e frescor;
-- validação de observações e distinção entre valores medidos, estimados, ausentes e obsoletos;
-- provider Linux read-only para observações de memória de processo/cgroup e pressão de memória;
-- cálculo consultivo de orçamento de memória cgroup, distinguindo limites hard e soft;
-- feedback de recursos com estados Available, Pressure, Scarcity e Unknown;
-- integração do feedback consultivo com Allostasis, incluindo escala de adaptação, fail-closed e atualização atômica;
-- probes de diagnóstico que coletam e exibem dados sem alterar limites do sistema operacional;
-- testes unitários e de integração para contratos, cenários de pressão/escassez, evidência ausente e atomicidade.
+- Branch: `feature/ba-allostatic-resource-feedback-v1`
+- HEAD: `0c677125dc04bb60f07d4ce672948384e2bc6620`
+- Ancestral imediato: HEAD `a659babed4ff1e13c4eb396e691385300d96e31f` da PR #59.
+- A branch atual contém seis commits adicionais sobre esse HEAD.
 
-## 3. Evidências e limites conhecidos
+A linha de desenvolvimento inclui:
 
-Resultados reportados para a linha de desenvolvimento:
-- formatação Rust validada com `cargo fmt`;
-- Clippy executado com `-D warnings` sem warnings na execução reportada;
-- verificações de diff reportadas sem problemas;
-- testes unitários, de integração e exemplos executados com sucesso em uma execução reportada.
+- contratos tipados de telemetria com métrica, unidade, escopo, provider, device, status, timestamp monotônico, clock domain, resolução, confiança e limite de frescor;
+- providers Linux read-only para procfs, hwmon, memória de processo e cgroup v2;
+- Self-Model construído a partir de batches validados;
+- composição entre providers preservando proveniência e domínios temporais independentes;
+- orçamento consultivo de memória cgroup, mantendo separados o limite hard `memory.max` e o limiar soft `memory.high`;
+- feedback de recursos `Available`, `Pressure`, `Scarcity` e `Unknown`;
+- integração explícita de `AllostasisSystem::step_with_resource_feedback`, que aplica uma escala limitada à taxa de adaptação e preserva a atualização atômica das regiões.
 
-Os totais exatos de testes variaram entre registros de execução e precisam ser confirmados no checkout atual. Este documento deliberadamente não fixa uma contagem como resultado atual.
+O feedback continua `AdvisoryOnly`. Não há mutação de cgroups, quotas, scheduler, firmware ou hardware.
 
-Observação real reportada no ambiente Linux: o cgroup consultado não apresentava limites finitos de memória `memory.max` e `memory.high`. O feedback resultante foi `Unknown(HardLimitUnbounded)`, com escala adaptativa zero. Isso é comportamento conservador esperado; limite unbounded não significa memória ilimitada nem autoriza inferir capacidade irrestrita.
+## 3. PRs e integração
 
-## 4. Limites funcionais atuais
+A cadeia relevante auditada está aberta e em Draft:
 
-As capacidades acima não demonstram, por si só:
-- um ciclo adaptativo contínuo em produção;
-- atuação autônoma sobre quotas ou limites do sistema operacional;
-- aprendizagem cumulativa de longo prazo;
-- memória autobiográfica completa;
+| PR | Escopo | Estado |
+|---|---|---|
+| [#55](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/55) | Phase 5.1 — Self-Model e metabolismo | Draft |
+| [#56](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/56) | Telemetria Linux de processo/cgroup | Draft |
+| [#57](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/57) | Correção de traversal cgroup v2 | Draft |
+| [#58](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/58) | Composição Self-Model entre providers | Draft |
+| [#59](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/59) | Orçamento consultivo de memória cgroup | Draft |
+| [#60](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/60) | Feedback de recursos integrado à alostase | Draft |
+
+A PR #60 tem como base a branch da PR #59 e não foi mesclada. A PR #60 altera três arquivos, adicionando o módulo de feedback e integrando-o ao controlador alostático.
+
+### Dependência de integração anterior
+
+A cadeia BA Core deriva da linha `integration/unified-architecture-v1`, associada à PR [#14](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/14). Essa PR continua Draft, contém 505 commits e 232 arquivos alterados, e sua base registrada é o commit `ad72555741c0ea40c2ae5c35ce8103993cd5a664`.
+
+A `main` atual está no commit `9b7cfda7152c73fc09e78fe8d5b8fd469eaa0c3b`, quatro commits à frente daquela base. A PR documental [#53](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/53) também permanece Draft e parte da mesma base antiga.
+
+**Consequência:** não realizar merge indiscriminado da PR #14 nem de branches empilhadas. A integração exige revisão da fronteira BA Core/K.BA, reconciliação com a documentação atual da `main`, revisão do diff e validação de cada dependência. O estado de desenvolvimento não deve ser promovido à `main` apenas por estar vários commits à frente.
+
+## 4. Evidências de validação
+
+### PR #59 — HEAD `a659babed4ff1e13c4eb396e691385300d96e31f`
+
+Os workflows GitHub Actions reportaram sucesso para BA Core e Tests. O código inclui fixture de filesystem que percorre o provider cgroup Linux, resolve limites finitos de ancestrais, compõe o Self-Model e calcula o orçamento consultivo.
+
+### PR #60 — HEAD `0c677125dc04bb60f07d4ce672948384e2bc6620`
+
+Os workflows foram executados no HEAD exato e concluíram com sucesso:
+
+- BA Core: formatação Rust, Clippy com `-D warnings` e `cargo test --all-targets`.
+- Tests: lint e testes Python; formatação, Clippy e testes do runtime K.BA em Rust.
+
+Execuções:
+- [BA Core](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/actions/runs/45032816561)
+- [Tests](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/actions/runs/45032816658)
+
+Esses resultados comprovam a CI no HEAD indicado. Não comprovam, por si só, comportamento em todos os hosts nem limites cgroup finitos no hardware-alvo.
+
+### Evidência no host
+
+O host Linux anteriormente consultado expôs `memory.max` e `memory.high` sem limites finitos na hierarquia visível. O provider observou `memory.current` e representou os limites como `Unbounded`. Isso não significa memória ilimitada.
+
+Uma execução real em cgroup delegado com limites finitos continua pendente. Não alterar a hierarquia global de cgroups para produzir artificialmente esse cenário.
+
+## 5. Limites funcionais e achados de auditoria
+
+A implementação atual não demonstra:
+
+- um ciclo adaptativo contínuo e autônomo;
+- aprendizagem cumulativa de longo prazo ou memória autobiográfica;
+- integração global entre percepção corporal, Self-Model, memória, cognição e plasticidade;
+- criação e validação autônoma de novos módulos;
 - plasticidade estrutural autônoma;
-- criação autônoma e validação de novos módulos;
 - integração universal com CPU, GPU, FPGA ou clusters;
-- cognição global integrada;
-- consciência subjetiva ou experiência interna.
+- consciência subjetiva.
 
-O probe de feedback alostático reportado percorre telemetria → Self-Model/composição → orçamento cgroup → feedback. Ele não executa automaticamente `AllostasisSystem::step_with_resource_feedback`. A integração do método é coberta por testes; isso não equivale a um agente autônomo contínuo em operação.
+O probe Linux é observacional. A chamada `step_with_resource_feedback` é uma integração explícita e testada, não um processo contínuo que coleta telemetria, decide e atua autonomamente.
 
-## 5. Próximo trabalho proposto
+Achados que precisam ser tratados antes de qualquer consumidor adaptativo contínuo:
 
-A próxima etapa técnica proposta é a Phase 5.3 — Temporal Resource Regulation:
-- auditar os contratos temporais existentes;
-- especificar domínios de relógio, frescor, sequência e proveniência;
-- definir persistência, histerese e recuperação gradual;
-- implementar um regulador independente, advisory-only;
-- integrar de forma controlada com o feedback alostático;
-- validar por testes determinísticos e regressões.
+1. `freshness_limit_ms` é validado como campo não nulo/não zero, mas o contrato central ainda não calcula a idade real da observação em relação a um relógio compatível. O status `Stale` pode ser fornecido pelo provider, mas isso não equivale a uma política temporal central.
+2. `CgroupMemoryBudget` e `AllostaticResourceFeedback` expõem campos públicos que permitem construir valores manualmente, sem passar pelos respectivos caminhos de qualificação. A fronteira de construção deve ser selada ou explicitamente tratada como confiança do chamador antes de ampliar a autonomia.
+3. O relatório alostático registra mudanças de estado regional, mas ainda não preserva integralmente a origem, o instante, o estado e a política do feedback de recursos que influenciou a decisão.
+4. O mapeamento de observações ambientais para alvos regionais e a integração completa do ciclo adaptativo permanecem etapas distintas; não presumir que a integração do feedback de memória já constitui o organismo integrado.
 
-Antes de iniciar implementação, confirmar branch, status, commits, arquivos e testes reais do checkout.
+Esses itens são achados de auditoria remota do código; ainda não foram corrigidos nesta atualização documental.
 
-## 6. Regra de atualização deste documento
+## 6. Próximo trabalho técnico
 
-Após cada fase, atualizar este arquivo com:
-- branch e commit exatos;
-- módulos e funcionalidades implementados;
-- comandos e resultados de testes realmente executados;
-- benchmarks e condições de execução;
-- limitações e comportamentos não demonstrados;
-- próximos passos aprovados.
+A próxima dependência coerente é a regulação temporal e a integridade do caminho de feedback, não um novo simulador independente.
 
-Não transformar resultados históricos em resultados atuais sem nova verificação.
+Escopo recomendado:
+
+1. Definir uma referência temporal por provider/clock domain, sem comparações entre domínios não correlacionados.
+2. Calcular frescor, monotonicidade, sequência e validade temporal das observações.
+3. Rejeitar replay, regressões temporais e amostras expiradas de forma conservadora.
+4. Selar os contratos de orçamento/feedback para que valores adaptativos não possam ser forjados acidentalmente por consumidores externos.
+5. Preservar proveniência e política no relatório de cada decisão alostática.
+6. Testar histerese, persistência, recuperação gradual e falha de provider.
+7. Só então validar um ciclo integrado controlado: telemetria → Self-Model → orçamento → feedback → alostase → relatório, inicialmente sem execução contínua ou enforcement.
+
+O benchmark deve ser infraestrutura de validação dentro dos módulos e testes BA Core. Não deve se tornar um subsistema concorrente nem deslocar o foco do organismo.
+
+## 7. Regra de atualização
+
+Após cada entrega, registrar branch e SHA exatos, arquivos alterados, testes realmente executados, workflows, resultados, limitações, estado das PRs e próximo passo. Distinguir sempre CI, teste sintético, replay, experimento no host e capacidade operacional integrada.
