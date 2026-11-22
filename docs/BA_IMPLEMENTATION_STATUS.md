@@ -7,8 +7,8 @@
 ## 1. Estado da linha principal
 
 - Branch padrão: `main`.
-- Último HEAD de código auditado antes desta atualização: `9b7cfda7152c73fc09e78fe8d5b8fd469eaa0c3b`.
-- Commits documentais de atualização do estado após o HEAD de código auditado: `3f0197349b2b924ec132eece353d0d0c47c68994` e `e24826539aba6bba86e91858c2eb2ea6d2ece5e5`; não alteram código executável.
+- HEAD atual da `main` verificado nesta auditoria: `95e2e17f4c429e495bfadf5f2d9cb84679febf21`.
+- Em relação ao merge-base `adae2af8b6c2548b4a713c29741e892f7fe4604c` da PR #61, a `main` contém 2 commits adicionais; a comparação identificou alteração somente neste documento de status, sem mudança de código executável.
 - A `main` contém a identidade, a visão arquitetural, o roadmap e o estado do projeto.
 - Os módulos BA Core descritos abaixo permanecem em branches de desenvolvimento e PRs empilhadas; não foram integrados à `main`.
 
@@ -50,7 +50,7 @@ A cadeia relevante auditada está aberta e em Draft:
 
 A PR #60 tem como base a branch da PR #59 e permanece Draft. No HEAD auditado `176afa265b249b0ad84cfaac504272099c083ce3`, contém 10 commits, 6 arquivos alterados, 609 adições e 24 remoções. Além do módulo de feedback e da integração alostática, restringe a construção de `CgroupMemoryBudget` e `AllostaticResourceFeedback` ao crate e expõe getters de leitura para consumidores externos.
 
-A PR [#61](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/61) propõe uma extração limpa do BA Core para a linha principal. A branch `integration/ba-core-standalone-v1` está 4 commits à frente e 0 atrás da `main`, com 41 arquivos alterados (19 arquivos do crate, 19 documentos técnicos, README e manifesto). Ela copia o snapshot do HEAD `176afa...`, sem mesclar a cadeia de 784 commits nem importar a aplicação antiga/K.BA. A PR permanece Draft e não foi mesclada; portanto, a `main` ainda não contém `ba_core/`.
+A PR [#61](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/61) propõe uma extração limpa do BA Core para a linha principal. Na auditoria de 2026-11-22, a branch `integration/ba-core-standalone-v1` estava 4 commits à frente e 2 atrás da `main`; o merge-base é `adae2af8b6c2548b4a713c29741e892f7fe4604c` e o HEAD atual da `main` é `95e2e17f4c429e495bfadf5f2d9cb84679febf21`. A comparação mostra 41 arquivos alterados: 19 arquivos do crate, 19 documentos técnicos, README, manifesto e workflow. O snapshot deriva do HEAD `176afa265b249b0ad84cfaac504272099c083ce3`, sem mesclar a cadeia histórica de 784 commits nem importar a aplicação antiga/K.BA. A PR permanece Draft e não foi mesclada; o GitHub reporta `mergeable: false`. Não há reviews nem threads de revisão registradas. Portanto, a `main` ainda não contém `ba_core/`; a integração fica bloqueada até esclarecer a condição de mergeabilidade e concluir a revisão.
 
 ### Dependência de integração anterior
 
@@ -85,7 +85,7 @@ HEAD: `8d97698e5043f34283fb47c43c9b8ae5d8fc14f0`.
 
 - O workflow dedicado `.github/workflows/ba-core.yml` está na `main` e executa Rust 1.75.0 e stable.
 - Ambos os toolchains passaram formatação, Clippy e `cargo test --all-targets`.
-- [GitHub Actions — Rust 1.75.0 e stable](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/actions/runs/45034300901).
+- [GitHub Actions — Rust 1.75.0 e stable, run `45034304265`](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/actions/runs/45034304265): os dois jobs concluíram com sucesso, incluindo formatação, Clippy e `cargo test --all-targets`.
 - A execução inicial em Rust 1.75 encontrou um `needless_borrow` no provider hwmon; a referência redundante foi removida e os dois toolchains passaram no HEAD atual.
 - A PR permanece Draft. Nenhum código foi integrado à `main`.
 
