@@ -8,7 +8,7 @@
 
 - Branch padrão: `main`.
 - Último HEAD de código auditado antes desta atualização: `9b7cfda7152c73fc09e78fe8d5b8fd469eaa0c3b`.
-- Commit documental anterior do estado: `3f0197349b2b924ec132eece353d0d0c47c68994`; não altera código executável.
+- Commits documentais de atualização do estado após o HEAD de código auditado: `3f0197349b2b924ec132eece353d0d0c47c68994` e `e24826539aba6bba86e91858c2eb2ea6d2ece5e5`; não alteram código executável.
 - A `main` contém a identidade, a visão arquitetural, o roadmap e o estado do projeto.
 - Os módulos BA Core descritos abaixo permanecem em branches de desenvolvimento e PRs empilhadas; não foram integrados à `main`.
 
@@ -54,7 +54,7 @@ A PR #60 tem como base a branch da PR #59 e não foi mesclada. No HEAD auditado 
 
 A cadeia BA Core deriva da linha `integration/unified-architecture-v1`, associada à PR [#14](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/14). Essa PR continua Draft, contém 505 commits e 232 arquivos alterados, e sua base registrada é o commit `ad72555741c0ea40c2ae5c35ce8103993cd5a664`.
 
-No início desta auditoria, a `main` estava no commit `9b7cfda7152c73fc09e78fe8d5b8fd469eaa0c3b`, quatro commits à frente daquela base. A atualização documental de estado acrescentou o commit `3f0197349b2b924ec132eece353d0d0c47c68994`; portanto, a `main` avançou mais um commit documental sem incorporar o código da cadeia. A PR documental [#53](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/53) também permanece Draft e parte da mesma base antiga.
+Na comparação remota após as atualizações documentais, o merge-base comum permaneceu `ad72555741c0ea40c2ae5c35ce8103993cd5a664`; a `main` estava seis commits à frente desse ponto. A branch `feature/ba-allostatic-resource-feedback-v1` estava 784 commits à frente e 6 atrás da `main`; `integration/unified-architecture-v1`, 505 à frente e 6 atrás; `docs/ba-architecture-and-licensing-v1`, 29 à frente e 6 atrás. A PR documental [#53](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/53) permanece Draft. Essas contagens demonstram divergência histórica, não progresso funcional nem prontidão para merge.
 
 **Consequência:** não realizar merge indiscriminado da PR #14 nem de branches empilhadas. A integração exige revisão da fronteira BA Core/K.BA, reconciliação com a documentação atual da `main`, revisão do diff e validação de cada dependência. O estado de desenvolvimento não deve ser promovido à `main` apenas por estar vários commits à frente.
 
