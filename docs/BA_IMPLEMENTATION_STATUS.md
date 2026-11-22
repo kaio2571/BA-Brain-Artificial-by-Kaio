@@ -19,9 +19,9 @@ A atualização documental da `main` não importa código da antiga linha de int
 Branch mais avançada auditada:
 
 - Branch: `feature/ba-allostatic-resource-feedback-v1`
-- HEAD: `0c677125dc04bb60f07d4ce672948384e2bc6620`
-- Ancestral imediato: HEAD `a659babed4ff1e13c4eb396e691385300d96e31f` da PR #59.
-- A branch atual contém seis commits adicionais sobre esse HEAD.
+- HEAD: `176afa265b249b0ad84cfaac504272099c083ce3`
+- Base da sequência: HEAD `a659babed4ff1e13c4eb396e691385300d96e31f` da PR #59.
+- A branch atual contém dez commits adicionais sobre esse HEAD, incluindo correções de integridade de construção e compatibilidade MSRV.
 
 A linha de desenvolvimento inclui:
 
