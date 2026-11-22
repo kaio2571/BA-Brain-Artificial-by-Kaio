@@ -48,13 +48,15 @@ A cadeia relevante auditada está aberta e em Draft:
 | [#59](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/59) | Orçamento consultivo de memória cgroup | Draft |
 | [#60](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/60) | Feedback de recursos integrado à alostase | Draft |
 
-A PR #60 tem como base a branch da PR #59 e não foi mesclada. No HEAD auditado `176afa265b249b0ad84cfaac504272099c083ce3`, contém 10 commits, 6 arquivos alterados, 609 adições e 24 remoções. Além do módulo de feedback e da integração alostática, restringe a construção de `CgroupMemoryBudget` e `AllostaticResourceFeedback` ao crate e expõe getters de leitura para consumidores externos.
+A PR #60 tem como base a branch da PR #59 e permanece Draft. No HEAD auditado `176afa265b249b0ad84cfaac504272099c083ce3`, contém 10 commits, 6 arquivos alterados, 609 adições e 24 remoções. Além do módulo de feedback e da integração alostática, restringe a construção de `CgroupMemoryBudget` e `AllostaticResourceFeedback` ao crate e expõe getters de leitura para consumidores externos.
+
+A PR [#61](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/61) propõe uma extração limpa do BA Core para a linha principal. A branch `integration/ba-core-standalone-v1` está 4 commits à frente e 0 atrás da `main`, com 41 arquivos alterados (19 arquivos do crate, 19 documentos técnicos, README e manifesto). Ela copia o snapshot do HEAD `176afa...`, sem mesclar a cadeia de 784 commits nem importar a aplicação antiga/K.BA. A PR permanece Draft e não foi mesclada; portanto, a `main` ainda não contém `ba_core/`.
 
 ### Dependência de integração anterior
 
 A cadeia BA Core deriva da linha `integration/unified-architecture-v1`, associada à PR [#14](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/14). Essa PR continua Draft, contém 505 commits e 232 arquivos alterados, e sua base registrada é o commit `ad72555741c0ea40c2ae5c35ce8103993cd5a664`.
 
-Na comparação remota após as atualizações documentais, o merge-base comum permaneceu `ad72555741c0ea40c2ae5c35ce8103993cd5a664`; a `main` estava seis commits à frente desse ponto. A branch `feature/ba-allostatic-resource-feedback-v1` estava 784 commits à frente e 6 atrás da `main`; `integration/unified-architecture-v1`, 505 à frente e 6 atrás; `docs/ba-architecture-and-licensing-v1`, 29 à frente e 6 atrás. A PR documental [#53](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/53) permanece Draft. Essas contagens demonstram divergência histórica, não progresso funcional nem prontidão para merge.
+Na comparação remota após a atualização do workflow, o merge-base histórico permaneceu `ad72555741c0ea40c2ae5c35ce8103993cd5a664`; a `main` estava 11 commits à frente desse ponto. A branch `feature/ba-allostatic-resource-feedback-v1` estava 784 commits à frente e 11 atrás da `main`; `integration/unified-architecture-v1`, 505 à frente e 11 atrás; `docs/ba-architecture-and-licensing-v1`, 29 à frente e 11 atrás. Essas contagens demonstram divergência histórica, não progresso funcional nem prontidão para merge.
 
 **Consequência:** não realizar merge indiscriminado da PR #14 nem de branches empilhadas. A integração exige revisão da fronteira BA Core/K.BA, reconciliação com a documentação atual da `main`, revisão do diff e validação de cada dependência. O estado de desenvolvimento não deve ser promovido à `main` apenas por estar vários commits à frente.
 
@@ -77,13 +79,29 @@ Execuções:
 
 Esses resultados comprovam a CI no HEAD indicado. Não comprovam, por si só, comportamento em todos os hosts nem limites cgroup finitos no hardware-alvo.
 
+### PR #61 — extração independente do BA Core
+
+HEAD: `8d97698e5043f34283fb47c43c9b8ae5d8fc14f0`.
+
+- O workflow dedicado `.github/workflows/ba-core.yml` está na `main` e executa Rust 1.75.0 e stable.
+- Ambos os toolchains passaram formatação, Clippy e `cargo test --all-targets`.
+- [GitHub Actions — Rust 1.75.0 e stable](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/actions/runs/45034300901).
+- A execução inicial em Rust 1.75 encontrou um `needless_borrow` no provider hwmon; a referência redundante foi removida e os dois toolchains passaram no HEAD atual.
+- A PR permanece Draft. Nenhum código foi integrado à `main`.
+
 ### Evidência no host
 
 O host Linux anteriormente consultado expôs `memory.max` e `memory.high` sem limites finitos na hierarquia visível. O provider observou `memory.current` e representou os limites como `Unbounded`. Isso não significa memória ilimitada.
 
 Uma execução real em cgroup delegado com limites finitos continua pendente. Não alterar a hierarquia global de cgroups para produzir artificialmente esse cenário.
 
-## 5. Limites funcionais e achados de auditoria
+## 5. Licença, autoria e avisos
+
+A `main` agora identifica o projeto como Brain Artificial by Kaio no `LICENSE`. Foram adicionados `NOTICE.md`, `docs/LICENSING.md`, `docs/PROJECT_IP_REGISTER.md` e `THIRD_PARTY_NOTICES.md`, e o README aponta para esses registros.
+
+O identificador customizado `LicenseRef-AILocal-Universal-Proprietary` foi mantido intencionalmente por compatibilidade com os cabeçalhos SPDX já presentes no código e está alinhado entre `LICENSE`, `NOTICE.md` e o BA Core. Não representa relicenciamento de materiais de terceiros. A extração #61 não adiciona dependências Cargo externas.
+
+## 6. Limites funcionais e achados de auditoria
 
 A implementação atual não demonstra:
 
@@ -109,7 +127,7 @@ Achados que precisam ser tratados antes de qualquer consumidor adaptativo contí
 
 Os itens 3–7 são achados de auditoria remota do código e permanecem pendentes.
 
-## 6. Próximo trabalho técnico
+## 7. Próximo trabalho técnico
 
 A próxima dependência coerente é a regulação temporal e a integridade do caminho de feedback, não um novo simulador independente.
 
@@ -126,6 +144,6 @@ Escopo recomendado:
 
 O benchmark deve ser infraestrutura de validação dentro dos módulos e testes BA Core. Não deve se tornar um subsistema concorrente nem deslocar o foco do organismo.
 
-## 7. Regra de atualização
+## 8. Regra de atualização
 
 Após cada entrega, registrar branch e SHA exatos, arquivos alterados, testes realmente executados, workflows, resultados, limitações, estado das PRs e próximo passo. Distinguir sempre CI, teste sintético, replay, experimento no host e capacidade operacional integrada.
