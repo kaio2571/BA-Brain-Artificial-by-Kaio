@@ -1,6 +1,8 @@
 # BA Core — Manifesto de Integração Independente
 
-**Estado:** proposta de integração em Draft; nenhum merge realizado.  
+**Estado:** integrado à `main` por squash merge em 2026-11-22.  
+**Commit de integração:** `2c5f95fe5fab9830b349a26497d27c0225832d30`  
+**PR:** [#61 — Integrate standalone BA Core developmental substrate](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/61)  
 **Origem do snapshot:** `feature/ba-allostatic-resource-feedback-v1`  
 **Commit de origem:** [`176afa265b249b0ad84cfaac504272099c083ce3`](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/commit/176afa265b249b0ad84cfaac504272099c083ce3)  
 **PR de origem:** [#60 — Integrate advisory resource feedback into BA allostasis](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/60)
@@ -11,7 +13,7 @@ A linha de desenvolvimento histórica deriva de `integration/unified-architectur
 
 Importar essa cadeia inteira exigiria revisar centenas de commits e componentes que não definem a identidade do organismo. O BA Core, porém, é um crate Rust independente, sem dependências Cargo externas declaradas, e possui workflow/testes próprios.
 
-Esta proposta copia somente o snapshot do BA Core e sua documentação técnica versionada para uma branch derivada da `main`. Não faz merge da cadeia histórica e não importa a aplicação antiga.
+A PR #61 copiou somente o snapshot do BA Core e sua documentação técnica versionada para uma branch derivada da `main`; o squash merge integrou esse conteúdo sem importar a cadeia histórica nem a aplicação antiga.
 
 ## 2. Fronteira preservada
 
@@ -42,7 +44,7 @@ No HEAD de origem `176afa...`, os workflows GitHub Actions passaram:
 - [BA Core — Rustfmt, Clippy e cargo test --all-targets](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/actions/runs/45033642692)
 - [Tests — runtime K.BA e testes Python da linha de origem](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/actions/runs/45033642807)
 
-O workflow de integração nesta branch amplia a verificação para Rust 1.75.0 e stable. A compatibilidade efetiva com MSRV 1.75.0 só será considerada demonstrada quando esse job passar.
+O workflow dedicado executou Rust 1.75.0 e stable no HEAD da PR, com formatação, Clippy e `cargo test --all-targets` aprovados. Uma execução pós-merge no commit de integração também foi disparada; consultar os checks desse commit para seu estado final.
 
 Os testes de orçamento cgroup usam fixtures determinísticas para limites finitos. O host anteriormente consultado não expôs limites finitos na hierarquia visível; não há alegação de teste real com cgroup delegado limitado.
 
@@ -68,4 +70,4 @@ Os documentos versionados `BA_CORE_V0.x`, `BA_CORE_V1.x` e Phase 5.x preservam d
 
 O código mantém o identificador SPDX já usado no crate: `LicenseRef-AILocal-Universal-Proprietary`, agora consistente com `LICENSE` e `NOTICE.md` na `main`. Isso preserva continuidade dos avisos existentes; não relicencia dependências ou materiais de terceiros.
 
-Este manifesto registra a origem do snapshot. A história completa dos commits permanece consultável nas branches e PRs de origem.
+Este manifesto registra a origem do snapshot. A história completa dos commits permanece consultável na branch `integration/ba-core-standalone-v1` e na PR #61.
