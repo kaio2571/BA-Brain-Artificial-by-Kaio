@@ -1,107 +1,116 @@
-# Brain Artificial (BA)
+# BA — Brain Artificial by Kaio
 
-> **Organismo computacional não biológico, matematicamente estruturado e adaptativo.**
+> **Um organismo matemático computacional em desenvolvimento: adaptativo, evolutivo e orientado pelo ambiente físico em que opera.**
 
-A **Brain Artificial (BA)** é um projeto de pesquisa e desenvolvimento de um organismo computacional concebido para perceber seu ambiente e a própria estrutura, regular seus recursos, acumular experiências, desenvolver especializações e evoluir por adaptações verificáveis.
+A **Brain Artificial (BA)** é uma arquitetura computacional desenvolvimental. Ela não é definida como uma IA convencional nem como um único modelo de linguagem. O objetivo de pesquisa é construir um sistema cuja organização interna possa observar o ambiente computacional, desenvolver especializações, adaptar estratégias e evoluir de forma mensurável, segura e reversível.
 
-A BA **não é definida como um chatbot ou como um modelo de linguagem**. Modelos de linguagem podem ser ferramentas de comunicação ou componentes substituíveis, mas não definem a identidade do organismo.
+**Estado do repositório:** a `main` contém a base documental e de governança. A arquitetura de software, K.BA e BA Core estão sendo desenvolvidas em branches e pull requests ainda não integradas à `main`. Este README distingue explicitamente o que está implementado em desenvolvimento, o que está validado e o que é proposta.
 
-**Estado do projeto:** fundação adaptativa em desenvolvimento. A arquitetura-alvo é mais ampla que as capacidades atualmente demonstradas. Consulte [Estado de Implementação](docs/BA_IMPLEMENTATION_STATUS.md).
+## 1. Princípios fundamentais
 
-## Visão central
+- **Adaptação ambiental:** a organização e as estratégias devem responder ao ambiente e às necessidades reais.
+- **Evolução estrutural:** investigar diferenciação, especialização, reorganização e desenvolvimento de componentes.
+- **Homeostase computacional:** manter operação dentro de limites seguros de energia, memória, temperatura, processamento e estabilidade.
+- **Evidência antes de promoção:** uma hipótese só avança após comparação com baselines, testes reproduzíveis e análise de incerteza.
+- **Plasticidade reversível:** mudanças experimentais precisam de isolamento, versionamento, rollback e avaliação independente.
+- **Separação de responsabilidades:** observação física, estimativa, planejamento, execução e enforcement não são a mesma coisa.
+- **Respeito à física:** software pode controlar e reorganizar recursos expostos por interfaces autorizadas; não altera arbitrariamente o silício nem elimina limites físicos.
 
-A BA investiga equivalentes computacionais para princípios organizacionais encontrados na natureza:
+## 2. Arquitetura em níveis
 
-- **Homeostase e alostase:** estabilidade interna e ajuste das estratégias regulatórias.
-- **Metabolismo computacional:** percepção e administração de custos de CPU, GPU, RAM, armazenamento, energia e comunicação.
-- **Memória e aprendizagem:** registro, consolidação e uso de experiências.
-- **Plasticidade:** reorganização funcional e estrutural controlada.
-- **Adaptação e evolução:** desenvolver, avaliar, consolidar ou reverter estratégias conforme o ambiente.
-- **Resiliência:** detectar falhas e recuperar estados funcionais.
-- **Cognição integrada:** percepção, memória, raciocínio, planejamento e metacognição.
-- **Comunicação:** interação natural como uma capacidade do organismo, não sua definição.
+| Nível | Tecnologia | Papel |
+|---|---|---|
+| Aplicação | Python + PySide6 | Interface, integração e experiência operacional |
+| Runtime operacional | K.BA (Rust) | Planejamento, contratos, coordenação, memória operacional e segurança de execução |
+| Coordenação cognitiva | ACCA / NAPA | Seleção adaptativa, classificação de capacidades e estratégia |
+| Conhecimento | RAG / NeSA | Recuperação documental, proveniência e navegação semântica |
+| Especialistas | NeuralModel Hub / adapters | Catálogo, compatibilidade e integração de motores externos |
+| Recursos | Adaptive Resource Manager | Estimativas, seleção e gestão lógica de recursos |
+| Execução especializada | Neural Elastic Execution | Pesquisa e simulação de políticas de cache e especialistas |
+| Desenvolvimento BA | BA Core | Corpo computacional, regiões, sinais, topologia, homeostase e plasticidade em pesquisa |
+| Especialização portátil | NeuralPlugin / NeuralInjector | Gerenciamento de plugins e pacotes `.neuralinjector` |
+| Visualização e workflows | NeuralMap | Representação e edição de grafos e fluxos |
+| Cooperação | Swarm | Arquitetura futura de múltiplos nós autorizados |
 
-A inspiração biológica é organizacional, não uma exigência de copiar literalmente o cérebro ou a fisiologia humana.
+As relações entre esses níveis são uma arquitetura-alvo. Nem todas as integrações estão concluídas, e a existência de um contrato ou simulador não prova operação física equivalente.
 
-## Arquitetura em alto nível
+## 3. Tecnologias em desenvolvimento
 
-```mermaid
-flowchart TB
-    ENV["Ambiente e substrato computacional"] --> PER["Percepção e telemetria"]
-    PER --> SELF["Self-Model"]
-    SELF <--> MEM["Memória e experiência"]
-    SELF --> MET["Metabolismo e orçamentos"]
-    MET --> REG["Homeostase e alostase"]
-    REG --> DEC["Decisão e planejamento"]
-    MEM --> DEC
-    DEC --> EXP["Experimentação controlada"]
-    EXP --> EVAL["Avaliação e VERITAS"]
-    EVAL --> PL["Plasticidade e especialização"]
-    PL --> SELF
-    DEC <--> COG["Cognição e metacognição"]
-    COG <--> COM["Comunicação"]
-    PTRE["PTRE: investigação matemática e física"] -.-> DEC
-    SAF["Segurança, permissões e reversibilidade"] -.-> EXP
-```
+### K.BA — runtime operacional
+Núcleo Rust que mantém contratos tipados, rede operacional de capacidades, planner, execução por componentes, leases lógicos, persistência e protocolo local com a aplicação Python. É a infraestrutura operacional da BA, não a BA desenvolvimental completa.
 
-## Princípios de engenharia
+**Fase inicial:** K.BA 0.1–0.5 cobre runtime Rust, host persistente e ponte Python, fluxo ACCA, memória persistente e primitives iniciais de segurança de execução. Integração completa com workers e adaptadores adicionais ainda exige validação.
 
-1. Adaptação ambiental é o eixo central.
-2. Toda capacidade deve ser classificada como implementada, testada, experimental, planejada ou hipótese.
-3. Criatividade e investigação de soluções novas são permitidas; evidência e especulação não podem ser confundidas.
-4. Validar variáveis, alternativas, riscos e casos extremos antes de implementar.
-5. Adaptações devem ser mensuráveis, reversíveis e recuperáveis.
-6. Observação e recomendação não concedem autoridade para alterar o sistema operacional.
-7. A arquitetura deve permitir evolução sem perder proveniência, compatibilidade e continuidade.
-8. Documentação, testes e decisões devem acompanhar cada transição de fase.
+### BA Core — substrato desenvolvimental
+Núcleo experimental que representa o corpo computacional: regiões, sub-regiões, unidades, conexões, sinais, ambiente e propriedades observáveis do hardware. A pesquisa inclui topologia, transporte de sinais, homeostase, alostase, telemetria e custo de execução.
 
-## PTRE e VERITAS
+**Fase inicial:** estabelecer identidade e invariantes do substrato, observar o host, validar topologia e medir workloads em modo observacional. Medições não autorizam por si só alteração de clocks, tensão, firmware, kernel ou hardware.
 
-- **PTRE — Physics & Theoretical Reasoning Engine:** investigação matemática e física, formulação de hipóteses, modelagem, simulação e tentativa de refutação.
-- **VERITAS — Evidence & Epistemic Integrity Engine:** integridade epistêmica transversal, proveniência, distinção entre fatos, resultados, inferências, hipóteses e especulações. VERITAS protege a confiabilidade sem bloquear criatividade.
+### ACCA — Adaptive Cognitive Computation Architecture
+Formaliza seleção de estratégias, orçamento, dependências, relevância, evidências e critérios de término. Deve comparar rotas com qualidade equivalente e custo medido.
 
-## Roadmap
+**Fase inicial:** regras e modelos matemáticos explícitos; parâmetros heurísticos não calibrados não são probabilidades.
 
-1. Fundação do substrato, telemetria e Self-Model.
-2. Metabolismo computacional e orçamentos consultivos.
-3. Regulação homeostática/alostática.
-4. Regulação temporal: frescor, persistência, histerese e recuperação.
-5. Ciclo adaptativo operacional.
-6. Memória, aprendizagem e consolidação.
-7. Plasticidade funcional e estrutural.
-8. Cognição integrada, metacognição e assistente contínuo.
-9. Expansão para diferentes hardwares, FPGA e computação distribuída.
-10. Pesquisa de longo prazo sobre consciência computacional não biológica.
+### NAPA — Neural Adaptive Plasticity Architecture
+Registro e classificação multilabel de áreas/capacidades cognitivas. A versão inicial reaproveita análise semântica e vetor de capacidades; classificação não comprova capacidade e não concede autoridade de execução.
 
-A pesquisa de consciência é uma fronteira aberta: comportamento convincente ou autorrepresentação não demonstram, por si só, experiência subjetiva. Não se afirma que a BA já seja consciente.
+### RAG e NeSA — conhecimento e atlas semântico
+RAG ingere e recupera documentos com proveniência. NeSA 0.1 cria fichas por página com resumo extrativo, candidatos lexicais e índice FTS5; as fichas orientam navegação, mas não substituem trechos-fonte como evidência.
 
-## Documentação principal
+### NeuralModel Hub e Adaptive Resource Manager
+Catálogo de modelos, descoberta local, compatibilidade, estimativa de memória e seleção condicionada aos recursos. Estimativas e reservas lógicas não equivalem a quotas físicas nem garantem placement em GPU.
 
-- [Diretriz Mestra e Visão do Organismo](docs/BA_MASTER_VISION.md)
-- [Roadmap Evolutivo](docs/BA_ROADMAP.md)
-- [Estado de Implementação e Evidências](docs/BA_IMPLEMENTATION_STATUS.md)
+### Neural Elastic Execution
+Laboratório de políticas de cache e execução de especialistas. A fase inicial é simulação com traces sintéticos e políticas de referência; desempenho real exige traces de runtime e medições físicas.
+
+### NeuralMap, NeuralPlugin e NeuralInjector
+NeuralMap representa grafos e workflows. NeuralPlugin gerencia especializações instaláveis. NeuralInjector define e implementa o formato portátil `.neuralinjector` e a especificação NIP. O formato do pacote não transfere direitos sobre os conteúdos empacotados.
+
+### Pesquisa de desenvolvimento: NeuralDNA, NeuralStem e sono computacional
+São linhas conceituais para hereditariedade/blueprints, orquestração do desenvolvimento e ciclos de consolidação, simulação e reorganização. O ciclo de sono computacional ainda é proposta: não executa durante S3/S4; pode futuramente usar janelas de atividade e despertares programados se o sistema operacional e o hardware oferecerem suporte.
+
+## 4. Arquitetura de adaptação e segurança
+
+A BA deve separar cinco operações:
+
+1. **Observar:** coletar fatos com fonte, unidade, escopo, timestamp e estado de confiança.
+2. **Estimar:** inferir custo, capacidade e incerteza sem confundir estimativa com medição.
+3. **Planejar:** comparar estratégias sob limites e objetivos definidos.
+4. **Experimentar:** executar primeiro em simulação ou shadow mode; depois em sandbox com limites.
+5. **Promover:** aceitar somente resultados reproduzíveis, com rollback e autorização apropriada.
+
+A telemetria RAPL mede energia do domínio exposto pelo processador (por exemplo, Package ou Core), não energia exclusiva da BA. Domínios aninhados não devem ser somados. Os resultados são condicionados ao host, workload, versão, duração e protocolo.
+
+## 5. Estado de desenvolvimento e fonte de verdade
+
+- `main`: baseline documental/governança e BA Core standalone integrado.
+- [PR #14 — integração unificada](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/14): consolidação ampla de aplicação, K.BA e subsistemas; aberta e em Draft no snapshot documental.
+- [PR #52 — calibração RAPL multi-escala](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/52): experimento BA Core; aberta e em Draft. Preflight local foi reportado como aprovado; sweep completo e análise independente permanecem pendentes.
+
+PR #61 foi integrado à `main`, incorporando a fundação standalone do BA Core. PR #64 foi integrado à `main`, adotando GPL-3.0-only para materiais originais sob controle do titular. Os demais estados acima são snapshots de desenvolvimento, não afirmações de merge na `main`. Consulte [IMPLEMENTATION_STATUS](docs/IMPLEMENTATION_STATUS.md) e [ROADMAP](docs/ROADMAP.md).
+
+## 6. Licenciamento
+
+**Materiais originais da BA sob controle do titular:** GNU General Public License, versão 3 somente (**GPL-3.0-only**). A licença permite uso, estudo, modificação, redistribuição e exploração comercial, observadas as obrigações de copyleft aplicáveis, incluindo disponibilização do código-fonte correspondente quando exigida. A GPL não é uma licença não comercial e não transfere a titularidade do copyright.
+
+Essa concessão cobre somente materiais originais cujos direitos o respectivo titular pode licenciar. Python, Rust, PySide6/Qt, bibliotecas, ferramentas, Ollama, modelos, pesos, tokenizers, datasets, fontes, ícones, plugins externos e conteúdo de usuários permanecem sob seus próprios termos. Um modelo baixado pelo Ollama não passa a ser licenciado pelo Ollama nem pela BA.
+
+- [LICENSE](LICENSE)
+- [NOTICE](NOTICE.md)
+- [Licenciamento detalhado](docs/LICENSING.md)
+- [Inventário de terceiros](THIRD_PARTY_NOTICES.md)
+- [Registro de ativos originais](docs/PROJECT_IP_REGISTER.md)
+
+Antes de qualquer distribuição, é necessário conferir versões exatas, licenças de dependências transitivas, módulos Qt usados, termos de modelos e conteúdo de cada pacote/plugin. A documentação atual não constitui parecer jurídico nem certificação de conformidade.
+
+## 7. Documentação
+
+- [Arquitetura](docs/ARCHITECTURE.md)
+- [Tecnologias e funcionamento inicial](docs/TECHNOLOGY_CATALOG.md)
+- [Estado de implementação](docs/IMPLEMENTATION_STATUS.md)
+- [Roadmap](docs/ROADMAP.md)
+- [Princípios evolutivos](docs/EVOLUTIONARY_PRINCIPLES.md)
+- [Pesquisa e validação](docs/RESEARCH_AND_VALIDATION.md)
 - [Licenciamento](docs/LICENSING.md)
-- [Registro de Propriedade Intelectual](docs/PROJECT_IP_REGISTER.md)
-- [BA Core — Manifesto de Integração](docs/BA_CORE_INTEGRATION_MANIFEST.md)
-- [Aviso de titularidade](NOTICE.md)
-- [Avisos de software e artefatos de terceiros](THIRD_PARTY_NOTICES.md)
 
-## Licença
-
-O código-fonte e a documentação originais da BA controlados pelo titular do projeto são disponibilizados sob **GNU GPL-3.0-only**. A licença permite uso, modificação, redistribuição e exploração comercial, desde que as condições de copyleft sejam respeitadas, inclusive a disponibilização do código-fonte correspondente quando exigida. Ela não é uma licença de uso não comercial nem transfere a titularidade do copyright.
-
-Bibliotecas, modelos, pesos, datasets, plugins, fontes, ícones e outros materiais de terceiros permanecem sob suas próprias licenças. Consulte [LICENSE](LICENSE), [Política de Licenciamento](docs/LICENSING.md) e [Avisos de Terceiros](THIRD_PARTY_NOTICES.md).
-
-## Estado e desenvolvimento
-
-O repositório pode conter branches com código mais avançado que a `main`. A documentação da `main` descreve a visão consolidada e não implica que todo o código de desenvolvimento tenha sido integrado nela. Verifique a branch e o estado do código antes de executar componentes ou assumir que uma funcionalidade está disponível.
-
-Cada fase deve apresentar escopo, contratos, testes, resultados, limitações, documentação e referência Git. Não declarar melhoria sem medição reproduzível.
-
-## Segurança e autonomia
-
-A autonomia deve crescer por níveis: observação, análise, recomendação, experimentação isolada e execução autorizada. Não modificar cgroups, quotas, limites do SO, firmware ou hardware real sem escopo, permissão explícita, validação, monitoramento e rollback. Acesso a recursos depende do hardware, kernel, drivers e permissões efetivamente disponíveis.
-
----
-
-**Brain Artificial — investigar e construir um organismo computacional adaptativo.**
+**Diretriz:** construir uma BA que aprenda a adaptar sua organização ao ambiente, mas que só transforme hipóteses em capacidades após validação técnica, matemática, experimental e de segurança.

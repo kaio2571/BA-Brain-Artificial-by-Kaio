@@ -1,0 +1,134 @@
+# Arquitetura da Brain Artificial
+
+Copyright (C) 2026 K410Sh4  
+SPDX-License-Identifier: GPL-3.0-only
+
+## 1. Objetivo e fronteiras
+
+A Brain Artificial (BA) é um sistema computacional desenvolvimental em pesquisa. Seu objetivo é desenvolver organização interna adaptativa, especialização e reorganização condicionadas ao ambiente. Não é sinônimo de LLM, agente conversacional ou runtime K.BA.
+
+A arquitetura mantém três domínios distintos:
+
+- **Plataforma operacional:** interface, ferramentas, modelos, conhecimento e workflows.
+- **K.BA:** runtime operacional e camada de coordenação/execução.
+- **BA Core:** substrato desenvolvimental que representa regiões, unidades, conexões, sinais, corpo computacional e ambiente.
+
+Um domínio pode consumir contratos de outro, mas não deve duplicar sua fonte de verdade.
+
+## 2. Visão lógica
+
+```mermaid
+flowchart TB
+  USER[Usuário / Aplicação] --> APP[Python + PySide6]
+  APP --> HOST[K.BA Runtime Host]
+  HOST --> KBA[K.BA Rust Runtime]
+  KBA --> ACCA[ACCA: estratégia e orçamento]
+  KBA --> NAPA[NAPA: registro de capacidades]
+  KBA --> EXEC[Execução controlada]
+  EXEC --> TOOLS[Ferramentas determinísticas]
+  EXEC --> HUB[NeuralModel Hub / adapters]
+  EXEC --> KNOW[Knowledge Runtime]
+  KNOW --> RAG[RAG]
+  KNOW --> NESA[NeSA]
+  EXEC --> MAP[NeuralMap]
+  EXEC --> PLUG[NeuralPlugin / NeuralInjector]
+  EXEC --> ELASTIC[Neural Elastic Execution]
+  BODY[BA Core: corpo, regiões, sinais e topologia] --> OBS[Observação e telemetria]
+  OBS --> RESOURCE[Perfil / estimativas / correlação]
+  RESOURCE --> KBA
+  BADEV[Desenvolvimento, plasticidade e homeostase] --> BODY
+  ENV[Ambiente computacional] <--> BODY
+```
+
+Este é um mapa conceitual. Nem todas as setas representam integrações já implementadas.
+
+## 3. Camadas e propriedade de dados
+
+| Camada | Fonte de verdade | Função |
+|---|---|---|
+| Aplicação | Estado de UI e configuração | Interface e ciclo de vida do usuário |
+| Cognitive Core | CognitiveTask e traces | Análise, decomposição e ferramentas |
+| K.BA | Runtime Graph, planner, leases e memória | Coordenação e execução operacional |
+| ACCA | Modelos/contratos de estratégia | Seleção constrained e critérios de término |
+| NAPA | Cognitive Area Registry | Classificação multilabel de capacidades |
+| Knowledge Runtime | Documentos, chunks e proveniência | Ingestão e recuperação |
+| RAG | Índices e evidências citáveis | Recuperação híbrida e contexto |
+| NeSA | Page catalog / FTS5 | Navegação por páginas e candidatos semânticos |
+| NeuralModel Hub | Catálogo e metadados de modelos | Descoberta e compatibilidade |
+| Adaptive Resource Manager | Estimativas e perfis | Planejamento de capacidade |
+| BA Core | Estado do substrato e observações | Corpo computacional e desenvolvimento |
+| NeuralDNA | Blueprint e linhagem, quando implementado | Hereditariedade declarativa |
+| NeuralStem | Orquestração desenvolvimental, se implementada | Ciclo de desenvolvimento |
+| NeuralMap | Grafos e workflows | Edição e representação |
+| NeuralPlugin | Inventário e ciclo de vida de plugins | Instalação e administração |
+| NeuralInjector | NIP e formato .neuralinjector | Empacotamento e transporte |
+| Neural Elastic Execution | Traces e políticas experimentais | Pesquisa de cache/especialistas |
+
+## 4. K.BA — runtime operacional
+
+K.BA é um crate Rust com contratos serializáveis, rede operacional de capacidades, planner, executores registrados, eventos, orçamento lógico, leases, persistência e protocolo local JSONL com ponte Python.
+
+A evolução documentada em desenvolvimento:
+- 0.1: runtime cognitivo Rust, contratos, grafo, planner e execução sequencial.
+- 0.2: Runtime Host persistente e ponte Python.
+- 0.3: integração vertical ACCA com NAPA, ferramentas, NeuralModel Hub e Validation Layer.
+- 0.4: memória persistente SQLite, snapshots e event log com dados minimizados.
+- 0.5: primitives iniciais de cancelamento, deadlines, admissão e leases.
+
+**Limites:** pesos de rota e feedback operacional não são plasticidade estrutural da BA. Leases e budgets são controles lógicos, não quotas do kernel. Adaptadores precisam declarar capacidades reais de cancelamento.
+
+## 5. BA Core — substrato desenvolvimental
+
+BA Core investiga uma representação computacional do corpo e do ambiente:
+- regiões, sub-regiões e unidades;
+- conexões locais e topologia;
+- sinais e transporte;
+- nichos e estado ambiental;
+- observação de CPU, memória, armazenamento, GPU e energia quando disponíveis;
+- homeostase, alostase e plasticidade;
+- benchmarks e validação de políticas.
+
+A fase inicial é observacional e experimental. Resolvedores de topologia devem preservar proveniência e determinismo. Correlação com workloads deve começar em shadow mode. Nenhuma inferência de telemetria deve ser tratada como autoridade para alterar hardware.
+
+### Self-Model e Metabolic Model — Fase 5.1
+
+A implementação inicial em `ba_core::metabolic_model` constrói um SelfModelSnapshot a partir de TelemetryBatch validado e preserva provider, relógio, unidade, escopo, dispositivo, status e proveniência. O orçamento metabólico inicial é consultivo: calcula limites de CPU de escopo System e RAM somente quando observações do mesmo domínio possuem qualidade suficiente.
+
+Valores ausentes, stale, negados, faulted ou estimativas abaixo do limiar permanecem desconhecidos; não viram zero. CPU de escopo System não é consumo do processo BA. A estimativa procfs atual de RAM possui confiança 0.0 e, portanto, não habilita orçamento sob o limiar conservador de 0.70. Energia RAPL continua evidência do pacote CPU inteiro, não consumo atribuível à BA.
+
+O módulo está em PR #55, não integrado à main. Não aplica quotas, não agenda tarefas e não controla hardware. A validação no host-alvo e a calibração de RAM permanecem pendentes.
+
+## 6. Observação, estimativa e enforcement
+
+Três camadas não intercambiáveis:
+
+1. **Observação:** valor informado pelo sistema operacional, driver, sensor ou contador; registrar origem, unidade, domínio, relógio e frescor.
+2. **Estimativa e planejamento:** modelo de custo, previsão ou orçamento lógico; sempre declarar incerteza.
+3. **Enforcement:** restrição realmente aplicada por API autorizada do sistema operacional/runtime, confirmada pelo provider.
+
+HardwareProfiler/compatibilidade da plataforma e BodySurvey/telemetria BA podem inspecionar fatos relacionados, mas devem compartilhar contratos/proveniência e evitar coletores duplicados. K.BA consome estimativas e políticas por contratos, sem alegar controle físico que não possui.
+
+## 7. Ciclo de desenvolvimento adaptativo
+
+`observar → modelar → formular hipótese → simular → shadow → experimento limitado → validar → promover ou reverter`
+
+Promoção exige baseline, seeds repetidas, ambientes divergentes, métricas de pior caso, overhead, integridade e rollback. Mudanças de estrutura devem ser versionadas e isoladas.
+
+## 8. Energia e sono computacional
+
+A energia é uma variável de homeostase, não um número abstrato. RAPL Package representa energia do pacote da CPU; domínios nested, como Core, são subconjuntos e não devem ser somados ao Package. A energia Package não é atribuível exclusivamente à BA.
+
+O ciclo de sono computacional é proposta futura: vigília e coleta de experiência; preparação e preservação de estado; sono profundo para consolidação; REM para simulação evolutiva isolada; validação e despertar. O REM não modifica diretamente a arquitetura ativa. S3 e S4 suspendem a execução; a BA não processa durante esses estados. Uma implementação futura dependerá de wake timers e suporte de firmware/OS, com ciclos de despertar e suspensão.
+
+## 9. Segurança estrutural
+
+- Não executar auto-modificação em produção.
+- Não escrever em firmware, BIOS, microcode, kernel ou controladores de hardware.
+- Não alterar tensão, frequência ou limites de potência sem provider documentado, autorização explícita, rollback e testes de segurança.
+- Isolar simulações e candidatos estruturais.
+- Validar integridade de snapshots e estado persistido.
+- Manter aprovação humana para mudanças que afetem segurança, dados, sistema operacional ou hardware.
+
+## 10. Estado
+
+A arquitetura descreve capacidades de desenvolvimento, não um sistema final integrado. O estado por componente e a evidência de validação são mantidos em [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) e [TECHNOLOGY_CATALOG.md](TECHNOLOGY_CATALOG.md).
