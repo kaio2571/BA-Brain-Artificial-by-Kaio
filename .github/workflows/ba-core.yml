@@ -1,0 +1,42 @@
+# Copyright © 2026 K410Sh4. All rights reserved.
+# SPDX-License-Identifier: LicenseRef-AILocal-Universal-Proprietary
+name: BA Core
+
+on:
+  push:
+    branches:
+      - main
+      - integration/ba-core-standalone-v1
+    paths:
+      - "ba_core/**"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "ba_core/**"
+      - ".github/workflows/ba-core.yml"
+  workflow_dispatch:
+
+jobs:
+  ba-core-rust:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        rust: ["1.75.0", "stable"]
+    defaults:
+      run:
+        working-directory: ba_core
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Rust ${{ matrix.rust }}
+        uses: dtolnay/rust-toolchain@${{ matrix.rust }}
+        with:
+          components: rustfmt, clippy
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Lint
+        run: cargo clippy --all-targets --all-features -- -D warnings
+      - name: Run tests
+        run: cargo test --all-targets
