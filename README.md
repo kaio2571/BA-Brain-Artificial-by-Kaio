@@ -82,6 +82,8 @@ A pesquisa de consciência é uma fronteira aberta: comportamento convincente ou
 - [Estado de Implementação e Evidências](docs/BA_IMPLEMENTATION_STATUS.md)
 - [Licenciamento](docs/LICENSING.md)
 - [Registro de Propriedade Intelectual](docs/PROJECT_IP_REGISTER.md)
+- [Aviso de titularidade](NOTICE.md)
+- [Avisos de software e artefatos de terceiros](THIRD_PARTY_NOTICES.md)
 
 ## Estado e desenvolvimento
 
