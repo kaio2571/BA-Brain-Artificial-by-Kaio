@@ -18,20 +18,37 @@ on:
   workflow_dispatch:
 
 jobs:
-  ba-core-rust:
+  ba-core-msrv:
+    name: BA Core / Rust 1.75.0
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        rust: ["1.75.0", "stable"]
     defaults:
       run:
         working-directory: ba_core
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Set up Rust ${{ matrix.rust }}
-        uses: dtolnay/rust-toolchain@${{ matrix.rust }}
+      - name: Set up Rust 1.75.0
+        uses: dtolnay/rust-toolchain@1.75.0
+        with:
+          components: rustfmt, clippy
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Lint
+        run: cargo clippy --all-targets --all-features -- -D warnings
+      - name: Run tests
+        run: cargo test --all-targets
+
+  ba-core-stable:
+    name: BA Core / Rust stable
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ba_core
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up stable Rust
+        uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
       - name: Check formatting
