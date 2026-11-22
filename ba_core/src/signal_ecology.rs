@@ -1,5 +1,5 @@
-// Copyright © 2026 K410Sh4. All rights reserved.
-// SPDX-License-Identifier: LicenseRef-AILocal-Universal-Proprietary
+// Copyright (C) 2026 K410Sh4
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! Explicit spatial signal ecology for Brain Artificial (BA) experiments.
 //! Transport, production, uptake, degradation and receptor interpretation are

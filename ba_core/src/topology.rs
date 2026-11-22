@@ -1,5 +1,5 @@
-// Copyright © 2026 K410Sh4. All rights reserved.
-// SPDX-License-Identifier: LicenseRef-AILocal-Universal-Proprietary
+// Copyright (C) 2026 K410Sh4
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! Evidence-preserving topology contracts and deterministic resolution for BA.
 //! This module resolves explicit facts only; it never probes or changes hardware.

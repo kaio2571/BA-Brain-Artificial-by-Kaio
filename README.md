@@ -86,6 +86,12 @@ A pesquisa de consciência é uma fronteira aberta: comportamento convincente ou
 - [Aviso de titularidade](NOTICE.md)
 - [Avisos de software e artefatos de terceiros](THIRD_PARTY_NOTICES.md)
 
+## Licença
+
+O código-fonte e a documentação originais da BA controlados pelo titular do projeto são disponibilizados sob **GNU GPL-3.0-only**. A licença permite uso, modificação, redistribuição e exploração comercial, desde que as condições de copyleft sejam respeitadas, inclusive a disponibilização do código-fonte correspondente quando exigida. Ela não é uma licença de uso não comercial nem transfere a titularidade do copyright.
+
+Bibliotecas, modelos, pesos, datasets, plugins, fontes, ícones e outros materiais de terceiros permanecem sob suas próprias licenças. Consulte [LICENSE](LICENSE), [Política de Licenciamento](docs/LICENSING.md) e [Avisos de Terceiros](THIRD_PARTY_NOTICES.md).
+
 ## Estado e desenvolvimento
 
 O repositório pode conter branches com código mais avançado que a `main`. A documentação da `main` descreve a visão consolidada e não implica que todo o código de desenvolvimento tenha sido integrado nela. Verifique a branch e o estado do código antes de executar componentes ou assumir que uma funcionalidade está disponível.

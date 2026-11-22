@@ -1,77 +1,78 @@
 # Licenciamento e propriedade intelectual da BA
 
-**Projeto:** Brain Artificial by Kaio  
-**Titular público identificado no repositório:** K410Sh4  
-**Copyright:** © 2026 K410Sh4. Todos os direitos reservados.  
-**Identificador SPDX:** `LicenseRef-AILocal-Universal-Proprietary`
+**Projeto:** Brain Artificial (BA)  
+**Titular que concede a licença para materiais originais sob seu controle:** K410Sh4  
+**Licença padrão:** GNU General Public License, versão 3 somente  
+**Identificador SPDX:** GPL-3.0-only
 
-Este documento é um aviso de política do repositório, não aconselhamento jurídico.
+Este documento descreve o escopo pretendido da licença do projeto. Não é aconselhamento jurídico e não substitui a verificação da titularidade de cada contribuição ou ativo.
 
-## 1. Materiais originais
+## 1. Licença dos materiais originais
 
-Os materiais originais da BA são proprietários e todos os direitos são reservados, conforme o arquivo raiz `LICENSE`. Isso inclui somente expressões originais efetivamente presentes no repositório e pertencentes ao titular: código, documentação, especificações, contratos, schemas, diagramas, testes, exemplos e ferramentas próprias.
+Salvo aviso específico em contrário, os materiais originais da BA cujos direitos autorais são controlados por K410Sh4 são licenciados sob **GNU GPL-3.0-only**, incluindo código-fonte, documentação, especificações, contratos, schemas, diagramas, testes, exemplos, workflows, ferramentas, benchmarks e registros de pesquisa originais presentes no projeto.
 
-Famílias abrangidas quando presentes:
-- BA Core e sua arquitetura desenvolvimental;
-- K.BA e contratos/runtime originais;
-- ACCA, NAPA e NeSA;
-- Cognitive Core, Validation Layer e traces;
-- NeuralModel Hub e Adaptive Resource Manager originais;
-- Neural Elastic Execution;
-- NeuralMap, NeuralPlugin, NeuralInjector e NIP;
-- NeuralDNA, NeuralStem, homeostase, plasticidade e pesquisa de sono computacional;
-- ferramentas de pesquisa, benchmarks e documentação originais.
+A concessão do titular abrange os materiais originais da BA sob seu controle que estejam na branch principal, no histórico do projeto e nas branches de desenvolvimento associadas. Isso não inclui material de terceiros nem contribuições de outros titulares que não tenham sido autorizadas sob GPL-3.0-only.
 
-A lista não afirma que todos os componentes estejam implementados. Uma ideia, nome ou item de roadmap não é por si só uma implementação protegida.
+O arquivo [LICENSE](../LICENSE) contém o texto integral e oficial da licença. O identificador GPL-3.0-only significa que esta distribuição está sob a versão 3, sem a opção automática de versões posteriores.
 
-## 2. O que não está coberto
+## 2. Efeitos práticos da GPL-3.0-only
 
-A licença proprietária da BA não se estende automaticamente a:
-- linguagens, compiladores, runtimes e bibliotecas de terceiros;
-- Python, Rust, PySide6/Qt, Shiboken, HTTPX, serde, serde_json, Ollama e ferramentas externas;
-- modelos, pesos, tokenizers, adaptadores, datasets e corpora;
+A GPL é uma licença copyleft de software livre. Ela permite executar, estudar, modificar, copiar, redistribuir e explorar comercialmente os materiais cobertos, respeitadas suas condições.
+
+Em particular, ao transmitir/distribuir versões cobertas ou derivadas, quem redistribui deve cumprir as condições da GPL, incluindo preservar notices, fornecer uma cópia da licença, identificar modificações e disponibilizar o código-fonte correspondente quando exigido. Obras derivadas cobertas devem permanecer sob GPL-3.0-only. Alterações mantidas exclusivamente em privado não criam, por si só, obrigação de publicação.
+
+A GPL não é uma licença de uso não comercial, não permite proibir concorrentes de usar o código sob seus termos e não transfere a titularidade do copyright. Não serão adicionadas restrições extras de campo de uso, comercialização, modificação ou redistribuição.
+
+## 3. Materiais excluídos e licenças separadas
+
+A licença da BA não substitui nem relicencia automaticamente:
+
+- Python, Rust, compiladores, runtimes, bibliotecas e ferramentas de terceiros;
+- PySide6, Qt, Shiboken e módulos Qt específicos;
+- Ollama ou outros servidores externos;
+- modelos, pesos, tokenizers, adapters, datasets e corpora;
 - fontes, ícones, imagens, marcas e documentos de terceiros;
 - plugins, pacotes e workflows criados por terceiros;
-- documentos, conversas, prompts e dados fornecidos por usuários.
+- conversas, prompts, documentos e dados fornecidos por usuários;
+- contribuições de titulares externos que não tenham sido autorizadas sob GPL-3.0-only.
 
-Cada componente mantém a licença ou termos de seu próprio titular. A integração não altera essa licença.
+Cada titular conserva os direitos sobre seu próprio material. A agregação de obras independentes não estende automaticamente a GPL aos componentes independentes; combinações e obras derivadas devem ser analisadas conforme a licença aplicável.
 
-## 3. NeuralPlugin e NeuralInjector
+## 4. NeuralPlugin e NeuralInjector
 
-O código e a especificação originais do gerenciador/formato podem ser proprietários. Entretanto, um pacote `.neuralinjector` pode conter artefatos de vários titulares. Cada plugin, modelo, adapter, dataset, regra ou recurso empacotado precisa declarar:
-- titular/origem;
-- versão e hash;
-- licença e URL/arquivo de termos;
-- atribuições e restrições de redistribuição;
-- permissões de uso comercial, modificação e derivação, quando aplicável.
+Um pacote .neuralinjector pode conter código, modelos, adapters, datasets, plugins e outros ativos de titulares diferentes. O formato do pacote e o NIP não transferem a titularidade nem substituem a licença de seu conteúdo.
 
-A licença do container não substitui a licença de seu conteúdo. Conteúdo sem licença verificável deve ser tratado como **não redistribuível** até esclarecimento.
+Cada artefato empacotado deve declarar titular/origem, versão, hash, licença, atribuições e restrições de redistribuição. Conteúdo sem licença verificável deve ser tratado como não redistribuível até esclarecimento.
 
-## 4. Dependências de terceiros
+## 5. Dependências, Qt e artefatos
 
-A tabela em `THIRD_PARTY_NOTICES.md` registra dependências diretas conhecidas na linha de integração examinada. Não é SBOM completo. As faixas declaradas não determinam a licença exata de cada wheel, módulo ou dependência transitiva.
+[THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) registra dependências diretas conhecidas, mas não é um SBOM completo e não certifica dependências transitivas ou versões resolvidas.
 
-Antes de distribuição:
-1. fixar versões e preservar lockfiles;
-2. gerar SBOM com dependências transitivas;
-3. inspecionar metadados e textos de licença dos artefatos resolvidos;
-4. verificar módulos Qt e obrigações LGPL/GPL ou licença comercial;
-5. auditar modelos, pesos, tokenizers, datasets e plugins individualmente;
-6. incluir notices, atribuições e fontes/relinking materials quando exigidos;
-7. bloquear distribuição se os termos forem incompatíveis ou desconhecidos.
+Antes de distribuir builds:
+1. Fixar versões e preservar lockfiles.
+2. Gerar SBOM completo, incluindo dependências transitivas.
+3. Inspecionar metadados e textos integrais de licença dos artefatos resolvidos.
+4. Revisar individualmente os módulos Qt efetivamente usados e o modo de empacotamento.
+5. Revisar model cards e licenças de modelos, pesos, adapters, tokenizers e datasets.
+6. Incluir atribuições, notices e fontes correspondentes exigidos.
+7. Bloquear a distribuição de itens com licença desconhecida ou incompatível.
 
-## 5. Qt / PySide6
+A edição Community do Qt contém módulos sob LGPL e GPL, e a licença depende do módulo e do empacotamento. Não presumir que todos os módulos Qt/PySide6 usem a mesma licença. O software Ollama não licencia os pesos servidos por ele.
 
-Qt for Python pode ter componentes e modalidades LGPL/GPL e comerciais. Não se deve presumir que todos os módulos ou formas de empacotamento tenham os mesmos termos. Aplicação proprietária pode ser compatível com determinadas modalidades LGPL somente se todas as condições aplicáveis forem cumpridas. Distribuição estática, executáveis congelados e módulos GPL exigem análise específica.
+## 6. Contribuições
 
-## 6. Modelos e Ollama
+Contribuições aceitas para integração devem ser disponibilizadas sob GPL-3.0-only. O contribuinte mantém o copyright de sua contribuição e declara que tem autoridade para licenciá-la nesses termos. Não há cessão geral de titularidade exigida por este projeto.
 
-A licença do software Ollama não licencia os pesos servidos por ele. Cada modelo tem seu próprio model card, licença, política de uso aceitável e restrições. O mesmo vale para tokenizers, adapters e datasets. Registrar o artefato exato, versão, origem, hash e licença antes de download, empacotamento ou distribuição.
+Issues, forks ou Pull Requests não autorizam a incorporação de conteúdo de terceiros sem os direitos necessários. Consulte [CONTRIBUTING.md](../CONTRIBUTING.md).
 
-## 7. Contribuições
+## 7. Branches históricas e migração
 
-Contribuições externas só podem ser incorporadas segundo autorização e acordo escritos compatíveis com a licença proprietária. Issues, forks ou pull requests não transferem automaticamente titularidade.
+Avisos antigos LicenseRef-AILocal-Universal-Proprietary podem permanecer em branches e Pull Requests ainda não sincronizados. Para os materiais originais efetivamente controlados por K410Sh4, a concessão GPL-3.0-only deste projeto substitui a política proprietária anterior.
 
-## 8. Limites do aviso
+Antes de integrar branches antigas, normalize os cabeçalhos SPDX e os metadados dos manifestos para GPL-3.0-only, verifique a proveniência de contribuições externas e mantenha os avisos de terceiros. Um cabeçalho antigo não autoriza relicenciar material de terceiros.
 
-Este arquivo não registra marca, patente ou programa de computador. Também não substitui análise jurídica de titularidade, contratos, distribuição internacional ou obrigações legais. Para atos formais, o titular deve usar identificação civil/empresarial adequada e obter revisão profissional.
+## 8. Limites de propriedade intelectual
+
+A licença de copyright não registra nem concede automaticamente marcas. A GPLv3 contém os termos próprios de concessão de patentes da seção 11; nenhum direito de patente além do que o próprio texto da GPL estabelece é afirmado aqui. Ideias abstratas, métodos e itens de roadmap não são declarados como software implementado apenas por constarem da documentação.
+
+Para cessões formais, marcas, patentes, distribuição internacional ou disputas de titularidade, obtenha revisão jurídica especializada.

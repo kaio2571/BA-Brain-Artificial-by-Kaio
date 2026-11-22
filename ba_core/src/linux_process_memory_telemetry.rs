@@ -1,5 +1,5 @@
-// Copyright © 2026 K410Sh4. All rights reserved.
-// SPDX-License-Identifier: LicenseRef-AILocal-Universal-Proprietary
+// Copyright (C) 2026 K410Sh4
+// SPDX-License-Identifier: GPL-3.0-only
 
 //! Read-only Linux process and cgroup-v2 memory telemetry.
 //!
