@@ -7,10 +7,9 @@
 ## 1. Estado da linha principal
 
 - Branch padrão: `main`.
-- HEAD atual da `main` verificado nesta auditoria: `95e2e17f4c429e495bfadf5f2d9cb84679febf21`.
-- Em relação ao merge-base `adae2af8b6c2548b4a713c29741e892f7fe4604c` da PR #61, a `main` contém 2 commits adicionais; a comparação identificou alteração somente neste documento de status, sem mudança de código executável.
-- A `main` contém a identidade, a visão arquitetural, o roadmap e o estado do projeto.
-- Os módulos BA Core descritos abaixo permanecem em branches de desenvolvimento e PRs empilhadas; não foram integrados à `main`.
+- HEAD da `main` após o squash merge da PR #61: `2c5f95fe5fab9830b349a26497d27c0225832d30`.
+- O crate independente `ba_core/`, sua documentação técnica, manifesto de integração e workflow dedicado agora estão presentes na `main`.
+- A integração preservou a cadeia histórica da aplicação/K.BA fora da linha principal; não houve merge da PR #14 nem das PRs empilhadas #55–#60.
 
 A atualização documental da `main` não importa código da antiga linha de integração AILocal/K.BA. A separação entre o substrato desenvolvimental BA e um eventual runtime operacional K.BA deve ser preservada.
 
@@ -50,7 +49,7 @@ A cadeia relevante auditada está aberta e em Draft:
 
 A PR #60 tem como base a branch da PR #59 e permanece Draft. No HEAD auditado `176afa265b249b0ad84cfaac504272099c083ce3`, contém 10 commits, 6 arquivos alterados, 609 adições e 24 remoções. Além do módulo de feedback e da integração alostática, restringe a construção de `CgroupMemoryBudget` e `AllostaticResourceFeedback` ao crate e expõe getters de leitura para consumidores externos.
 
-A PR [#61](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/61) propõe uma extração limpa do BA Core para a linha principal. Na auditoria de 2026-11-22, a branch `integration/ba-core-standalone-v1` estava 4 commits à frente e 2 atrás da `main`; o merge-base é `adae2af8b6c2548b4a713c29741e892f7fe4604c` e o HEAD atual da `main` é `95e2e17f4c429e495bfadf5f2d9cb84679febf21`. A comparação mostra 41 arquivos alterados: 19 arquivos do crate, 19 documentos técnicos, README, manifesto e workflow. O snapshot deriva do HEAD `176afa265b249b0ad84cfaac504272099c083ce3`, sem mesclar a cadeia histórica de 784 commits nem importar a aplicação antiga/K.BA. A PR permanece Draft e não foi mesclada. O campo `mergeable` retornou valores divergentes (`false` e `true`) em consultas próximas; por isso, não o considero evidência suficiente para afirmar presença ou ausência de conflito. A comparação de refs feita antes das atualizações documentais desta auditoria indicou 4 commits à frente e 3 atrás, com mudanças posteriores somente neste documento de status. Não há reviews nem threads de revisão registradas. A `main` ainda não contém `ba_core/`; a integração depende de revisão técnica final, revalidação contra a base atual e autorização para o merge.
+A PR [#61](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/61) foi integrada em 2026-11-22 por squash merge. Resultado: commit `2c5f95fe5fab9830b349a26497d27c0225832d30`. A PR foi fechada como merged; a extração incorporou 41 arquivos (19 do crate, 19 documentos técnicos, README, manifesto e workflow), derivada do HEAD `176afa265b249b0ad84cfaac504272099c083ce3`. A linha histórica de 784 commits e a aplicação antiga/K.BA não foram mescladas. O diff e as fronteiras foram revisados remotamente; não havia reviews formais registradas. A CI do HEAD da PR passou em Rust 1.75.0 e stable. Uma nova execução do workflow foi disparada no commit de merge e estava em andamento na última consulta. A integração na `main` está concluída; a validação pós-merge permanece pendente até a conclusão desses jobs.
 
 ### Dependência de integração anterior
 
@@ -87,7 +86,7 @@ HEAD: `8d97698e5043f34283fb47c43c9b8ae5d8fc14f0`.
 - Ambos os toolchains passaram formatação, Clippy e `cargo test --all-targets`.
 - [GitHub Actions — Rust 1.75.0 e stable, run `45034304265`](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/actions/runs/45034304265): os dois jobs concluíram com sucesso, incluindo formatação, Clippy e `cargo test --all-targets`.
 - A execução inicial em Rust 1.75 encontrou um `needless_borrow` no provider hwmon; a referência redundante foi removida e os dois toolchains passaram no HEAD atual.
-- A PR permanece Draft. Nenhum código foi integrado à `main`.
+- A PR #61 foi integrada à `main` por squash merge; a validação pós-merge está registrada abaixo.
 
 ### Evidência no host
 
@@ -146,4 +145,4 @@ O benchmark deve ser infraestrutura de validação dentro dos módulos e testes 
 
 ## 8. Regra de atualização
 
-Após cada entrega, registrar branch e SHA exatos, arquivos alterados, testes realmente executados, workflows, resultados, limitações, estado das PRs e próximo passo. Distinguir sempre CI, teste sintético, replay, experimento no host e capacidade operacional integrada.
+Após cada entrega, registrar branch e SHA exatos, arquivos alterados, testes realmente executados, workflows, resultados, limitações, estado das PRs e próximo passo. A PR #61 está merged; o próximo passo é concluir a CI pós-merge e iniciar Phase 5.3 — Temporal Resource Regulation sobre a base consolidada. Distinguir sempre CI, teste sintético, replay, experimento no host e capacidade operacional integrada.
