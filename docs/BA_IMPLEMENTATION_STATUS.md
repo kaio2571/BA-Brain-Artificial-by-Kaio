@@ -7,7 +7,8 @@
 ## 1. Estado da linha principal
 
 - Branch padrão: `main`.
-- HEAD auditado: `9b7cfda7152c73fc09e78fe8d5b8fd469eaa0c3b`.
+- Último HEAD de código auditado antes desta atualização: `9b7cfda7152c73fc09e78fe8d5b8fd469eaa0c3b`.
+- Commit documental anterior do estado: `3f0197349b2b924ec132eece353d0d0c47c68994`; não altera código executável.
 - A `main` contém a identidade, a visão arquitetural, o roadmap e o estado do projeto.
 - Os módulos BA Core descritos abaixo permanecem em branches de desenvolvimento e PRs empilhadas; não foram integrados à `main`.
 
@@ -47,13 +48,13 @@ A cadeia relevante auditada está aberta e em Draft:
 | [#59](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/59) | Orçamento consultivo de memória cgroup | Draft |
 | [#60](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/60) | Feedback de recursos integrado à alostase | Draft |
 
-A PR #60 tem como base a branch da PR #59 e não foi mesclada. A PR #60 altera três arquivos, adicionando o módulo de feedback e integrando-o ao controlador alostático.
+A PR #60 tem como base a branch da PR #59 e não foi mesclada. No HEAD auditado `176afa265b249b0ad84cfaac504272099c083ce3`, contém 10 commits, 6 arquivos alterados, 609 adições e 24 remoções. Além do módulo de feedback e da integração alostática, restringe a construção de `CgroupMemoryBudget` e `AllostaticResourceFeedback` ao crate e expõe getters de leitura para consumidores externos.
 
 ### Dependência de integração anterior
 
 A cadeia BA Core deriva da linha `integration/unified-architecture-v1`, associada à PR [#14](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/14). Essa PR continua Draft, contém 505 commits e 232 arquivos alterados, e sua base registrada é o commit `ad72555741c0ea40c2ae5c35ce8103993cd5a664`.
 
-A `main` atual está no commit `9b7cfda7152c73fc09e78fe8d5b8fd469eaa0c3b`, quatro commits à frente daquela base. A PR documental [#53](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/53) também permanece Draft e parte da mesma base antiga.
+No início desta auditoria, a `main` estava no commit `9b7cfda7152c73fc09e78fe8d5b8fd469eaa0c3b`, quatro commits à frente daquela base. A atualização documental de estado acrescentou o commit `3f0197349b2b924ec132eece353d0d0c47c68994`; portanto, a `main` avançou mais um commit documental sem incorporar o código da cadeia. A PR documental [#53](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/53) também permanece Draft e parte da mesma base antiga.
 
 **Consequência:** não realizar merge indiscriminado da PR #14 nem de branches empilhadas. A integração exige revisão da fronteira BA Core/K.BA, reconciliação com a documentação atual da `main`, revisão do diff e validação de cada dependência. O estado de desenvolvimento não deve ser promovido à `main` apenas por estar vários commits à frente.
 
@@ -63,7 +64,7 @@ A `main` atual está no commit `9b7cfda7152c73fc09e78fe8d5b8fd469eaa0c3b`, quatr
 
 Os workflows GitHub Actions reportaram sucesso para BA Core e Tests. O código inclui fixture de filesystem que percorre o provider cgroup Linux, resolve limites finitos de ancestrais, compõe o Self-Model e calcula o orçamento consultivo.
 
-### PR #60 — HEAD `0c677125dc04bb60f07d4ce672948384e2bc6620`
+### PR #60 — HEAD `176afa265b249b0ad84cfaac504272099c083ce3`
 
 Os workflows foram executados no HEAD exato e concluíram com sucesso:
 
@@ -71,8 +72,8 @@ Os workflows foram executados no HEAD exato e concluíram com sucesso:
 - Tests: lint e testes Python; formatação, Clippy e testes do runtime K.BA em Rust.
 
 Execuções:
-- [BA Core](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/actions/runs/45032816561)
-- [Tests](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/actions/runs/45032816658)
+- [BA Core](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/actions/runs/45033642692)
+- [Tests](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/actions/runs/45033642807)
 
 Esses resultados comprovam a CI no HEAD indicado. Não comprovam, por si só, comportamento em todos os hosts nem limites cgroup finitos no hardware-alvo.
 
@@ -99,11 +100,14 @@ O probe Linux é observacional. A chamada `step_with_resource_feedback` é uma i
 Achados que precisam ser tratados antes de qualquer consumidor adaptativo contínuo:
 
 1. `freshness_limit_ms` é validado como campo não nulo/não zero, mas o contrato central ainda não calcula a idade real da observação em relação a um relógio compatível. O status `Stale` pode ser fornecido pelo provider, mas isso não equivale a uma política temporal central.
-2. `CgroupMemoryBudget` e `AllostaticResourceFeedback` expõem campos públicos que permitem construir valores manualmente, sem passar pelos respectivos caminhos de qualificação. A fronteira de construção deve ser selada ou explicitamente tratada como confiança do chamador antes de ampliar a autonomia.
-3. O relatório alostático registra mudanças de estado regional, mas ainda não preserva integralmente a origem, o instante, o estado e a política do feedback de recursos que influenciou a decisão.
-4. O mapeamento de observações ambientais para alvos regionais e a integração completa do ciclo adaptativo permanecem etapas distintas; não presumir que a integração do feedback de memória já constitui o organismo integrado.
+2. Na base da PR #59, `CgroupMemoryBudget` e `AllostaticResourceFeedback` tinham campos públicos. A PR #60 restringiu a construção ao crate e expôs getters; a correção passou CI no HEAD `176afa...`, mas ainda não está integrada à `main`.
+3. Os providers Linux usam `Instant` com origens locais por provider e identificadores de clock domain constantes. Isso preserva ordem local durante a execução, mas o identificador não distingue explicitamente uma nova instância do processo; snapshots persistidos/reproduzidos entre reinícios não devem ser comparados como se compartilhassem a mesma época.
+4. `monotonic_ticks` é preenchido com `Duration::as_nanos()`, mas a unidade do tick não está formalizada no contrato. Alguns providers fixam `resolution_ns = Some(1)` sem medir a resolução real; outros deixam a resolução desconhecida.
+5. Os providers Linux observados deixam `freshness_limit_ms = None`. O contrato valida o campo quando presente, mas não possui ainda uma política central que calcule a idade real das observações.
+6. O relatório alostático registra mudanças de estado regional, mas ainda não preserva integralmente a origem, o instante, o estado e a política do feedback de recursos que influenciou a decisão.
+7. O mapeamento de observações ambientais para alvos regionais e a integração completa do ciclo adaptativo permanecem etapas distintas; não presumir que a integração do feedback de memória já constitui o organismo integrado.
 
-Esses itens são achados de auditoria remota do código; ainda não foram corrigidos nesta atualização documental.
+Os itens 3–7 são achados de auditoria remota do código e permanecem pendentes.
 
 ## 6. Próximo trabalho técnico
 
@@ -111,13 +115,14 @@ A próxima dependência coerente é a regulação temporal e a integridade do ca
 
 Escopo recomendado:
 
-1. Definir uma referência temporal por provider/clock domain, sem comparações entre domínios não correlacionados.
-2. Calcular frescor, monotonicidade, sequência e validade temporal das observações.
-3. Rejeitar replay, regressões temporais e amostras expiradas de forma conservadora.
-4. Selar os contratos de orçamento/feedback para que valores adaptativos não possam ser forjados acidentalmente por consumidores externos.
-5. Preservar proveniência e política no relatório de cada decisão alostática.
-6. Testar histerese, persistência, recuperação gradual e falha de provider.
-7. Só então validar um ciclo integrado controlado: telemetria → Self-Model → orçamento → feedback → alostase → relatório, inicialmente sem execução contínua ou enforcement.
+1. Formalizar unidade de tick, resolução medida, semântica de suspensão e identidade/época de cada clock domain.
+2. Avaliar um clock Linux compartilhado e de sistema para timestamps comparáveis entre providers, sem perder a proveniência de cada fonte.
+3. Usar `CLOCK_BOOTTIME` para frescor que deve incluir suspensão; avaliar `CLOCK_MONOTONIC` para duração de execução que não deve acumular o tempo suspenso. `CLOCK_MONOTONIC_RAW` deve ficar reservado a medições que exijam tempo bruto sem ajustes de frequência. RTC permanece horário civil, não base de duração. Ver [Linux clock_gettime(2)](https://www.man7.org/linux/man-pages/man2/clock_gettime.2.html).
+4. Calcular frescor, monotonicidade, sequência e validade temporal; rejeitar replay, regressões, timestamps futuros e amostras expiradas.
+5. Definir políticas explícitas de frescor por métrica/provider; ausência de limite não deve significar frescor ilimitado.
+6. Preservar proveniência, instante, estado e política no relatório de cada decisão alostática.
+7. Testar histerese, persistência, recuperação gradual, suspensão/retomada e falha de provider.
+8. Validar um ciclo integrado controlado: telemetria → Self-Model → orçamento → feedback → alostase → relatório, inicialmente sem execução contínua ou enforcement.
 
 O benchmark deve ser infraestrutura de validação dentro dos módulos e testes BA Core. Não deve se tornar um subsistema concorrente nem deslocar o foco do organismo.
 
