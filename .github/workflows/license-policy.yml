@@ -1,0 +1,19 @@
+name: License Policy
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-license-policy:
+    name: Verify GPL-3.0-only policy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Validate repository license metadata
+        run: bash scripts/check-license-policy.sh

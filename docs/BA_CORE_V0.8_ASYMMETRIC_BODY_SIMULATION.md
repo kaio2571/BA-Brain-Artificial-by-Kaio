@@ -1,7 +1,7 @@
 # BA Core 0.8 — Asymmetric Body Simulation and Placement Evaluation
 
-Copyright © 2026 K410Sh4. All rights reserved.  
-SPDX-License-Identifier: LicenseRef-AILocal-Universal-Proprietary
+Copyright (C) 2026 K410Sh4  
+SPDX-License-Identifier: GPL-3.0-only
 
 Third-party hardware, silicon architectures, operating systems, drivers, firmware, runtimes, libraries and biological/scientific sources remain subject to their respective rights and terms. This document and the original implementation describe project-specific computational experiments; they do not claim ownership over nature, biological mechanisms, abstract ideas, or third-party technologies.
 

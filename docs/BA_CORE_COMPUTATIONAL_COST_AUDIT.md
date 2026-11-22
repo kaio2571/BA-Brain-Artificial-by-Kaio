@@ -1,7 +1,7 @@
 # BA Core — Computational Cost Audit and Scaling Benchmarks
 
-Copyright © 2026 K410Sh4. All rights reserved.  
-SPDX-License-Identifier: LicenseRef-AILocal-Universal-Proprietary
+Copyright (C) 2026 K410Sh4  
+SPDX-License-Identifier: GPL-3.0-only
 
 ## Status and scope
 
@@ -95,7 +95,7 @@ A stronger GPU does not automatically imply GPU placement. Transfer time, synchr
 
 Copyright applies only to original project-specific code, benchmark design, reports and documentation authored for this repository. Rust, operating systems, hardware interfaces, scientific publications, device drivers, vendor SDKs, external models and third-party tools remain under their respective licenses and terms. No ownership claim is made over those works.
 
-**Copyright © 2026 K410Sh4. All rights reserved.**
+**Copyright (C) 2026 K410Sh4**
 
 
 ## Measurement boundaries

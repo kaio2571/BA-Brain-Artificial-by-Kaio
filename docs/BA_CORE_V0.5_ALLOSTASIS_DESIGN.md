@@ -1,7 +1,7 @@
 # BA Core 0.5 — Local Allostatic Adaptation (Design Gate)
 
-Copyright © 2026 K410Sh4. All rights reserved.  
-SPDX-License-Identifier: LicenseRef-AILocal-Universal-Proprietary
+Copyright (C) 2026 K410Sh4  
+SPDX-License-Identifier: GPL-3.0-only
 
 Third-party publications and technologies remain under their respective licenses. This document claims ownership only over the original project-specific formulation and implementation authored for AILocal Universal.
 
@@ -161,7 +161,7 @@ A time-step refinement probe over 20 time units produced final targets 0.9600, 0
 
 ## Ownership
 
-Copyright © 2026 K410Sh4. All rights reserved.  
-SPDX-License-Identifier: LicenseRef-AILocal-Universal-Proprietary
+Copyright (C) 2026 K410Sh4  
+SPDX-License-Identifier: GPL-3.0-only
 
 Original project-specific designs, equations, software and documentation are reserved to K410Sh4. Third-party research is cited for attribution and remains governed by its own terms. No rights over natural biological processes, published scientific facts, or third-party products are claimed.

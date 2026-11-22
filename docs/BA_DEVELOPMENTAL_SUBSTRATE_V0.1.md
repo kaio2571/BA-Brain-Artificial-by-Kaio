@@ -1,7 +1,7 @@
 # BA Developmental Substrate 0.1 — Domain Contracts and Validation Gates
 
-Copyright © 2026 K410Sh4. All rights reserved.  
-SPDX-License-Identifier: LicenseRef-AILocal-Universal-Proprietary
+Copyright (C) 2026 K410Sh4  
+SPDX-License-Identifier: GPL-3.0-only
 
 > **Status:** architecture specification and pre-implementation validation plan. This document does not claim that the developmental substrate is implemented.
 
@@ -160,7 +160,7 @@ Do not merge this design into the runtime as an implementation claim. This PR is
 
 Original domain contracts, architecture, benchmark protocols, implementation and documentation authored for AILocal Universal are covered by:
 
-Copyright © 2026 K410Sh4. All rights reserved.  
-SPDX-License-Identifier: LicenseRef-AILocal-Universal-Proprietary
+Copyright (C) 2026 K410Sh4  
+SPDX-License-Identifier: GPL-3.0-only
 
 Scientific concepts and publications remain attributed to their authors. No claim is made over biological processes, research papers, third-party tools, Neuralink hardware, firmware, APIs, SDKs, data, marks or patents.

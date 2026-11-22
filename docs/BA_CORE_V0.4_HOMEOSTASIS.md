@@ -1,7 +1,7 @@
 # BA Core 0.4 — Local Adaptive Homeostasis
 
-Copyright © 2026 K410Sh4. All rights reserved.  
-SPDX-License-Identifier: LicenseRef-AILocal-Universal-Proprietary
+Copyright (C) 2026 K410Sh4  
+SPDX-License-Identifier: GPL-3.0-only
 
 ## Objective
 
@@ -54,7 +54,7 @@ No adaptive target/set-point changes, anticipatory control, stochastic/intermitt
 
 ## Ownership
 
-Copyright © 2026 K410Sh4. All rights reserved.  
-SPDX-License-Identifier: LicenseRef-AILocal-Universal-Proprietary
+Copyright (C) 2026 K410Sh4  
+SPDX-License-Identifier: GPL-3.0-only
 
 Third-party research remains under its respective licenses; citations do not transfer ownership of those works.

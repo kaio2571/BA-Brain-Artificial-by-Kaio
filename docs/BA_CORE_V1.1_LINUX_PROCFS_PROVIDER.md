@@ -1,7 +1,7 @@
 # BA Core 1.1 — Linux procfs Read-only Telemetry Provider
 
-Copyright © 2026 K410Sh4. All rights reserved.  
-SPDX-License-Identifier: LicenseRef-AILocal-Universal-Proprietary
+Copyright (C) 2026 K410Sh4  
+SPDX-License-Identifier: GPL-3.0-only
 
 ## Purpose
 

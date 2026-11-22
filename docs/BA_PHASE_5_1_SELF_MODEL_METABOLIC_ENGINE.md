@@ -1,7 +1,7 @@
 # BA Phase 5.1 — Self-Model and Metabolic Model v1
 
-Copyright © 2026 K410Sh4. All rights reserved.  
-SPDX-License-Identifier: LicenseRef-AILocal-Universal-Proprietary
+Copyright (C) 2026 K410Sh4  
+SPDX-License-Identifier: GPL-3.0-only
 
 ## Purpose
 

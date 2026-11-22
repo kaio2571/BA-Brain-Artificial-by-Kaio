@@ -1,7 +1,7 @@
 # BA Core — Substrato Desenvolvimental
 
-Copyright © 2026 K410Sh4. All rights reserved.  
-SPDX-License-Identifier: LicenseRef-AILocal-Universal-Proprietary
+Copyright (C) 2026 K410Sh4  
+SPDX-License-Identifier: GPL-3.0-only
 
 **Pacote:** `ba-core 0.1.0` · **Rust:** 2021 · **MSRV declarado:** 1.75  
 **Estado:** substrato experimental, com validação automatizada; não representa a BA completa.

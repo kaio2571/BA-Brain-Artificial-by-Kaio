@@ -1,7 +1,7 @@
 # BA Core 0.7.1 — Passive Body Awareness Implementation
 
-Copyright © 2026 K410Sh4. All rights reserved.  
-SPDX-License-Identifier: LicenseRef-AILocal-Universal-Proprietary
+Copyright (C) 2026 K410Sh4  
+SPDX-License-Identifier: GPL-3.0-only
 
 Third-party hardware, operating systems, drivers, runtimes, libraries, benchmarks and scientific sources remain under their respective licenses and terms. This document claims ownership only over the original project-specific implementation and documentation.
 

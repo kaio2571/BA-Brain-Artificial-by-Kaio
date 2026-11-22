@@ -1,7 +1,7 @@
 # BA Core 1.4 — Body Topology and Shadow Correlation Design Gate
 
-Copyright © 2026 K410Sh4. All rights reserved.  
-SPDX-License-Identifier: LicenseRef-AILocal-Universal-Proprietary
+Copyright (C) 2026 K410Sh4  
+SPDX-License-Identifier: GPL-3.0-only
 
 Third-party operating systems, drivers, hardware specifications, APIs, libraries and scientific sources remain under their respective rights and terms. This document covers only the original project-specific design and implementation proposal. It does not claim ownership over biological mechanisms, nature, abstract ideas or third-party technology.
 

@@ -1,7 +1,7 @@
 # BA Core 1.4 — Body Topology Resolver Implementation
 
-Copyright © 2026 K410Sh4. All rights reserved.  
-SPDX-License-Identifier: LicenseRef-AILocal-Universal-Proprietary
+Copyright (C) 2026 K410Sh4  
+SPDX-License-Identifier: GPL-3.0-only
 
 Third-party operating systems, drivers, hardware specifications, APIs and libraries remain under their respective rights and terms. This document covers only original project code and documentation.
 

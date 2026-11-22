@@ -1,7 +1,7 @@
 # BA Core 0.6 — Integrated Local Adaptive Loop (Design Gate)
 
-Copyright © 2026 K410Sh4. All rights reserved.  
-SPDX-License-Identifier: LicenseRef-AILocal-Universal-Proprietary
+Copyright (C) 2026 K410Sh4  
+SPDX-License-Identifier: GPL-3.0-only
 
 Third-party publications, algorithms, software and technologies remain under their respective licenses. This document claims ownership only over the original project-specific architecture, contracts, experiments and documentation authored for AILocal Universal.
 
@@ -273,5 +273,5 @@ Any future BCI adapter remains optional and independent, requires explicit conse
 
 ---
 
-Copyright © 2026 K410Sh4. All rights reserved.  
-SPDX-License-Identifier: LicenseRef-AILocal-Universal-Proprietary
+Copyright (C) 2026 K410Sh4  
+SPDX-License-Identifier: GPL-3.0-only

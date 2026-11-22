@@ -1,7 +1,7 @@
 # BA Core 0.9 — Hardware Interface and Telemetry Contract
 
-Copyright © 2026 K410Sh4. All rights reserved.  
-SPDX-License-Identifier: LicenseRef-AILocal-Universal-Proprietary
+Copyright (C) 2026 K410Sh4  
+SPDX-License-Identifier: GPL-3.0-only
 
 Third-party APIs, operating systems, drivers, firmware, hardware designs and libraries remain under their respective licenses and terms. This document defines original AILocal Universal contracts only; it does not claim ownership of biological mechanisms or third-party technology.
 

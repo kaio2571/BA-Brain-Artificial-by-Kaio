@@ -1,7 +1,7 @@
 # BA Core 0.7 — Body–Substrate Adaptation (Research and Design Gate)
 
-Copyright © 2026 K410Sh4. All rights reserved.  
-SPDX-License-Identifier: LicenseRef-AILocal-Universal-Proprietary
+Copyright (C) 2026 K410Sh4  
+SPDX-License-Identifier: GPL-3.0-only
 
 Third-party publications, software, hardware, models, drivers, SDKs and device technologies remain under their respective licenses and terms. This document claims ownership only over the original project-specific formulation and documentation authored for AILocal Universal.
 

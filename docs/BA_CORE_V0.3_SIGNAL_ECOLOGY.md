@@ -1,7 +1,7 @@
 # BA Core 0.3 — Spatial Signal Ecology
 
-Copyright © 2026 K410Sh4. All rights reserved.  
-SPDX-License-Identifier: LicenseRef-AILocal-Universal-Proprietary
+Copyright (C) 2026 K410Sh4  
+SPDX-License-Identifier: GPL-3.0-only
 
 ## Objective
 
@@ -70,7 +70,7 @@ No directed transport, receptor internalization, receptor occupancy dynamics, si
 
 ## Ownership
 
-Copyright © 2026 K410Sh4. All rights reserved.  
-SPDX-License-Identifier: LicenseRef-AILocal-Universal-Proprietary
+Copyright (C) 2026 K410Sh4  
+SPDX-License-Identifier: GPL-3.0-only
 
 Third-party research remains under its own licenses and is cited for scientific context only.
