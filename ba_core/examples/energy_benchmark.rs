@@ -279,21 +279,45 @@ fn make_allostasis_updates(
         .collect()
 }
 
-fn print_result(config: &Config, elapsed_ns: u128) {
+const BENCHMARK_RECORD_SCHEMA_VERSION: u8 = 2;
+
+fn workload_topology_and_edge_count(config: &Config) -> (&'static str, usize) {
+    match config.mechanism.as_str() {
+        "world.transport_signals" | "signal_ecology.step" => {
+            ("sparse_line", config.regions.saturating_sub(1))
+        }
+        "homeostasis.step" | "allostasis.step" => ("independent_regions", 0),
+        _ => unreachable!("mechanism validated during argument parsing"),
+    }
+}
+
+fn format_result(config: &Config, elapsed_ns: u128) -> String {
     let profile = if config.mechanism == "allostasis.step" {
         config.allostasis_profile.label()
     } else {
         "n/a"
     };
-    println!(
-        "mechanism,allostasis_profile,regions,iterations,elapsed_ns,mean_ns_per_step\n{},{},{},{},{},{:.3}",
+    let (topology, edge_count) = workload_topology_and_edge_count(config);
+    let source_revision =
+        ba_core::build_provenance::compiled_source_revision().unwrap_or("unknown");
+
+    format!(
+        "record_schema_version,mechanism,allostasis_profile,topology,regions,edges,iterations,stateful_iterations,resets_fixture_each_iteration,elapsed_ns,mean_ns_per_step,source_revision\n{},{},{},{},{},{},{},true,false,{},{:.3},{}",
+        BENCHMARK_RECORD_SCHEMA_VERSION,
         config.mechanism,
         profile,
+        topology,
         config.regions,
+        edge_count,
         config.iterations,
         elapsed_ns,
-        elapsed_ns as f64 / config.iterations as f64
-    );
+        elapsed_ns as f64 / config.iterations as f64,
+        source_revision
+    )
+}
+
+fn print_result(config: &Config, elapsed_ns: u128) {
+    println!("{}", format_result(config, elapsed_ns));
 }
 
 fn execute(config: Config) {
@@ -387,6 +411,59 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn benchmark_record_includes_compiled_revision_and_workload_identity() {
+        let config = Config {
+            mechanism: "signal_ecology.step".to_owned(),
+            regions: 64,
+            iterations: 500,
+            allostasis_profile: AllostasisProfile::Subthreshold,
+        };
+        let output = format_result(&config, 1_234_567);
+        let mut lines = output.lines();
+
+        assert_eq!(
+            lines.next(),
+            Some("record_schema_version,mechanism,allostasis_profile,topology,regions,edges,iterations,stateful_iterations,resets_fixture_each_iteration,elapsed_ns,mean_ns_per_step,source_revision")
+        );
+
+        let row: Vec<_> = lines.next().unwrap().split(',').collect();
+        assert_eq!(row.len(), 12);
+        assert_eq!(row[0], "2");
+        assert_eq!(row[1], "signal_ecology.step");
+        assert_eq!(row[2], "n/a");
+        assert_eq!(row[3], "sparse_line");
+        assert_eq!(row[4], "64");
+        assert_eq!(row[5], "63");
+        assert_eq!(row[6], "500");
+        assert_eq!(row[7], "true");
+        assert_eq!(row[8], "false");
+        assert_eq!(row[9], "1234567");
+        assert_eq!(row[10], "2469.134");
+        assert_eq!(
+            row[11],
+            ba_core::build_provenance::compiled_source_revision().unwrap_or("unknown")
+        );
+        assert!(lines.next().is_none());
+    }
+
+    #[test]
+    fn independent_region_workloads_emit_zero_edges() {
+        let config = Config {
+            mechanism: "allostasis.step".to_owned(),
+            regions: 256,
+            iterations: 4_000,
+            allostasis_profile: AllostasisProfile::AdaptiveCycle,
+        };
+        let output = format_result(&config, 8_000_000);
+        let row: Vec<_> = output.lines().nth(1).unwrap().split(',').collect();
+
+        assert_eq!(row[2], "adaptive-cycle");
+        assert_eq!(row[3], "independent_regions");
+        assert_eq!(row[4], "256");
+        assert_eq!(row[5], "0");
+    }
 
     #[test]
     fn subthreshold_profile_keeps_adaptation_inactive() {

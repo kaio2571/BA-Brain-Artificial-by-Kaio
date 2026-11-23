@@ -110,3 +110,55 @@ The next evidence increments are:
 Copyright applies to the original project-specific schema, code, measurement organization and documentation authored for this repository. Hardware counters, Rust, Linux, drivers, toolchains and third-party components remain under their respective licenses and terms.
 
 **Copyright (C) 2026 K410Sh4**
+
+## Benchmark output provenance — CSV schema v2
+
+The `energy_benchmark` example emits one CSV header and one result row. Schema v2 adds the compiled source revision and the exact workload shape needed to distinguish the five benchmark paths.
+
+Run a release build from a clean BA Core source tree:
+
+```sh
+cargo run --release --manifest-path ba_core/Cargo.toml --example energy_benchmark -- \
+  --mechanism signal_ecology.step --regions 4096 --iterations 4000
+```
+
+The output columns are:
+
+| Field | Meaning |
+|---|---|
+| `record_schema_version` | Output schema version; currently `2` |
+| `mechanism` | Exact mechanism identifier accepted by the benchmark |
+| `allostasis_profile` | `subthreshold`, `adaptive-cycle`, or `n/a` |
+| `topology` | `sparse_line` for transport/ecology; `independent_regions` for homeostasis/allostasis |
+| `regions` / `edges` | Fixture size; sparse-line paths use `edges = regions - 1`, independent paths use zero |
+| `iterations` | Number of state-update iterations |
+| `stateful_iterations` | Always `true`; each step advances persistent state |
+| `resets_fixture_each_iteration` | Always `false`; the fixture is not rebuilt per step |
+| `elapsed_ns` / `mean_ns_per_step` | Internal timed-loop duration and normalized mean |
+| `source_revision` | Full compiled Git SHA from `compiled_source_revision()`, or `unknown` when build provenance is unavailable |
+
+A result with `source_revision=unknown` must not be entered into a revision-exact profile. Rebuild from a clean source tree with Git metadata available and confirm the emitted SHA before collecting external measurements.
+
+The CSV row is benchmark metadata and an internal timing result; it is **not** an RAPL sample and does not contain the host fingerprint, raw counter deltas, idle/active pair data, temperature, load or memory high-water mark. Those remain separate observations and must be recorded with the same run identity. The existing five historical profiles are unchanged and continue to refer to their original measured source revision.
+
+## Evidence limitations
+
+The values are target-host, whole-CPU-package estimates. Each RAPL active bracket includes process start/exit, counter reads and shell orchestration. Dividing by 4,000 gives a useful normalization, not a hardware energy counter for an individual Rust function call.
+
+The nested core energy domain overlaps the package domain and must never be summed with it.
+
+The two allostasis profiles are distinct stimuli/state trajectories. Their measured difference does not isolate the causal energy cost of adaptation.
+
+No GPU workload, PCIe transfer, DRAM-only energy, wall-socket energy, per-mechanism peak RSS, full BA runtime energy or cross-host calibration is included. The catalogue must not be used to claim any of those quantities.
+
+The next evidence increments are:
+1. measure per-mechanism RSS/peak allocation with the same explicit workload identity;
+2. benchmark a real GPU workload with synchronized host-device transfer and synchronization measurements;
+3. add storage and memory-bandwidth workload profiles when those operations exist;
+4. compare predictions with subsequent observed runs in shadow mode before any adaptive placement is enabled.
+
+## Ownership and third-party boundaries
+
+Copyright applies to the original project-specific schema, code, measurement organization and documentation authored for this repository. Hardware counters, Rust, Linux, drivers, toolchains and third-party components remain under their respective licenses and terms.
+
+**Copyright (C) 2026 K410Sh4**
