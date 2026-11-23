@@ -1,0 +1,58 @@
+# Copyright (C) 2026 K410Sh4
+# SPDX-License-Identifier: GPL-3.0-only
+name: BA RAPL Collector Tests
+
+on:
+  push:
+    branches:
+      - main
+      - 'feature/ba-execution-cost-*'
+      - feature/ba-benchmark-identity-v1
+      - feature/ba-rapl-multiscale-sweep-v1
+    paths:
+      - 'scripts/ba_core_rapl_*.py'
+      - 'tests/unit/test_ba_core_rapl_*.py'
+      - '.github/workflows/ba-rapl-collectors.yml'
+  pull_request:
+    branches:
+      - main
+      - 'feature/ba-execution-cost-*'
+      - feature/ba-benchmark-identity-v1
+      - feature/ba-rapl-multiscale-sweep-v1
+    paths:
+      - 'scripts/ba_core_rapl_*.py'
+      - 'tests/unit/test_ba_core_rapl_*.py'
+      - '.github/workflows/ba-rapl-collectors.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  collector-tests:
+    name: RAPL collectors / Python unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Create isolated Python environment
+        run: python3 -m venv .venv
+      - name: Install test runner
+        run: .venv/bin/python -m pip install pytest
+      - name: Run available collector tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          tests=()
+          for path in \
+            tests/unit/test_ba_core_rapl_capture.py \
+            tests/unit/test_ba_core_rapl_sweep.py; do
+            if [[ -f "$path" ]]; then
+              tests+=("$path")
+            fi
+          done
+          if ((${#tests[@]} == 0)); then
+            echo "No RAPL collector tests are present in this revision."
+            exit 0
+          fi
+          .venv/bin/python -m pytest -q "${tests[@]}"

@@ -36,12 +36,6 @@ Este crate ainda não implementa um organismo cognitivo completo. Em particular,
 
 O simulador de dispositivos é sintético. Os providers Linux são observacionais. O feedback de recursos não escreve em cgroups, quotas, scheduler, sysfs, firmware ou hardware.
 
-## Identidade de benchmark e evidências de energia
-
-O exemplo `energy_benchmark` emite CSV com identidade do workload, topologia, tamanho do fixture, número de iterações, tempo interno e revisão Git compilada. O CSV é metadado de benchmark e tempo medido; não é amostra RAPL, fingerprint do host nem medida de energia atribuível ao processo BA.
-
-Para campanhas de energia, use os coletores RAPL read-only em `scripts/`. Eles vinculam cada bracket à revisão do repositório, identidade da árvore `ba_core`, host, domínios/faixas de contadores e workload. Perfis históricos só podem ser consultados por identidade exata; ausência ou incompatibilidade não deve ser interpolada.
-
 ## Validação
 
 A integração contínua executa formatação, Clippy com `-D warnings` e testes em Rust 1.75.0 e stable.
