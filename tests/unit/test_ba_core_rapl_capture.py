@@ -3,16 +3,21 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
 from scripts.ba_core_rapl_capture import (
     WORKLOADS,
+    CounterReading,
+    RaplDomain,
     Workload,
     benchmark_command,
     build_parser,
     counter_delta,
     incremental_energy_j,
     parse_benchmark_output,
+    read_counters,
     rotated_workloads,
 )
 
@@ -156,3 +161,53 @@ def test_preflight_flag_is_non_destructive_and_keeps_default_sample_contract() -
     assert args.pairs == 5
     assert args.idle_seconds == 5.0
     assert args.output is None
+
+
+@pytest.mark.parametrize("invalid_mean", ["nan", "inf", "-inf", "0", "-1"])
+def test_benchmark_output_rejects_non_finite_or_non_positive_mean(
+    invalid_mean: str,
+) -> None:
+    revision = "0123456789abcdef0123456789abcdef01234567"
+    workload = Workload("signal_ecology.step", None, "sparse_line", 4095)
+    output = (
+        "record_schema_version,mechanism,allostasis_profile,topology,regions,edges,"
+        "iterations,stateful_iterations,resets_fixture_each_iteration,elapsed_ns,"
+        "mean_ns_per_step,source_revision\n"
+        f"2,signal_ecology.step,n/a,sparse_line,4096,4095,4000,true,false,"
+        f"100000000,{invalid_mean},{revision}\n"
+    )
+
+    with pytest.raises(ValueError, match="finitos e positivos"):
+        parse_benchmark_output(output, workload, revision)
+
+
+def test_read_counters_uses_sudo_cat_without_running_a_root_python_interpreter(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    package_path = tmp_path / "package"
+    core_path = package_path / "core"
+    package = RaplDomain(
+        "package-0", package_path, package_path / "energy_uj", 256
+    )
+    core = RaplDomain("core", core_path, core_path / "energy_uj", 256)
+    observed: dict[str, object] = {}
+
+    def fake_run(command: list[str], **kwargs: object) -> SimpleNamespace:
+        observed["command"] = command
+        observed["kwargs"] = kwargs
+        return SimpleNamespace(returncode=0, stdout="123\n45\n", stderr="")
+
+    monkeypatch.setattr("scripts.ba_core_rapl_capture.subprocess.run", fake_run)
+
+    result = read_counters(package, core)
+
+    assert result == CounterReading(package_uj=123, nested_core_uj=45)
+    assert observed["command"] == [
+        "sudo",
+        "-n",
+        "cat",
+        str(package.energy_path),
+        str(core.energy_path),
+    ]
+    assert observed["kwargs"]["check"] is False
+

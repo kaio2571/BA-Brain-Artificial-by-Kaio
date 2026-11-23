@@ -209,18 +209,11 @@ def discover_rapl_domains() -> tuple[RaplDomain, RaplDomain]:
 
 
 def read_counters(package: RaplDomain, core: RaplDomain) -> CounterReading:
-    reader = (
-        "from pathlib import Path; import sys; "
-        "print(Path(sys.argv[1]).read_text().strip()); "
-        "print(Path(sys.argv[2]).read_text().strip())"
-    )
     result = subprocess.run(
         [
             "sudo",
             "-n",
-            "python3",
-            "-c",
-            reader,
+            "cat",
             str(package.energy_path),
             str(core.energy_path),
         ],
@@ -303,8 +296,17 @@ def parse_benchmark_output(
         or "mean_ns_per_step" not in record
     ):
         raise ValueError("Registro CSV do benchmark incompleto")
-    if int(record["elapsed_ns"]) <= 0 or float(record["mean_ns_per_step"]) <= 0:
-        raise ValueError("Tempos do benchmark precisam ser positivos")
+    try:
+        elapsed_ns = int(record["elapsed_ns"])
+        mean_ns_per_step = float(record["mean_ns_per_step"])
+    except (KeyError, ValueError) as error:
+        raise ValueError("Tempos do benchmark precisam ser numéricos") from error
+    if (
+        elapsed_ns <= 0
+        or not math.isfinite(mean_ns_per_step)
+        or mean_ns_per_step <= 0.0
+    ):
+        raise ValueError("Tempos do benchmark precisam ser finitos e positivos")
     return record
 
 
