@@ -12,6 +12,7 @@ pub mod allostatic_resource_feedback;
 pub mod body_awareness;
 pub mod body_simulation;
 pub mod body_survey;
+pub mod build_provenance;
 pub mod cgroup_memory_budget;
 pub mod execution_cost;
 pub mod execution_cost_shadow;

@@ -49,6 +49,7 @@ pub struct ShadowExecutionCostReport {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ShadowEvaluationError {
+    BuildRevisionUnavailable,
     InvalidHost(CostProfileError),
     InvalidWorkload(CostProfileError),
     InvalidSourceRevision,
@@ -59,6 +60,11 @@ pub enum ShadowEvaluationError {
 
 /// Attach an exact historical cost reference to placement results without using it
 /// to score or rank devices.
+///
+/// The supplied revision is caller-selected and is not independently verified
+/// against the compiled binary. Use evaluate_compiled_execution_cost_shadow for
+/// the stronger current-build path; retain this function for explicit historical
+/// or externally attested revision queries.
 ///
 /// A match requires the full host fingerprint, complete workload specification and
 /// exact source revision. A miss remains explicit; there is no interpolation,
@@ -162,6 +168,23 @@ pub fn evaluate_execution_cost_shadow(
         energy_scope_boundary: EnergyScopeBoundary::WholeHostRaplNotDeviceAttributed,
         policy: ShadowPolicy::ObservationOnly,
     })
+}
+
+/// Evaluate the shadow bridge using the source revision embedded in this binary.
+///
+/// This is the preferred entry point for observations of the currently running
+/// build. It refuses to claim a source revision when build.rs detected a dirty
+/// BA Core source tree or Git metadata was unavailable.
+pub fn evaluate_compiled_execution_cost_shadow(
+    catalog: &CostProfileCatalog,
+    host: &HostFingerprint,
+    workload: WorkloadSpec,
+    placements: &[PlacementAssessment],
+) -> Result<ShadowExecutionCostReport, ShadowEvaluationError> {
+    let source_revision = crate::build_provenance::compiled_source_revision()
+        .ok_or(ShadowEvaluationError::BuildRevisionUnavailable)?;
+
+    evaluate_execution_cost_shadow(catalog, host, workload, source_revision, placements)
 }
 
 fn valid_fraction(value: f64) -> bool {
@@ -313,6 +336,48 @@ mod tests {
             .unwrap();
             assert_eq!(report.evidence_status, ShadowEvidenceStatus::ExactMatch);
             assert_eq!(report.reference_cost, Some(profile.summarize().unwrap()));
+        }
+    }
+
+    #[test]
+    fn compiled_revision_path_uses_only_embedded_build_identity() {
+        let catalog = target_host_reference_matrix().unwrap();
+        let profile = &catalog.profiles()[0];
+        let placements = placement_assessments();
+
+        match crate::build_provenance::compiled_source_revision() {
+            Some(revision) => {
+                let report = evaluate_compiled_execution_cost_shadow(
+                    &catalog,
+                    &profile.host,
+                    profile.workload,
+                    &placements,
+                )
+                .unwrap();
+
+                assert_eq!(report.requested_source_revision, revision);
+                assert_eq!(
+                    report.evidence_status,
+                    if catalog
+                        .find_exact(&profile.host, profile.workload, revision)
+                        .is_some()
+                    {
+                        ShadowEvidenceStatus::ExactMatch
+                    } else {
+                        ShadowEvidenceStatus::NoExactMatch
+                    }
+                );
+                assert_eq!(report.placement_assessments, placements);
+            }
+            None => assert_eq!(
+                evaluate_compiled_execution_cost_shadow(
+                    &catalog,
+                    &profile.host,
+                    profile.workload,
+                    &placements,
+                ),
+                Err(ShadowEvaluationError::BuildRevisionUnavailable)
+            ),
         }
     }
 

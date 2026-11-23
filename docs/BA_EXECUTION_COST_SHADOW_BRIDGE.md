@@ -74,3 +74,19 @@ The shadow bridge is not a scheduler and does not establish that synthetic place
 5. keep recommendations non-actuating until the shadow results demonstrate repeatable calibration.
 
 Historical whole-package measurements must not be converted into per-device constants merely to make the model produce a ranking.
+
+## Compiled source-revision binding
+
+The BA Core build script embeds the current Git commit as `BA_BUILD_SOURCE_REVISION` only when all relevant BA Core files are clean and Git metadata is available.
+
+The build script tracks the Git HEAD, index, packed refs, active branch ref, package manifest, build script, source directory and benchmark examples so Cargo can refresh the embedded identity when relevant inputs change.
+
+If the BA Core source tree is modified or contains untracked source files, or Git metadata cannot be resolved, the build embeds `unknown`. In that case `compiled_source_revision()` returns `None`, and `evaluate_compiled_execution_cost_shadow` returns `BuildRevisionUnavailable` rather than claiming an exact source identity.
+
+Two APIs now have deliberately different trust boundaries:
+
+- `evaluate_compiled_execution_cost_shadow` is the preferred path for the running binary. It obtains the revision embedded during its own build.
+- `evaluate_execution_cost_shadow` accepts an explicitly selected revision for retrospective or externally attested queries. Its revision is caller-supplied and is not independently proven to match the binary.
+
+The embedded commit is a reproducible source identifier, not a cryptographic attestation, binary signature, or supply-chain proof. Build identity must not be presented as stronger than the Git and cleanliness checks that produced it.
+
