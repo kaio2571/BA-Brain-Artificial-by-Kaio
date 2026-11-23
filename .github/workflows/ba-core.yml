@@ -7,11 +7,17 @@ on:
     branches:
       - main
       - integration/ba-core-standalone-v1
+      - 'feature/ba-execution-cost-*'
+      - feature/ba-benchmark-identity-v1
+      - feature/ba-rapl-multiscale-sweep-v1
     paths:
       - "ba_core/**"
   pull_request:
     branches:
       - main
+      - 'feature/ba-execution-cost-*'
+      - feature/ba-benchmark-identity-v1
+      - feature/ba-rapl-multiscale-sweep-v1
     paths:
       - "ba_core/**"
       - ".github/workflows/ba-core.yml"
