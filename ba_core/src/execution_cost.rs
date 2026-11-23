@@ -9,7 +9,7 @@
 
 use std::collections::BTreeSet;
 
-pub const EXECUTION_COST_SCHEMA_VERSION: u16 = 1;
+pub const EXECUTION_COST_SCHEMA_VERSION: u16 = 2;
 const UJ_PER_JOULE: f64 = 1_000_000.0;
 const NS_PER_SECOND: f64 = 1_000_000_000.0;
 
@@ -33,6 +33,15 @@ impl WorkloadKind {
             Self::AllostasisAdaptiveCycle => "allostasis.step/adaptive-cycle",
         }
     }
+
+    const fn expected_topology(self) -> TopologyKind {
+        match self {
+            Self::WorldTransportSignals | Self::SignalEcologyStep => TopologyKind::SparseLine,
+            Self::HomeostasisStep
+            | Self::AllostasisSubthreshold
+            | Self::AllostasisAdaptiveCycle => TopologyKind::IndependentRegions,
+        }
+    }
 }
 
 /// Shape of the spatial fixture used by a workload.
@@ -46,6 +55,12 @@ pub enum TopologyKind {
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct HostFingerprint {
     pub cpu_model: String,
+    pub rapl_provider: String,
+    pub rapl_package_domain_name: String,
+    pub rapl_nested_core_domain_name: String,
+    pub rapl_package_max_energy_range_uj: u64,
+    pub rapl_nested_core_max_energy_range_uj: u64,
+    pub rapl_nested_core_is_inside_package: bool,
     pub physical_cores: u16,
     pub logical_threads: u16,
     pub detected_ram_bytes: u64,
@@ -66,6 +81,15 @@ impl HostFingerprint {
     pub fn validate(&self) -> Result<(), CostProfileError> {
         for (name, value) in [
             ("cpu_model", self.cpu_model.as_str()),
+            ("rapl_provider", self.rapl_provider.as_str()),
+            (
+                "rapl_package_domain_name",
+                self.rapl_package_domain_name.as_str(),
+            ),
+            (
+                "rapl_nested_core_domain_name",
+                self.rapl_nested_core_domain_name.as_str(),
+            ),
             ("operating_system", self.operating_system.as_str()),
             ("kernel", self.kernel.as_str()),
             ("architecture", self.architecture.as_str()),
@@ -91,6 +115,13 @@ impl HostFingerprint {
         {
             return Err(CostProfileError::InvalidValue("host_capacity"));
         }
+        if self.rapl_package_max_energy_range_uj == 0
+            || self.rapl_nested_core_max_energy_range_uj == 0
+            || self.rapl_package_max_energy_range_uj != self.rapl_nested_core_max_energy_range_uj
+            || !self.rapl_nested_core_is_inside_package
+        {
+            return Err(CostProfileError::InvalidValue("rapl_domain_fingerprint"));
+        }
         Ok(())
     }
 }
@@ -111,6 +142,14 @@ impl WorkloadSpec {
     pub fn validate(&self) -> Result<(), CostProfileError> {
         if self.region_count == 0 || self.iterations == 0 {
             return Err(CostProfileError::InvalidValue("workload_size"));
+        }
+        let expected_topology = self.kind.expected_topology();
+        if self.topology != expected_topology {
+            return Err(CostProfileError::InvalidWorkloadTopology {
+                kind: self.kind,
+                expected: expected_topology,
+                actual: self.topology,
+            });
         }
         let expected_edges = match self.topology {
             TopologyKind::SparseLine => self.region_count.saturating_sub(1),
@@ -140,10 +179,40 @@ pub struct RaplInterval {
 }
 
 impl RaplInterval {
-    fn validate(&self) -> Result<(), CostProfileError> {
+    fn validate(
+        &self,
+        pair_index: u8,
+        interval: &'static str,
+        max_energy_range_uj: u64,
+    ) -> Result<(), CostProfileError> {
         if self.elapsed_ns == 0 || self.package_energy_uj == 0 || self.nested_core_energy_uj == 0 {
             return Err(CostProfileError::InvalidValue("rapl_interval"));
         }
+
+        for (domain, delta_uj) in [
+            ("package", self.package_energy_uj),
+            ("nested_core", self.nested_core_energy_uj),
+        ] {
+            if delta_uj >= max_energy_range_uj {
+                return Err(CostProfileError::RaplDeltaOutOfRange {
+                    pair_index,
+                    interval,
+                    domain,
+                    delta_uj,
+                    max_energy_range_uj,
+                });
+            }
+        }
+
+        if self.nested_core_energy_uj > self.package_energy_uj {
+            return Err(CostProfileError::NestedCoreExceedsPackage {
+                pair_index,
+                interval,
+                nested_core_energy_uj: self.nested_core_energy_uj,
+                package_energy_uj: self.package_energy_uj,
+            });
+        }
+
         Ok(())
     }
 
@@ -264,7 +333,11 @@ impl ExecutionCostProfile {
                 return Err(CostProfileError::InvalidValue(name));
             }
         }
-        if self.rapl_max_energy_range_uj == 0 || !self.nested_core_is_inside_package {
+        if self.rapl_max_energy_range_uj == 0
+            || !self.nested_core_is_inside_package
+            || self.rapl_max_energy_range_uj != self.host.rapl_package_max_energy_range_uj
+            || self.rapl_max_energy_range_uj != self.host.rapl_nested_core_max_energy_range_uj
+        {
             return Err(CostProfileError::InvalidValue("rapl_domain_contract"));
         }
         if self.samples.len() < 3 {
@@ -276,8 +349,12 @@ impl ExecutionCostProfile {
             if sample.pair_index == 0 || !pair_ids.insert(sample.pair_index) {
                 return Err(CostProfileError::DuplicateOrInvalidPair(sample.pair_index));
             }
-            sample.idle.validate()?;
-            sample.active.validate()?;
+            sample
+                .idle
+                .validate(sample.pair_index, "idle", self.rapl_max_energy_range_uj)?;
+            sample
+                .active
+                .validate(sample.pair_index, "active", self.rapl_max_energy_range_uj)?;
             if sample.incremental_package_energy_j() <= 0.0
                 || sample.incremental_nested_core_energy_j() <= 0.0
             {
@@ -383,10 +460,28 @@ pub enum CostProfileError {
         expected_edges: usize,
         actual_edges: usize,
     },
+    InvalidWorkloadTopology {
+        kind: WorkloadKind,
+        expected: TopologyKind,
+        actual: TopologyKind,
+    },
     UnsupportedSchema(u16),
     InsufficientSamples,
     DuplicateOrInvalidPair(u8),
     NonPositiveIncrementalEnergy(u8),
+    RaplDeltaOutOfRange {
+        pair_index: u8,
+        interval: &'static str,
+        domain: &'static str,
+        delta_uj: u64,
+        max_energy_range_uj: u64,
+    },
+    NestedCoreExceedsPackage {
+        pair_index: u8,
+        interval: &'static str,
+        nested_core_energy_uj: u64,
+        package_energy_uj: u64,
+    },
     DuplicateProfile,
 }
 
@@ -435,6 +530,12 @@ impl CostProfileCatalog {
 fn target_host() -> HostFingerprint {
     HostFingerprint {
         cpu_model: "12th Gen Intel Core i5-12400F".to_owned(),
+        rapl_provider: "intel-rapl".to_owned(),
+        rapl_package_domain_name: "package-0".to_owned(),
+        rapl_nested_core_domain_name: "core".to_owned(),
+        rapl_package_max_energy_range_uj: 262_143_328_850,
+        rapl_nested_core_max_energy_range_uj: 262_143_328_850,
+        rapl_nested_core_is_inside_package: true,
         physical_cores: 6,
         logical_threads: 12,
         detected_ram_bytes: 15 * 1024 * 1024 * 1024,
@@ -892,6 +993,67 @@ mod tests {
     }
 
     #[test]
+    fn rapl_energy_deltas_must_be_below_counter_range() {
+        let base = test_profile();
+
+        let mut package_delta = base.clone();
+        let limit = package_delta.rapl_max_energy_range_uj;
+        package_delta.samples[0].idle.package_energy_uj = limit;
+        assert_eq!(
+            package_delta.validate(),
+            Err(CostProfileError::RaplDeltaOutOfRange {
+                pair_index: 1,
+                interval: "idle",
+                domain: "package",
+                delta_uj: limit,
+                max_energy_range_uj: limit,
+            })
+        );
+
+        let mut core_delta = base;
+        let limit = core_delta.rapl_max_energy_range_uj;
+        core_delta.samples[0].active.nested_core_energy_uj = limit;
+        assert_eq!(
+            core_delta.validate(),
+            Err(CostProfileError::RaplDeltaOutOfRange {
+                pair_index: 1,
+                interval: "active",
+                domain: "nested_core",
+                delta_uj: limit,
+                max_energy_range_uj: limit,
+            })
+        );
+    }
+
+    #[test]
+    fn nested_core_delta_must_not_exceed_package_in_either_interval() {
+        let mut idle = test_profile();
+        idle.samples[0].idle.nested_core_energy_uj = idle.samples[0].idle.package_energy_uj + 1;
+        assert_eq!(
+            idle.validate(),
+            Err(CostProfileError::NestedCoreExceedsPackage {
+                pair_index: 1,
+                interval: "idle",
+                nested_core_energy_uj: 2_000_001,
+                package_energy_uj: 2_000_000,
+            })
+        );
+
+        let mut active = test_profile();
+        active.samples[0].active.nested_core_energy_uj =
+            active.samples[0].active.package_energy_uj + 1;
+        assert_eq!(
+            active.validate(),
+            Err(CostProfileError::NestedCoreExceedsPackage {
+                pair_index: 1,
+                interval: "active",
+                nested_core_energy_uj: 5_000_001,
+                package_energy_uj: 5_000_000,
+            })
+        );
+    }
+
+    #[test]
     fn lookup_requires_exact_host_workload_size_and_source_revision() {
         let catalog = target_host_reference_matrix().unwrap();
         let exact_profile = &catalog.profiles()[0];
@@ -920,6 +1082,16 @@ mod tests {
                 "0000000000000000000000000000000000000000"
             )
             .is_none());
+
+        let mut different_rapl_domain = exact_profile.host.clone();
+        different_rapl_domain.rapl_package_max_energy_range_uj -= 1;
+        assert!(catalog
+            .find_exact(
+                &different_rapl_domain,
+                exact_profile.workload,
+                &exact_profile.source_revision
+            )
+            .is_none());
     }
 
     #[test]
@@ -943,8 +1115,58 @@ mod tests {
     }
 
     #[test]
+    fn workload_kind_must_match_its_topology() {
+        let mut profile = test_profile();
+        profile.workload.kind = WorkloadKind::WorldTransportSignals;
+
+        assert_eq!(
+            profile.validate(),
+            Err(CostProfileError::InvalidWorkloadTopology {
+                kind: WorkloadKind::WorldTransportSignals,
+                expected: TopologyKind::SparseLine,
+                actual: TopologyKind::IndependentRegions,
+            })
+        );
+    }
+
+    #[test]
+    fn host_fingerprint_requires_rapl_domain_identity_and_range() {
+        let mut profile = test_profile();
+        profile.host.rapl_package_domain_name.clear();
+        assert_eq!(
+            profile.validate(),
+            Err(CostProfileError::InvalidValue("rapl_package_domain_name"))
+        );
+
+        let mut profile = test_profile();
+        profile.host.rapl_nested_core_max_energy_range_uj -= 1;
+        assert_eq!(
+            profile.validate(),
+            Err(CostProfileError::InvalidValue("rapl_domain_fingerprint"))
+        );
+
+        let mut profile = test_profile();
+        profile.host.rapl_nested_core_is_inside_package = false;
+        assert_eq!(
+            profile.validate(),
+            Err(CostProfileError::InvalidValue("rapl_domain_fingerprint"))
+        );
+    }
+
+    #[test]
+    fn profile_counter_range_must_match_host_rapl_fingerprint() {
+        let mut profile = test_profile();
+        profile.rapl_max_energy_range_uj -= 1;
+        assert_eq!(
+            profile.validate(),
+            Err(CostProfileError::InvalidValue("rapl_domain_contract"))
+        );
+    }
+
+    #[test]
     fn topology_must_match_the_declared_edge_count() {
         let mut profile = test_profile();
+        profile.workload.kind = WorkloadKind::WorldTransportSignals;
         profile.workload.topology = TopologyKind::SparseLine;
         profile.workload.edge_count = 2;
         assert_eq!(

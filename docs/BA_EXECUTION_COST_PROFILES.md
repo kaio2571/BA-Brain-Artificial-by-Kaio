@@ -16,19 +16,28 @@ A live CPU utilization reading must not be treated as a workload throughput resu
 
 The initial implementation is read-only. It does not schedule work, choose CPU/GPU placement, predict unknown workloads, change hardware, or actuate operating-system controls.
 
-## Schema v1
+## Schema v2
 
 The Rust implementation is `ba_core/src/execution_cost.rs`, exported as `ba_core::execution_cost`.
+
+Host-fingerprint validation also requires complete RAPL domain identity. The current v2 contract accepts one package domain and one nested core domain with the same non-zero counter range; the nested-core relationship must be explicitly verified. The profile's recorded counter range must equal both host-fingerprint ranges.
 
 An `ExecutionCostProfile` contains:
 
 1. **Workload identity:** mechanism and profile, topology shape, region/edge counts, iteration count and state-retention contract.
-2. **Host fingerprint:** CPU model and core/thread counts, detected RAM capacity, OS/kernel/architecture, Rust/Cargo versions, target triple and CPU power-policy observations.
+2. **Host fingerprint:** CPU model and core/thread counts, detected RAM capacity, OS/kernel/architecture, Rust/Cargo versions, target triple and CPU power-policy observations, plus RAPL provider, package/core domain names, each domain's counter range and the verified nested-domain relationship.
 3. **Code provenance:** full 40-character source commit, benchmark example path, release build profile and recording date.
 4. **Measurement contract:** paired idle/active RAPL brackets, package/core counter domains, maximum counter range and baseline-subtraction method.
 5. **Raw evidence:** every pair's idle and active elapsed nanoseconds plus package and nested-core energy deltas in microjoules.
 
 Energy counter deltas are stored as integer microjoules rather than rounded joule values. The source shell script already handled RAPL counter wrap before producing these deltas.
+
+Profile validation enforces two raw-counter invariants for every idle and active bracket:
+
+- Each package and nested-core energy delta must be strictly smaller than the recorded `rapl_max_energy_range_uj` counter range.
+- The nested-core delta must not exceed the package delta from the same bracket.
+
+These checks reject impossible or wrap-ambiguous records before aggregation. They validate the stored numeric relationships; they do not independently authenticate the physical sensor or prove that an external collector handled multiple counter wraps correctly.
 
 ## Baseline-adjusted energy calculation
 
@@ -56,7 +65,7 @@ A negative or zero baseline-adjusted pair is rejected as a usable execution-cost
 
 `CostProfileCatalog::find_exact` requires equality for:
 
-- complete host fingerprint;
+- complete host fingerprint, including RAPL provider/domain names, counter ranges and nested-domain relationship;
 - complete workload specification;
 - measured source revision.
 
