@@ -14,6 +14,7 @@ pub mod body_simulation;
 pub mod body_survey;
 pub mod cgroup_memory_budget;
 pub mod execution_cost;
+pub mod execution_cost_shadow;
 pub mod hardware_telemetry;
 pub mod homeostasis;
 #[cfg(target_os = "linux")]
