@@ -153,7 +153,7 @@ Uma execução real em cgroup delegado com limites finitos continua pendente. N�
 
 ## 5. Licença, autoria e avisos
 
-A linha atual deste fork utiliza GPL-3.0-only para materiais originais sob controle do titular, preservando a atribuição e os avisos do projeto. Dependências, modelos, pesos, datasets, ferramentas e demais conteúdos de terceiros continuam regidos pelos seus próprios termos. A CI pós-merge da política de licença passou no commit `941b837fa5a6859c9f1a171c4edf451e459d568d`.
+A linha atual deste fork utiliza GPL-3.0-only para materiais originais sob controle do titular, preservando a atribuição e os avisos do projeto. Dependências, modelos, pesos, datasets, ferramentas e demais conteúdos de terceiros continuam regidos pelos seus próprios termos. A CI pós-merge da política de licença passou no HEAD `489311318032904a9a9150bd7ff2b41206e2e154` (run `46869063564`).
 
 ## 6. Limites funcionais e achados de auditoria
 
