@@ -12,16 +12,15 @@ use ba_core::hardware_telemetry::{
 use ba_core::metabolic_model::MetabolicBudgetPolicy;
 use ba_core::temporal_adaptive_cycle::{
     CpuBudgetRequirement, MemoryBudgetRequirement, TemporalAdaptiveCycle,
-    TemporalAdaptiveCyclePolicy,
-    TemporalAdaptiveCycleProviderInput, TemporalAdaptiveCycleProviderPolicy,
-    TemporalMetabolicEligibilityPolicy,
+    TemporalAdaptiveCyclePolicy, TemporalAdaptiveCycleProviderInput,
+    TemporalAdaptiveCycleProviderPolicy, TemporalMetabolicEligibilityPolicy,
 };
 use ba_core::temporal_evidence::{
     ProviderClockReference, ProviderMetricFreshnessPolicy, TemporalEvidenceConfiguration,
 };
 use ba_core::temporal_regulation::{
-    ClockDomain, FreshnessPolicy, SuspendSemantics, TemporalHysteresisPolicy,
-    TemporalReference, TemporalStepPolicy,
+    ClockDomain, FreshnessPolicy, SuspendSemantics, TemporalHysteresisPolicy, TemporalReference,
+    TemporalStepPolicy,
 };
 use ba_kba_resource_bridge::{record_shadow_adaptive_cycle, ShadowAdaptiveCycleReceipt};
 use kba_cognitive_runtime::{
@@ -46,10 +45,8 @@ impl TestDirectory {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let path = std::env::temp_dir().join(format!(
-            "ba-shadow-cycle-{}-{nonce}",
-            std::process::id()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("ba-shadow-cycle-{}-{nonce}", std::process::id()));
         fs::create_dir_all(&path).unwrap();
         #[cfg(unix)]
         {
@@ -120,7 +117,9 @@ fn allostasis() -> AllostasisSystem {
     }
 }
 
-fn report(freshness_tick: u128) -> ba_core::temporal_adaptive_cycle::TemporalAdaptiveCycleProviderReport {
+fn report(
+    freshness_tick: u128,
+) -> ba_core::temporal_adaptive_cycle::TemporalAdaptiveCycleProviderReport {
     let observations = vec![
         observation(MetricKind::CgroupMemoryCurrent, 1_000, 1),
         observation(MetricKind::CgroupMemoryLimit, 10_000, 1),
@@ -203,21 +202,48 @@ fn report(freshness_tick: u128) -> ba_core::temporal_adaptive_cycle::TemporalAda
         ticks_ns: 1_100_000_000,
         ..active_initial.clone()
     };
-    let freshness = FreshnessPolicy { max_age_ns: 1_000_000_000 };
+    let freshness = FreshnessPolicy {
+        max_age_ns: 1_000_000_000,
+    };
     let evidence_configuration = TemporalEvidenceConfiguration::new(
         vec![ProviderClockReference {
             provider_id: PROVIDER.to_owned(),
             reference: freshness_reference.clone(),
         }],
         vec![
-            ProviderMetricFreshnessPolicy { provider_id: PROVIDER.to_owned(), metric: MetricKind::CgroupMemoryCurrent, policy: freshness },
-            ProviderMetricFreshnessPolicy { provider_id: PROVIDER.to_owned(), metric: MetricKind::CgroupMemoryLimit, policy: freshness },
-            ProviderMetricFreshnessPolicy { provider_id: PROVIDER.to_owned(), metric: MetricKind::CgroupMemoryHigh, policy: freshness },
-            ProviderMetricFreshnessPolicy { provider_id: PROVIDER.to_owned(), metric: MetricKind::CpuUtilization, policy: freshness },
-            ProviderMetricFreshnessPolicy { provider_id: PROVIDER.to_owned(), metric: MetricKind::MemoryUsed, policy: freshness },
-            ProviderMetricFreshnessPolicy { provider_id: PROVIDER.to_owned(), metric: MetricKind::MemoryCapacity, policy: freshness },
+            ProviderMetricFreshnessPolicy {
+                provider_id: PROVIDER.to_owned(),
+                metric: MetricKind::CgroupMemoryCurrent,
+                policy: freshness,
+            },
+            ProviderMetricFreshnessPolicy {
+                provider_id: PROVIDER.to_owned(),
+                metric: MetricKind::CgroupMemoryLimit,
+                policy: freshness,
+            },
+            ProviderMetricFreshnessPolicy {
+                provider_id: PROVIDER.to_owned(),
+                metric: MetricKind::CgroupMemoryHigh,
+                policy: freshness,
+            },
+            ProviderMetricFreshnessPolicy {
+                provider_id: PROVIDER.to_owned(),
+                metric: MetricKind::CpuUtilization,
+                policy: freshness,
+            },
+            ProviderMetricFreshnessPolicy {
+                provider_id: PROVIDER.to_owned(),
+                metric: MetricKind::MemoryUsed,
+                policy: freshness,
+            },
+            ProviderMetricFreshnessPolicy {
+                provider_id: PROVIDER.to_owned(),
+                metric: MetricKind::MemoryCapacity,
+                policy: freshness,
+            },
         ],
-    ).unwrap();
+    )
+    .unwrap();
 
     let cycle_policy = TemporalAdaptiveCyclePolicy {
         metabolic: MetabolicBudgetPolicy {
@@ -244,40 +270,57 @@ fn report(freshness_tick: u128) -> ba_core::temporal_adaptive_cycle::TemporalAda
             exit_scarcity_samples: 2,
             max_gap_ns: 1_000_000_000,
         },
-        step: TemporalStepPolicy { max_step_ns: 1_000_000_000 },
+        step: TemporalStepPolicy {
+            max_step_ns: 1_000_000_000,
+        },
     };
     let policy = TemporalAdaptiveCycleProviderPolicy {
         cycle: cycle_policy,
         metabolic_eligibility: TemporalMetabolicEligibilityPolicy {
-            cpu: CpuBudgetRequirement::Required { minimum_fraction: 0.01 },
-            memory: MemoryBudgetRequirement::Required { device_id: Some("host-ram".to_owned()), minimum_bytes: 1_024 },
+            cpu: CpuBudgetRequirement::Required {
+                minimum_fraction: 0.01,
+            },
+            memory: MemoryBudgetRequirement::Required {
+                device_id: Some("host-ram".to_owned()),
+                minimum_bytes: 1_024,
+            },
         },
     };
     let mut cycle = TemporalAdaptiveCycle::new(&active_initial).unwrap();
     let mut system = allostasis();
-    cycle.step_with_provider_evidence(
-        TemporalAdaptiveCycleProviderInput {
-            snapshot: &snapshot,
-            evidence_configuration: &evidence_configuration,
-            freshness_reference: &freshness_reference,
-            active_reference: &active_now,
-            cgroup_device_id: DEVICE,
-            policy: &policy,
-            desired_targets: &[(1, 0.1)],
-        },
-        &mut system,
-    ).unwrap()
+    cycle
+        .step_with_provider_evidence(
+            TemporalAdaptiveCycleProviderInput {
+                snapshot: &snapshot,
+                evidence_configuration: &evidence_configuration,
+                freshness_reference: &freshness_reference,
+                active_reference: &active_now,
+                cgroup_device_id: DEVICE,
+                policy: &policy,
+                desired_targets: &[(1, 0.1)],
+            },
+            &mut system,
+        )
+        .unwrap()
 }
 
 fn guardian() -> Guardian {
-    Guardian::new(GuardianPolicy::conservative(ResourceVector::default(), 10_000)).unwrap()
+    Guardian::new(GuardianPolicy::conservative(
+        ResourceVector::default(),
+        10_000,
+    ))
+    .unwrap()
 }
 
-fn evaluate(report: &ba_core::temporal_adaptive_cycle::TemporalAdaptiveCycleProviderReport, cycle_id: &str) -> ShadowAdaptiveCycleReceipt {
+fn evaluate(
+    report: &ba_core::temporal_adaptive_cycle::TemporalAdaptiveCycleProviderReport,
+    cycle_id: &str,
+) -> ShadowAdaptiveCycleReceipt {
     let directory = TestDirectory::new();
     let mut ledger = ExecutionLedger::open(directory.database()).unwrap();
     let journal = DecisionJournal;
-    record_shadow_adaptive_cycle(&guardian(), &mut ledger, &journal, cycle_id, DEVICE, report).unwrap()
+    record_shadow_adaptive_cycle(&guardian(), &mut ledger, &journal, cycle_id, DEVICE, report)
+        .unwrap()
 }
 
 #[test]
@@ -293,16 +336,23 @@ fn qualified_temporal_cycle_is_recorded_as_shadow_candidate_without_execution() 
         "shadow-cycle-001",
         DEVICE,
         &report,
-    ).unwrap();
+    )
+    .unwrap();
 
     assert!(receipt.accepted_for_shadow_comparison, "{}", receipt.reason);
     assert_eq!(receipt.provider_count, 1);
     assert_eq!(receipt.observation_count, 6);
     assert_eq!(receipt.qualified_observation_count, 6);
-    assert_eq!(receipt.journal_last_sequence - receipt.journal_first_sequence, 3);
+    assert_eq!(
+        receipt.journal_last_sequence - receipt.journal_first_sequence,
+        3
+    );
     let events = journal.list_page(&ledger, 0, 10).unwrap().events;
     assert_eq!(events.len(), 4);
-    assert_eq!(events[2].payload.kind, JournalEventKind::AdaptationEvaluated);
+    assert_eq!(
+        events[2].payload.kind,
+        JournalEventKind::AdaptationEvaluated
+    );
     assert_eq!(events[3].payload.kind, JournalEventKind::AdaptationAccepted);
     assert!(ledger.list_events_page(0, 10).unwrap().events.is_empty());
     ledger.verify_integrity().unwrap();
@@ -322,7 +372,10 @@ fn wrong_cgroup_identity_is_rejected_before_journaling() {
         "cgroup:unexpected",
         &report,
     );
-    assert!(matches!(result, Err(ba_kba_resource_bridge::ShadowAdaptiveCycleError::CgroupIdentityMismatch { .. })));
+    assert!(matches!(
+        result,
+        Err(ba_kba_resource_bridge::ShadowAdaptiveCycleError::CgroupIdentityMismatch { .. })
+    ));
     assert!(journal.list_page(&ledger, 0, 10).unwrap().events.is_empty());
 }
 

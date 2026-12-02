@@ -16,8 +16,8 @@ use ba_core::hardware_telemetry::{MetricKind, MetricScope};
 use ba_core::metabolic_model::{
     BudgetEnforcement, EvidenceQuality, MetabolicBudgetPolicy, SelfModelComposition, SelfModelError,
 };
-use ba_core::temporal_evidence::TemporalSequenceAssessment;
 use ba_core::temporal_adaptive_cycle::TemporalAdaptiveCycleProviderReport;
+use ba_core::temporal_evidence::TemporalSequenceAssessment;
 use ba_core::temporal_regulation::{TemporalReference, TemporalSequenceGuard};
 use kba_cognitive_runtime::{
     ActionEvidence, ActionProposal, ActionRisk, CognitiveRuntime, DecisionJournal,
@@ -356,11 +356,11 @@ pub fn record_shadow_adaptive_cycle(
                 && item.sequence_assessment == TemporalSequenceAssessment::Qualified
         })
         .count();
-    let provider_evidence_qualified = observation_count > 0
-        && qualified_observation_count == observation_count;
+    let provider_evidence_qualified =
+        observation_count > 0 && qualified_observation_count == observation_count;
     let cgroup_temporal = report.cycle.cgroup_budget.temporal_assessment();
-    let cgroup_evidence_qualified = cgroup_temporal.all_fresh()
-        && cgroup_temporal.is_sequence_qualified();
+    let cgroup_evidence_qualified =
+        cgroup_temporal.all_fresh() && cgroup_temporal.is_sequence_qualified();
     let state = report.cycle.resource_feedback.state();
     let resource_state_eligible = matches!(
         state,
@@ -445,27 +445,73 @@ pub fn record_shadow_adaptive_cycle(
         .filter(|region| region.target_change != 0.0)
         .count();
     let mut evaluation_details = std::collections::BTreeMap::new();
-    evaluation_details.insert("cgroup_device_id".to_owned(), report.cycle.cgroup_budget.device_id().to_owned());
-    evaluation_details.insert("cgroup_current_bytes".to_owned(), current_bytes.map_or_else(|| "unknown".to_owned(), |value| value.to_string()));
-    evaluation_details.insert("hard_headroom_bytes".to_owned(), hard_headroom_bytes.map_or_else(|| "unknown".to_owned(), |value| value.to_string()));
-    evaluation_details.insert("soft_headroom_bytes".to_owned(), soft_headroom_bytes.map_or_else(|| "unknown".to_owned(), |value| value.to_string()));
-    evaluation_details.insert("cgroup_temporal_fresh".to_owned(), cgroup_temporal.all_fresh().to_string());
-    evaluation_details.insert("cgroup_sequence_qualified".to_owned(), cgroup_temporal.is_sequence_qualified().to_string());
+    evaluation_details.insert(
+        "cgroup_device_id".to_owned(),
+        report.cycle.cgroup_budget.device_id().to_owned(),
+    );
+    evaluation_details.insert(
+        "cgroup_current_bytes".to_owned(),
+        current_bytes.map_or_else(|| "unknown".to_owned(), |value| value.to_string()),
+    );
+    evaluation_details.insert(
+        "hard_headroom_bytes".to_owned(),
+        hard_headroom_bytes.map_or_else(|| "unknown".to_owned(), |value| value.to_string()),
+    );
+    evaluation_details.insert(
+        "soft_headroom_bytes".to_owned(),
+        soft_headroom_bytes.map_or_else(|| "unknown".to_owned(), |value| value.to_string()),
+    );
+    evaluation_details.insert(
+        "cgroup_temporal_fresh".to_owned(),
+        cgroup_temporal.all_fresh().to_string(),
+    );
+    evaluation_details.insert(
+        "cgroup_sequence_qualified".to_owned(),
+        cgroup_temporal.is_sequence_qualified().to_string(),
+    );
     evaluation_details.insert("provider_count".to_owned(), provider_count.to_string());
-    evaluation_details.insert("observation_count".to_owned(), observation_count.to_string());
-    evaluation_details.insert("qualified_observation_count".to_owned(), qualified_observation_count.to_string());
-    evaluation_details.insert("metabolic_eligible".to_owned(), metabolic_eligible.to_string());
-    evaluation_details.insert("resource_state".to_owned(), match state {
-        AllostaticResourceState::Available => "available",
-        AllostaticResourceState::Pressure => "pressure",
-        AllostaticResourceState::Scarcity => "scarcity",
-        AllostaticResourceState::Unknown(_) => "unknown",
-    }.to_owned());
-    evaluation_details.insert("adaptation_rate_basis_points".to_owned(), rate_basis_points.to_string());
-    evaluation_details.insert("allostasis_region_count".to_owned(), region_count.to_string());
-    evaluation_details.insert("changed_region_count".to_owned(), changed_region_count.to_string());
-    evaluation_details.insert("clock_domain".to_owned(), collected.clock_domain.replace('@', ":"));
-    evaluation_details.insert("clock_ticks_ns".to_owned(), collected.monotonic_ticks.to_string());
+    evaluation_details.insert(
+        "observation_count".to_owned(),
+        observation_count.to_string(),
+    );
+    evaluation_details.insert(
+        "qualified_observation_count".to_owned(),
+        qualified_observation_count.to_string(),
+    );
+    evaluation_details.insert(
+        "metabolic_eligible".to_owned(),
+        metabolic_eligible.to_string(),
+    );
+    evaluation_details.insert(
+        "resource_state".to_owned(),
+        match state {
+            AllostaticResourceState::Available => "available",
+            AllostaticResourceState::Pressure => "pressure",
+            AllostaticResourceState::Scarcity => "scarcity",
+            AllostaticResourceState::Unknown(_) => "unknown",
+        }
+        .to_owned(),
+    );
+    evaluation_details.insert(
+        "adaptation_rate_basis_points".to_owned(),
+        rate_basis_points.to_string(),
+    );
+    evaluation_details.insert(
+        "allostasis_region_count".to_owned(),
+        region_count.to_string(),
+    );
+    evaluation_details.insert(
+        "changed_region_count".to_owned(),
+        changed_region_count.to_string(),
+    );
+    evaluation_details.insert(
+        "clock_domain".to_owned(),
+        collected.clock_domain.replace('@', ":"),
+    );
+    evaluation_details.insert(
+        "clock_ticks_ns".to_owned(),
+        collected.monotonic_ticks.to_string(),
+    );
     evaluation_details.insert("reason".to_owned(), reason.clone());
 
     let decision_kind = match decision.outcome {
@@ -479,7 +525,10 @@ pub fn record_shadow_adaptive_cycle(
             correlation_id: Some(cycle_id.to_owned()),
             kind: JournalEventKind::ActionProposed,
             details: std::collections::BTreeMap::from([
-                ("action_kind".to_owned(), "ba_temporal_shadow_evaluation".to_owned()),
+                (
+                    "action_kind".to_owned(),
+                    "ba_temporal_shadow_evaluation".to_owned(),
+                ),
                 ("risk".to_owned(), "observational".to_owned()),
             ]),
         },
@@ -488,11 +537,23 @@ pub fn record_shadow_adaptive_cycle(
             correlation_id: Some(cycle_id.to_owned()),
             kind: decision_kind,
             details: std::collections::BTreeMap::from([
-                ("outcome".to_owned(), format!("{:?}", decision.outcome).to_lowercase()),
-                ("reason".to_owned(), format!("{:?}", decision.reason).to_lowercase()),
-                ("effective_risk".to_owned(), format!("{:?}", decision.effective_risk).to_lowercase()),
+                (
+                    "outcome".to_owned(),
+                    format!("{:?}", decision.outcome).to_lowercase(),
+                ),
+                (
+                    "reason".to_owned(),
+                    format!("{:?}", decision.reason).to_lowercase(),
+                ),
+                (
+                    "effective_risk".to_owned(),
+                    format!("{:?}", decision.effective_risk).to_lowercase(),
+                ),
                 ("policy_id".to_owned(), decision.policy_id.clone()),
-                ("policy_version".to_owned(), decision.policy_version.to_string()),
+                (
+                    "policy_version".to_owned(),
+                    decision.policy_version.to_string(),
+                ),
             ]),
         },
         JournalEventInput {
@@ -504,14 +565,23 @@ pub fn record_shadow_adaptive_cycle(
         JournalEventInput {
             subject_id: cycle_id.to_owned(),
             correlation_id: Some(cycle_id.to_owned()),
-            kind: if accepted { JournalEventKind::AdaptationAccepted } else { JournalEventKind::AdaptationRejected },
+            kind: if accepted {
+                JournalEventKind::AdaptationAccepted
+            } else {
+                JournalEventKind::AdaptationRejected
+            },
             details: evaluation_details,
         },
     ];
-    let appended = journal.append_batch(ledger, events)
+    let appended = journal
+        .append_batch(ledger, events)
         .map_err(|error| ShadowAdaptiveCycleError::Journal(error.to_string()))?;
-    let first = appended.first().ok_or_else(|| ShadowAdaptiveCycleError::Journal("empty journal batch".to_owned()))?;
-    let last = appended.last().ok_or_else(|| ShadowAdaptiveCycleError::Journal("empty journal batch".to_owned()))?;
+    let first = appended
+        .first()
+        .ok_or_else(|| ShadowAdaptiveCycleError::Journal("empty journal batch".to_owned()))?;
+    let last = appended
+        .last()
+        .ok_or_else(|| ShadowAdaptiveCycleError::Journal("empty journal batch".to_owned()))?;
 
     Ok(ShadowAdaptiveCycleReceipt {
         cycle_id: cycle_id.to_owned(),
