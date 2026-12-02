@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use crate::{
-    ActionProposal, AdaptiveCognitiveNetwork, CognitiveRequest, DecisionJournal,
-    ExecutionControl, ExecutionControlError, ExecutionIntent, ExecutionLeaseManager,
-    ExecutionLedger, ExecutionLedgerError, ExecutorRegistry, Guardian, GuardianOutcome,
+    ActionProposal, AdaptiveCognitiveNetwork, CognitiveRequest, DecisionJournal, ExecutionControl,
+    ExecutionControlError, ExecutionIntent, ExecutionLeaseManager, ExecutionLedger,
+    ExecutionLedgerError, ExecutionReceipt, ExecutorRegistry, Guardian, GuardianOutcome,
     GuardianReason, JournalEventInput, JournalEventKind, LeaseError, PlannedComponent,
-    ReceiptOutcome, ResourceBudget, ResourceSnapshot, ExecutionReceipt,
+    ReceiptOutcome, ResourceBudget, ResourceSnapshot,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -235,7 +235,10 @@ impl CognitiveRuntime {
 
         let mut proposal_details = BTreeMap::new();
         proposal_details.insert("action_kind".to_owned(), proposal.action_kind.clone());
-        proposal_details.insert("risk".to_owned(), format!("{:?}", proposal.risk).to_lowercase());
+        proposal_details.insert(
+            "risk".to_owned(),
+            format!("{:?}", proposal.risk).to_lowercase(),
+        );
         proposal_details.insert("policy_id".to_owned(), guardian.policy().policy_id.clone());
         proposal_details.insert(
             "policy_version".to_owned(),
@@ -266,10 +269,7 @@ impl CognitiveRuntime {
             ),
         };
         let mut decision_details = BTreeMap::new();
-        decision_details.insert(
-            "policy_id".to_owned(),
-            decision.policy_id.clone(),
-        );
+        decision_details.insert("policy_id".to_owned(), decision.policy_id.clone());
         decision_details.insert(
             "policy_version".to_owned(),
             decision.policy_version.to_string(),
@@ -498,7 +498,10 @@ impl CognitiveRuntime {
 
             if let Some((journal, ledger)) = journal_context.as_mut() {
                 let mut details = BTreeMap::new();
-                details.insert("component_id".to_owned(), selection.component_id.to_string());
+                details.insert(
+                    "component_id".to_owned(),
+                    selection.component_id.to_string(),
+                );
                 details.insert("lease_id".to_owned(), lease.id().to_string());
                 if let Some(ttl) = lease_ttl {
                     details.insert("ttl_ms".to_owned(), ttl.as_millis().to_string());
