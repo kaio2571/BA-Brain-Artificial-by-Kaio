@@ -240,7 +240,7 @@ impl Guardian {
                     .evidence
                     .verifier_ref
                     .as_deref()
-                    .is_none_or(|value| !valid_identifier(value, 128))
+                    .map_or(true, |value| !valid_identifier(value, 128))
                 || proposal
                     .evidence
                     .snapshot_ref
