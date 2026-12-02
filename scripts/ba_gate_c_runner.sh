@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 set -Eeuo pipefail
 
-repo_root="$(git rev-parse --show-toplevel)"
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+repo_root="$(cd -- "$script_dir/.." && pwd -P)"
 probe="$repo_root/scripts/ba_gate_c_memory_probe.py"
 
 action=""
@@ -62,7 +63,14 @@ done
 [[ -f "$probe" ]] || { echo "Probe não encontrado: $probe" >&2; exit 2; }
 command -v python3 >/dev/null 2>&1 || { echo "python3 não encontrado." >&2; exit 2; }
 
-download_dir="$HOME/Downloads"
+download_home="$HOME"
+if [[ -n "${SUDO_USER:-}" ]] && command -v getent >/dev/null 2>&1; then
+    sudo_home="$(getent passwd "$SUDO_USER" | cut -d: -f6)"
+    if [[ -n "$sudo_home" && -d "$sudo_home" ]]; then
+        download_home="$sudo_home"
+    fi
+fi
+download_dir="$download_home/Downloads"
 mkdir -p "$download_dir"
 timestamp="$(date +%Y%m%d-%H%M%S)"
 log_file="$download_dir/ba-gate-c-$timestamp.log"
@@ -80,12 +88,12 @@ else
             printf '%s\n' "ERROR: --manager system requer execução explícita com sudo." >"$log_file"
             rc=2
         else
-            systemd_args=(systemd-run --scope --wait --unit="$unit"
+            systemd_args=(systemd-run --scope --unit="$unit"
                 --property=MemoryHigh=3G
                 --property=MemoryMax=4G
                 --property=MemorySwapMax=0)
             if [[ "$manager" == "user" ]]; then
-                systemd_args=(systemd-run --user --scope --wait --unit="$unit"
+                systemd_args=(systemd-run --user --scope --unit="$unit"
                     --property=MemoryHigh=3G
                     --property=MemoryMax=4G
                     --property=MemorySwapMax=0)
