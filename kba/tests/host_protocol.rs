@@ -685,3 +685,34 @@ fn host_owns_configured_ledger_recovers_interrupted_work_and_exposes_read_only_p
     drop(ledger);
     fs::remove_dir_all(&directory).unwrap();
 }
+
+
+#[test]
+fn host_fails_closed_when_another_process_owns_the_configured_ledger() {
+    let nonce = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let directory = std::env::temp_dir().join(format!(
+        "kba-host-ledger-lock-{}-{nonce}",
+        std::process::id()
+    ));
+    fs::create_dir_all(&directory).unwrap();
+    let database = directory.join("execution-ledger.sqlite3");
+    let ledger = ExecutionLedger::open(&database).unwrap();
+
+    let output = Command::new(env!("CARGO_BIN_EXE_kba-runtime-host"))
+        .env("KBA_EXECUTION_LEDGER_PATH", &database)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .output()
+        .unwrap();
+
+    assert_eq!(output.status.code(), Some(2));
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(stderr.contains("ERROR [KBA-RUNTIME-HOST/ledger_startup]"));
+
+    drop(ledger);
+    fs::remove_dir_all(&directory).unwrap();
+}
