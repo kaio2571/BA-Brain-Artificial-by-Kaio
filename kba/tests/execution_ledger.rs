@@ -502,7 +502,6 @@ fn ledger_event_pages_advance_without_duplicates_and_reject_invalid_cursors() {
         .is_err());
 }
 
-
 #[cfg(unix)]
 #[test]
 fn ledger_rejects_shared_parent_without_changing_its_permissions() {
