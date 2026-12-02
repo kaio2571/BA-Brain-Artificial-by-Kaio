@@ -541,7 +541,6 @@ fn ledger_creates_a_missing_final_directory_with_private_permissions() {
     ledger.verify_integrity().unwrap();
 }
 
-
 #[cfg(unix)]
 #[test]
 fn ledger_rejects_symlink_database_without_mutating_target_file() {
