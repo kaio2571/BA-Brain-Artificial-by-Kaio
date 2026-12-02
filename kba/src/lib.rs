@@ -9,11 +9,11 @@
 
 mod execution_control;
 mod execution_ledger;
-mod guardian;
-mod journal;
 mod executor;
+mod guardian;
 mod host;
 mod ids;
+mod journal;
 mod network;
 mod planner;
 mod resources;
@@ -35,15 +35,15 @@ pub use guardian::{
     GuardianConfigurationError, GuardianDecision, GuardianOutcome, GuardianPolicy,
     GuardianReason,
 };
-pub use journal::{
-    DecisionJournal, JournalEvent, JournalEventInput, JournalEventKind, JournalEventPayload,
-    JournalEventsPage,
-};
 pub use host::{
     HostCommand, HostError, HostRequest, HostResponse, HostState, RuntimeHost,
     HOST_PROTOCOL_VERSION, MAX_REQUEST_BYTES,
 };
 pub use ids::{CapabilityId, ComponentId};
+pub use journal::{
+    DecisionJournal, JournalEvent, JournalEventInput, JournalEventKind, JournalEventPayload,
+    JournalEventsPage,
+};
 pub use network::{AdaptiveCognitiveNetwork, NetworkError, PlasticityUpdate};
 pub use planner::{plan_with_executor_ids, ExecutionPlan, PlannedComponent};
 pub use resources::{
