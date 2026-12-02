@@ -59,6 +59,19 @@ pub struct ExecutionReport {
     pub complete: bool,
 }
 
+/// Dependencies and policy for one governed runtime invocation.
+///
+/// Keeping authorities and execution controls together makes the trust boundary
+/// explicit and prevents callers from accidentally omitting a required guard.
+pub struct GovernedExecutionContext<'a> {
+    pub guardian: &'a Guardian,
+    pub control: &'a ExecutionControl,
+    pub leases: &'a ExecutionLeaseManager,
+    pub ledger: &'a mut ExecutionLedger,
+    pub journal: &'a DecisionJournal,
+    pub lease_ttl: Duration,
+}
+
 pub struct CognitiveRuntime {
     network: AdaptiveCognitiveNetwork,
     snapshot: ResourceSnapshot,
@@ -206,13 +219,17 @@ impl CognitiveRuntime {
         &self,
         request: &CognitiveRequest,
         proposal: &ActionProposal,
-        guardian: &Guardian,
-        control: &ExecutionControl,
-        leases: &ExecutionLeaseManager,
-        ledger: &mut ExecutionLedger,
-        journal: &DecisionJournal,
-        lease_ttl: Duration,
+        context: GovernedExecutionContext<'_>,
     ) -> Result<ExecutionReport, RuntimeError> {
+        let GovernedExecutionContext {
+            guardian,
+            control,
+            leases,
+            ledger,
+            journal,
+            lease_ttl,
+        } = context;
+
         if proposal.action_id != request.request_id
             || proposal.action_kind != "cognitive_execution"
             || proposal.target_id.as_deref() != Some("kba-runtime")
@@ -508,7 +525,7 @@ impl CognitiveRuntime {
                 }
                 journal
                     .append(
-                        &mut **ledger,
+                        ledger,
                         JournalEventInput {
                             subject_id: request.request_id.clone(),
                             correlation_id: Some(request.request_id.clone()),
@@ -531,7 +548,7 @@ impl CognitiveRuntime {
                 );
                 journal
                     .append(
-                        &mut **ledger,
+                        ledger,
                         JournalEventInput {
                             subject_id: request.request_id.clone(),
                             correlation_id: Some(request.request_id.clone()),
