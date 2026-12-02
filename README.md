@@ -4,7 +4,7 @@
 
 A **Brain Artificial (BA)** é uma arquitetura computacional desenvolvimental. Ela não é definida como uma IA convencional nem como um único modelo de linguagem. O objetivo de pesquisa é construir um sistema cuja organização interna possa observar o ambiente computacional, desenvolver especializações, adaptar estratégias e evoluir de forma mensurável, segura e reversível.
 
-**Estado do repositório:** a `main` contém a base documental e de governança. A arquitetura de software, K.BA e BA Core estão sendo desenvolvidas em branches e pull requests ainda não integradas à `main`. Este README distingue explicitamente o que está implementado em desenvolvimento, o que está validado e o que é proposta.
+**Estado do repositório (fork, 2026-12-02):** a `main` integra o BA Core/Phase 5.3 (PR #2), o K.BA Runtime 0.5 (PR #3) e o Bridge tipado BA Core ↔ K.BA (PR #4). O HEAD atual é `941b837fa5a6859c9f1a171c4edf451e459d568d`, com CI pós-merge 3/3 aprovada. A validação física Gate C no Zyphon e o Execution Ledger durável continuam pendentes. O runner de Gate C está sendo desenvolvido em branch própria e ainda não integra a `main`.
 
 ## 1. Princípios fundamentais
 
@@ -83,11 +83,17 @@ A telemetria RAPL mede energia do domínio exposto pelo processador (por exemplo
 
 ## 5. Estado de desenvolvimento e fonte de verdade
 
-- `main`: baseline documental/governança e BA Core standalone integrado.
-- [PR #14 — integração unificada](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/14): consolidação ampla de aplicação, K.BA e subsistemas; aberta e em Draft no snapshot documental.
-- [PR #52 — calibração RAPL multi-escala](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/52): experimento BA Core; aberta e em Draft. Preflight local foi reportado como aprovado; sweep completo e análise independente permanecem pendentes.
+- `main`: BA Core com Phase 5.3, K.BA Runtime 0.5 e Bridge tipado integrados.
+- PR #2: integração da regulação temporal do BA Core — merged.
+- PR #3: fundação operacional K.BA Runtime 0.5 — merged.
+- PR #4: fronteira tipada BA Core ↔ K.BA — merged.
+- HEAD da `main`: `941b837fa5a6859c9f1a171c4edf451e459d568d`.
+- CI pós-merge no HEAD atual: Bridge/BA Core, K.BA Runtime e License Policy — 3/3 success.
+- Branch `phase/gate-c-runner-v0.1`: desenvolvimento do runner isolado do Gate C, testes de segurança do parser e documentação; ainda em revisão e fora da `main`.
+- Pendente no Zyphon: repetir o Gate C físico no SHA que integrar o runner. CI e fixtures não substituem essa evidência.
+- Próxima dependência após o Gate C: Execution Ledger durável, recuperação após encerramento abrupto e integração com Guardian/Journal/leases.
 
-PR #61 foi integrado à `main`, incorporando a fundação standalone do BA Core. PR #64 foi integrado à `main`, adotando GPL-3.0-only para materiais originais sob controle do titular. Os demais estados acima são snapshots de desenvolvimento, não afirmações de merge na `main`. Consulte [IMPLEMENTATION_STATUS](docs/IMPLEMENTATION_STATUS.md) e [ROADMAP](docs/ROADMAP.md).
+PRs históricas de outros repositórios ou branches não devem ser interpretadas como integradas neste fork. A fonte de verdade é sempre a branch `main`, o SHA atual e as evidências associadas a esse SHA.
 
 ## 6. Licenciamento
 
