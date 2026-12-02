@@ -84,3 +84,14 @@ Um `PASS` de `--software-only` comprova apenas software. Um `PASS` da suíte com
 ## Governança e segurança
 
 Não classificar CI, fixtures ou probes read-only como validação física. Registrar sempre o SHA exato, o estado do working tree e o log. Resultados de Gate C devem ser revisados antes de promover o gate no roadmap.
+
+
+## Tratamento de erros e continuidade
+
+- Cada etapa apresenta `PASS` ou uma mensagem `ERROR [componente/etapa]` com causa.
+- Scripts retornam o status da função principal; helpers não encerram o processo diretamente.
+- O CLI do Gate C centraliza a apresentação e suprime traceback rotineiro, mantendo status de falha para o runner e CI.
+- A suíte para na primeira falha dependente e informa exatamente qual etapa falhou; operações independentes só continuam quando a segurança e a integridade forem preservadas.
+- Os testes verificam as mensagens, o status não zero, a ausência de chamadas diretas de encerramento e o comportamento de ajuda/argumentos inválidos.
+
+A automação não pode mascarar falhas: mensagem de erro e status de sucesso são uma combinação proibida. Consulte [BA_ERROR_HANDLING_STANDARD.md](BA_ERROR_HANDLING_STANDARD.md).
