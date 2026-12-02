@@ -102,13 +102,14 @@ run_step() {
 echo "BA AUTOMATED VALIDATION SUITE"
 printf 'branch: '; git branch --show-current
 printf 'commit: '; git rev-parse HEAD
+printf 'worktree: '; if [[ -z "$(git status --porcelain)" ]]; then echo clean; else echo dirty; git status --short; fi
 printf 'kernel: '; uname -srmo
 printf 'rust toolchain: %s\n' "$toolchain"
 printf 'log: %s\n' "$log_file"
 
 command -v rustup >/dev/null 2>&1 || { echo "ERROR: rustup não encontrado."; exit 2; }
 command -v python3 >/dev/null 2>&1 || { echo "ERROR: python3 não encontrado."; exit 2; }
-command -v pytest >/dev/null 2>&1 || {
+python3 -m pytest --version >/dev/null 2>&1 || {
     echo "ERROR: pytest não encontrado. Instale no ambiente Python usado: python3 -m pip install pytest."
     exit 2
 }
@@ -116,6 +117,14 @@ command -v pytest >/dev/null 2>&1 || {
 run_step "Rust ${toolchain} — K.BA formatting" rustup run "$toolchain" cargo fmt --manifest-path kba/Cargo.toml --all -- --check
 run_step "Rust ${toolchain} — K.BA Clippy" rustup run "$toolchain" cargo clippy --manifest-path kba/Cargo.toml --all-targets --all-features -- -D warnings
 run_step "Rust ${toolchain} — K.BA tests" rustup run "$toolchain" cargo test --manifest-path kba/Cargo.toml --all-targets
+
+if rustup toolchain list | grep -q '^stable-'; then
+    run_step "Rust stable — K.BA formatting" rustup run stable cargo fmt --manifest-path kba/Cargo.toml --all -- --check
+    run_step "Rust stable — K.BA Clippy" rustup run stable cargo clippy --manifest-path kba/Cargo.toml --all-targets --all-features -- -D warnings
+    run_step "Rust stable — K.BA tests" rustup run stable cargo test --manifest-path kba/Cargo.toml --all-targets
+else
+    echo "SKIP: Rust stable não instalado; CI GitHub continua verificando stable separadamente."
+fi
 
 run_step "Rust ${toolchain} — BA Core formatting" rustup run "$toolchain" cargo fmt --manifest-path ba_core/Cargo.toml --all -- --check
 run_step "Rust ${toolchain} — BA Core Clippy" rustup run "$toolchain" cargo clippy --manifest-path ba_core/Cargo.toml --all-targets --all-features -- -D warnings
