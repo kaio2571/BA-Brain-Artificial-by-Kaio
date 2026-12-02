@@ -11,7 +11,8 @@
 use crate::ResourceVector;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
-use std::fmt::{Display, Formatter};
+use std::fmt::{Debug, Display, Formatter};
+use std::sync::Arc;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -154,6 +155,8 @@ pub enum GuardianReason {
     ResourceBudgetExceeded,
     DurationExceeded,
     EvidenceNotFresh,
+    EvidenceAuthorityUnavailable,
+    EvidenceNotAuthenticated,
     HumanApprovalRequired,
     IrreversibleActionDenied,
 }
@@ -166,15 +169,44 @@ pub struct GuardianDecision {
     pub policy_version: u32,
 }
 
+/// Trusted application boundary for authenticating evidence attached to a proposal.
+///
+/// Implementations must verify the issuer, signature/attestation, subject action,
+/// snapshot, scope and validity window. Do not implement this trait by trusting
+/// fields supplied by a model, request, plugin or untrusted caller.
+pub trait EvidenceAuthority: Debug + Send + Sync {
+    fn verify(&self, proposal: &ActionProposal) -> bool;
+}
+
 #[derive(Debug, Clone)]
 pub struct Guardian {
     policy: GuardianPolicy,
+    evidence_authority: Option<Arc<dyn EvidenceAuthority>>,
 }
 
 impl Guardian {
+    /// Construct a Guardian without an evidence authority.
+    ///
+    /// Observational actions remain eligible for automatic permission. Mutating
+    /// actions fail closed until a trusted EvidenceAuthority is installed.
     pub fn new(policy: GuardianPolicy) -> Result<Self, GuardianConfigurationError> {
         policy.validate()?;
-        Ok(Self { policy })
+        Ok(Self {
+            policy,
+            evidence_authority: None,
+        })
+    }
+
+    /// Construct a Guardian with an application-owned evidence authority.
+    pub fn with_evidence_authority(
+        policy: GuardianPolicy,
+        evidence_authority: Arc<dyn EvidenceAuthority>,
+    ) -> Result<Self, GuardianConfigurationError> {
+        policy.validate()?;
+        Ok(Self {
+            policy,
+            evidence_authority: Some(evidence_authority),
+        })
     }
 
     pub fn policy(&self) -> &GuardianPolicy {
@@ -233,8 +265,14 @@ impl Guardian {
             return deny(GuardianReason::IrreversibleActionDenied);
         }
 
-        if proposal.risk > ActionRisk::Observational
-            && (proposal.evidence.freshness != EvidenceFreshness::Fresh
+        if proposal.risk >= self.policy.human_approval_from
+            || proposal.risk > self.policy.automatic_max_risk
+        {
+            return require_human(GuardianReason::HumanApprovalRequired);
+        }
+
+        if proposal.risk > ActionRisk::Observational {
+            if proposal.evidence.freshness != EvidenceFreshness::Fresh
                 || proposal
                     .evidence
                     .verifier_ref
@@ -244,15 +282,17 @@ impl Guardian {
                     .evidence
                     .snapshot_ref
                     .as_deref()
-                    .map_or(true, |value| !valid_identifier(value, 128)))
-        {
-            return deny(GuardianReason::EvidenceNotFresh);
-        }
+                    .map_or(true, |value| !valid_identifier(value, 128))
+            {
+                return deny(GuardianReason::EvidenceNotFresh);
+            }
 
-        if proposal.risk >= self.policy.human_approval_from
-            || proposal.risk > self.policy.automatic_max_risk
-        {
-            return require_human(GuardianReason::HumanApprovalRequired);
+            let Some(authority) = &self.evidence_authority else {
+                return deny(GuardianReason::EvidenceAuthorityUnavailable);
+            };
+            if !authority.verify(proposal) {
+                return deny(GuardianReason::EvidenceNotAuthenticated);
+            }
         }
 
         self.decision(GuardianOutcome::Permit, GuardianReason::Authorized)
@@ -290,8 +330,27 @@ mod tests {
         }
     }
 
+    #[derive(Debug)]
+    struct TestEvidenceAuthority;
+
+    impl EvidenceAuthority for TestEvidenceAuthority {
+        fn verify(&self, proposal: &ActionProposal) -> bool {
+            proposal.evidence.freshness == EvidenceFreshness::Fresh
+                && proposal.evidence.verifier_ref.as_deref() == Some("verifier-run-001")
+                && proposal.evidence.snapshot_ref.as_deref() == Some("snapshot-001")
+        }
+    }
+
     fn guardian() -> Guardian {
         Guardian::new(GuardianPolicy::conservative(resources(), 30_000)).unwrap()
+    }
+
+    fn guardian_with_evidence_authority() -> Guardian {
+        Guardian::with_evidence_authority(
+            GuardianPolicy::conservative(resources(), 30_000),
+            Arc::new(TestEvidenceAuthority),
+        )
+        .unwrap()
     }
 
     fn proposal(risk: ActionRisk) -> ActionProposal {
@@ -318,9 +377,41 @@ mod tests {
 
     #[test]
     fn permits_bounded_reversible_action_with_fresh_evidence() {
-        let decision = guardian().evaluate(&proposal(ActionRisk::Reversible));
+        let decision = guardian_with_evidence_authority()
+            .evaluate(&proposal(ActionRisk::Reversible));
         assert_eq!(decision.outcome, GuardianOutcome::Permit);
         assert_eq!(decision.reason, GuardianReason::Authorized);
+    }
+
+    #[test]
+    fn mutating_action_fails_closed_without_trusted_evidence_authority() {
+        let decision = guardian().evaluate(&proposal(ActionRisk::Reversible));
+        assert_eq!(decision.outcome, GuardianOutcome::Deny);
+        assert_eq!(
+            decision.reason,
+            GuardianReason::EvidenceAuthorityUnavailable
+        );
+    }
+
+    #[test]
+    fn evidence_authority_rejection_blocks_mutating_action() {
+        #[derive(Debug)]
+        struct RejectAll;
+
+        impl EvidenceAuthority for RejectAll {
+            fn verify(&self, _proposal: &ActionProposal) -> bool {
+                false
+            }
+        }
+
+        let guardian = Guardian::with_evidence_authority(
+            GuardianPolicy::conservative(resources(), 30_000),
+            Arc::new(RejectAll),
+        )
+        .unwrap();
+        let decision = guardian.evaluate(&proposal(ActionRisk::Reversible));
+        assert_eq!(decision.outcome, GuardianOutcome::Deny);
+        assert_eq!(decision.reason, GuardianReason::EvidenceNotAuthenticated);
     }
 
     #[test]
