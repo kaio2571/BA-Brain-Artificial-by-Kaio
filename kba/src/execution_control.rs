@@ -300,9 +300,7 @@ impl ExecutionLeaseManager {
     ) -> Result<ExecutionLease, LeaseError> {
         let lease_id = loop {
             let current = self.inner.next_lease_id.load(Ordering::Relaxed);
-            let next = current
-                .checked_add(1)
-                .ok_or(LeaseError::ResourceOverflow)?;
+            let next = current.checked_add(1).ok_or(LeaseError::ResourceOverflow)?;
             match self.inner.next_lease_id.compare_exchange_weak(
                 current,
                 next,
