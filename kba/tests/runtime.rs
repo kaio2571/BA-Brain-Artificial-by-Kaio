@@ -415,6 +415,37 @@ fn carry_learning_discards_evidence_when_capability_definition_changes() {
     assert!(replacement.feedback_history().is_empty());
 }
 
+fn feedback_payload_metadata_is_bounded_without_mutating_the_network() {
+    let mut network = network();
+    let initial = network.clone();
+
+    let oversized_reference = CognitiveFeedback {
+        capability_id: "mathematics".into(),
+        component_id: "local-calculator".into(),
+        outcome: FeedbackOutcome::Success,
+        validation_ref: "r".repeat(257),
+        notes: None,
+    };
+    assert!(matches!(
+        network.record_evaluated_feedback(oversized_reference, 0.1),
+        Err(kba_cognitive_runtime::NetworkError::InvalidFeedback(_))
+    ));
+    assert_eq!(network, initial);
+
+    let oversized_notes = CognitiveFeedback {
+        capability_id: "mathematics".into(),
+        component_id: "local-calculator".into(),
+        outcome: FeedbackOutcome::Success,
+        validation_ref: "validation-notes-limit".to_owned(),
+        notes: Some("n".repeat(1025)),
+    };
+    assert!(matches!(
+        network.record_evaluated_feedback(oversized_notes, 0.1),
+        Err(kba_cognitive_runtime::NetworkError::InvalidFeedback(_))
+    ));
+    assert_eq!(network, initial);
+}
+
 #[test]
 fn feedback_without_an_independent_validation_reference_is_rejected() {
     let mut network = network();

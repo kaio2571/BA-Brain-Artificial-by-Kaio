@@ -9,6 +9,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{Display, Formatter};
 
+const MAX_VALIDATION_REF_BYTES: usize = 256;
+const MAX_FEEDBACK_NOTES_BYTES: usize = 1024;
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct AdaptiveCognitiveNetwork {
     capabilities: BTreeMap<CapabilityId, crate::CognitiveCapability>,
@@ -427,6 +430,21 @@ impl AdaptiveCognitiveNetwork {
                 already_applied: true,
             });
         }
+        if feedback.validation_ref.len() > MAX_VALIDATION_REF_BYTES {
+            return Err(NetworkError::InvalidFeedback(format!(
+                "validation_ref excede o limite de {MAX_VALIDATION_REF_BYTES} bytes."
+            )));
+        }
+        if feedback
+            .notes
+            .as_ref()
+            .is_some_and(|notes| notes.len() > MAX_FEEDBACK_NOTES_BYTES)
+        {
+            return Err(NetworkError::InvalidFeedback(format!(
+                "notes excede o limite de {MAX_FEEDBACK_NOTES_BYTES} bytes."
+            )));
+        }
+
         let capability = self
             .capabilities
             .get(&feedback.capability_id)

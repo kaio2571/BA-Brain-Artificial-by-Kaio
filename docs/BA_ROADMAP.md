@@ -177,7 +177,7 @@ Integrar o runtime operacional K.BA como componente independente do BA Core. A B
 - O runtime não coleta telemetria física. `ResourceSnapshot` e `ResourceBudget` são fornecidos pelo chamador; até a integração Bridge, os valores não são prova do estado atual do host.
 - Orçamentos e leases são reservas lógicas do runtime, não cgroups, quotas de kernel, limites físicos ou enforcement de CPU/GPU/NPU.
 - A memória K.BA persiste a rede cognitiva e metadados de feedback; não substitui NeuralDNA, NeuralStem, BACKBONE ou o ledger de confiabilidade de execução.
-- A recuperação de falhas de persistência cobre retry idempotente na mesma sessão, mas ainda existe uma janela de crash entre mutação no host e commit SQLite. A identificação idempotente também é limitada aos últimos 4096 registros e `validation_ref` não é autenticado pelo host. A durabilidade transacional independente deve ser tratada na etapa do Ledger.
+- A recuperação de falhas de persistência cobre retry idempotente na mesma sessão, mas ainda existe uma janela de crash entre mutação no host e commit SQLite. A identificação idempotente também é limitada aos últimos 4096 registros e `validation_ref` não é autenticado pelo host. Novos `validation_ref` ficam limitados a 256 bytes e `notes` a 1.024 bytes para conter crescimento de memória. A durabilidade transacional independente deve ser tratada na etapa do Ledger.
 - Adaptadores legados dependentes da aplicação maior, NAPA, NeuralMap, NeuralInjector e fluxos de aplicação não são importados nesta fundação.
 
 ### Ordem de dependências
