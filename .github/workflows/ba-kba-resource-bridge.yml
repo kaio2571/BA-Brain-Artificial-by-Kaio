@@ -15,6 +15,11 @@ on:
       - "scripts/ba_gate_c_runner.sh"
       - "scripts/ba_gate_c_memory_probe.py"
       - "tests/unit/test_ba_gate_c_runner.py"
+      - "README.md"
+      - "docs/ARCHITECTURE.md"
+      - "docs/BA_AUTOMATED_VALIDATION.md"
+      - "docs/BA_IMPLEMENTATION_STATUS.md"
+      - "docs/BA_ROADMAP.md"
       - ".github/workflows/ba-kba-resource-bridge.yml"
   pull_request:
     branches:
@@ -27,6 +32,11 @@ on:
       - "scripts/ba_gate_c_runner.sh"
       - "scripts/ba_gate_c_memory_probe.py"
       - "tests/unit/test_ba_gate_c_runner.py"
+      - "README.md"
+      - "docs/ARCHITECTURE.md"
+      - "docs/BA_AUTOMATED_VALIDATION.md"
+      - "docs/BA_IMPLEMENTATION_STATUS.md"
+      - "docs/BA_ROADMAP.md"
       - ".github/workflows/ba-kba-resource-bridge.yml"
   workflow_dispatch:
 
