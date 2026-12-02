@@ -49,9 +49,9 @@ fn main() -> Result<(), String> {
         DecisionJournal, ExecutionLedger, Guardian, GuardianPolicy, ResourceVector,
     };
     use std::fs;
-    use std::path::Path;
     #[cfg(unix)]
     use std::os::unix::fs::PermissionsExt;
+    use std::path::Path;
     use std::str::FromStr;
     use std::thread;
     use std::time::Duration;
@@ -71,12 +71,18 @@ fn main() -> Result<(), String> {
                     let mut builder = fs::DirBuilder::new();
                     builder.mode(0o700);
                     builder.create(path).map_err(|error| {
-                        format!("cannot create private journal directory {}: {error}", path.display())
+                        format!(
+                            "cannot create private journal directory {}: {error}",
+                            path.display()
+                        )
                     })?;
                 }
                 #[cfg(not(unix))]
                 fs::create_dir(path).map_err(|error| {
-                    format!("cannot create journal directory {}: {error}", path.display())
+                    format!(
+                        "cannot create journal directory {}: {error}",
+                        path.display()
+                    )
                 })?;
                 fs::symlink_metadata(path).map_err(|error| error.to_string())?
             }
@@ -467,8 +473,14 @@ fn main() -> Result<(), String> {
     );
     println!("shadow_rejection_reason={}", shadow.reason);
     println!("shadow_cgroup_device_id={}", shadow.cgroup_device_id);
-    println!("shadow_journal_first_sequence={}", shadow.journal_first_sequence);
-    println!("shadow_journal_last_sequence={}", shadow.journal_last_sequence);
+    println!(
+        "shadow_journal_first_sequence={}",
+        shadow.journal_first_sequence
+    );
+    println!(
+        "shadow_journal_last_sequence={}",
+        shadow.journal_last_sequence
+    );
     println!("shadow_journal_integrity=verified");
     println!("shadow_adaptation_applied=false");
     println!("execution_ledger_intent_created=false");
