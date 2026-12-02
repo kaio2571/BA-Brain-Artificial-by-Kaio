@@ -107,7 +107,7 @@ A implementação inicial em `ba_core::metabolic_model` constrói um SelfModelSn
 
 Valores ausentes, stale, negados, faulted ou estimativas abaixo do limiar permanecem desconhecidos; não viram zero. CPU de escopo System não é consumo do processo BA. A estimativa procfs atual de RAM possui confiança 0.0 e, portanto, não habilita orçamento sob o limiar conservador de 0.70. Energia RAPL continua evidência do pacote CPU inteiro, não consumo atribuível à BA.
 
-A fundação BA Core/Phase 5.3, o K.BA Runtime 0.5 e a fronteira Bridge estão integrados na `main` deste fork pelas PRs #2, #3 e #4. O orçamento permanece consultivo: não aplica quotas, não agenda tarefas e não controla hardware. A repetição do Gate C no Zyphon continua pendente; o runner delimitado está sendo desenvolvido em branch própria.
+A fundação BA Core/Phase 5.3, o K.BA Runtime 0.5 e a fronteira Bridge estão integrados na `main` deste fork pelas PRs #2, #3 e #4. O orçamento permanece consultivo: não aplica quotas, não agenda tarefas e não controla hardware. O runner delimitado do Gate C passou pelo ensaio físico no Zyphon no commit `e7145e6ba65e3a0ee7d2ff98376cc5b48cf2afd4`; sua integração segue em PR própria, fora da `main`.
 
 ## 6. Observação, estimativa e enforcement
 
