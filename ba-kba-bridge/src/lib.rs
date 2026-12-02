@@ -29,9 +29,14 @@ pub enum MemoryAdmissionError {
     HardLimitUnavailable(CgroupBudgetUnavailableReason),
     SoftPressureUnavailable(CgroupBudgetUnavailableReason),
     InvalidExpectedCgroupIdentity,
-    CgroupIdentityMismatch {\n        expected: String,\n        actual: String,\n    },
+    CgroupIdentityMismatch {
+        expected: String,
+        actual: String,
+    },
     UnsupportedEnforcementMode,
-    TemporalEvidenceUnqualified {\n        assessment: CgroupBudgetTemporalAssessment,\n    },
+    TemporalEvidenceUnqualified {
+        assessment: CgroupBudgetTemporalAssessment,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -348,7 +353,7 @@ impl ResourceRefreshCoordinator {
         self.last_epoch.take()
     }
 
-    /// Derive and install the next strictly newer BA Core cgroup evidence epoch.
+    /// Derive and install a non-regressing epoch; equal ticks require a newer provider sequence.
     ///
     /// The epoch baseline is committed only after BA Core derivation, bridge
     /// admission and K.BA runtime replacement all succeed. Any error leaves

@@ -264,17 +264,38 @@ fn finite_limits_reduce_only_optional_ram_and_preserve_environment_snapshot() {
     assert_eq!(admission.resource_budget.max.ram_bytes, 100);
     assert_eq!(admission.evidence.hard_limit_headroom_bytes, Some(400));
     assert_eq!(admission.evidence.soft_pressure_headroom_bytes, Some(100));
-    assert_eq!(\n        admission.evidence.applied_evolution_memory_cap_bytes,\n        Some(100)\n    );
+    assert_eq!(
+        admission.evidence.applied_evolution_memory_cap_bytes,
+        Some(100)
+    );
     assert_eq!(admission.evidence.cgroup_current_bytes, 600);
     assert!(admission.evidence.temporal_assessment.all_fresh());
-    assert!(admission\n        .evidence\n        .temporal_assessment\n        .is_sequence_qualified());
+    assert!(admission
+        .evidence
+        .temporal_assessment
+        .is_sequence_qualified());
 
-    assert_eq!(\n        admission.resource_budget.max.cpu_millis,\n        requested.max.cpu_millis\n    );
-    assert_eq!(\n        admission.resource_budget.max.gpu_millis,\n        requested.max.gpu_millis\n    );
-    assert_eq!(\n        admission.resource_budget.max.vram_bytes,\n        requested.max.vram_bytes\n    );
-    assert_eq!(\n        admission.resource_budget.max.npu_units,\n        requested.max.npu_units\n    );
+    assert_eq!(
+        admission.resource_budget.max.cpu_millis,
+        requested.max.cpu_millis
+    );
+    assert_eq!(
+        admission.resource_budget.max.gpu_millis,
+        requested.max.gpu_millis
+    );
+    assert_eq!(
+        admission.resource_budget.max.vram_bytes,
+        requested.max.vram_bytes
+    );
+    assert_eq!(
+        admission.resource_budget.max.npu_units,
+        requested.max.npu_units
+    );
     assert_eq!(admission.resource_snapshot.available, snapshot.available);
-    assert_eq!(\n        admission.resource_snapshot.available_targets,\n        snapshot.available_targets\n    );
+    assert_eq!(
+        admission.resource_snapshot.available_targets,
+        snapshot.available_targets
+    );
 }
 
 #[test]
@@ -290,7 +311,10 @@ fn explicit_unbounded_soft_threshold_does_not_become_numeric_free_memory() {
 
     assert_eq!(admission.evidence.hard_limit_headroom_bytes, Some(400));
     assert_eq!(admission.evidence.soft_pressure_headroom_bytes, None);
-    assert_eq!(\n        admission.evidence.applied_evolution_memory_cap_bytes,\n        Some(400)\n    );
+    assert_eq!(
+        admission.evidence.applied_evolution_memory_cap_bytes,
+        Some(400)
+    );
     assert_eq!(admission.resource_budget.max.ram_bytes, 400);
 }
 
@@ -383,7 +407,10 @@ fn valid_refresh_is_atomic_and_preserves_the_cognitive_network() {
 
     assert_eq!(runtime.resource_state().0, &snapshot);
     assert_eq!(runtime.resource_state().1.max.ram_bytes, 100);
-    assert_eq!(\n        runtime.resource_state().1.max.cpu_millis,\n        requested.max.cpu_millis\n    );
+    assert_eq!(
+        runtime.resource_state().1.max.cpu_millis,
+        requested.max.cpu_millis
+    );
     assert_eq!(runtime.network().version(), initial_network_version);
     assert_eq!(receipt.evidence.admitted_budget_ram_bytes, 100);
     assert_eq!(receipt.epoch.provider_id, PROVIDER);
@@ -508,7 +535,11 @@ fn oversized_lease_manager_is_rejected_after_budget_reduction() {
         .unwrap();
 
     assert_eq!(
-        runtime.execute_with_control(\n            &request(),\n            &ExecutionControl::unbounded(),\n            &oversized_leases\n        ),
+        runtime.execute_with_control(
+            &request(),
+            &ExecutionControl::unbounded(),
+            &oversized_leases
+        ),
         Err(RuntimeError::LeaseCapacityExceedsBudget)
     );
 }
