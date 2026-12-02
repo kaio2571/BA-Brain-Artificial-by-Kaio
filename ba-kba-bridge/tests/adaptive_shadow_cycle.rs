@@ -19,8 +19,8 @@ use ba_core::temporal_evidence::{
     ProviderClockReference, ProviderMetricFreshnessPolicy, TemporalEvidenceConfiguration,
 };
 use ba_core::temporal_regulation::{
-    ClockDomain, FreshnessPolicy, SuspendSemantics, TemporalHysteresisPolicy, TemporalReference,
-    TemporalStepPolicy,
+    ClockDomain, FreshnessPolicy, SuspendSemantics, TemporalAssessment,
+    TemporalHysteresisPolicy, TemporalReference, TemporalStepPolicy,
 };
 use ba_kba_resource_bridge::{record_shadow_adaptive_cycle, ShadowAdaptiveCycleReceipt};
 use kba_cognitive_runtime::{
@@ -33,8 +33,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 static NEXT_TEST_DIRECTORY_ID: AtomicU64 = AtomicU64::new(0);
 
-const PROVIDER: &str = "shadow-cycle-provider";
-const DEVICE: &str = "cgroup:shadow-cycle-test";
+const PROC_PROVIDER: &str = "linux-procfs-v1";
+const CGROUP_PROVIDER: &str = "linux-process-cgroup-memory-v1";
+const RAM_DEVICE: &str = "memory:ram";
+const DEVICE: &str = "cgroup:self";
 const BOOT_SOURCE: &str = "shadow-boottime";
 const BOOT_EPOCH: &str = "boot-a";
 const BOOT_DOMAIN: &str = "shadow-boottime@boot-a";
@@ -94,7 +96,7 @@ fn observation(metric: MetricKind, value: u64, sequence: u64) -> MetricObservati
         value: Some(value as f64),
         unit: MetricUnit::Bytes,
         status: ObservationStatus::Measured,
-        provider_id: PROVIDER.to_owned(),
+        provider_id: CGROUP_PROVIDER.to_owned()
         device_id: Some(DEVICE.to_owned()),
         scope: MetricScope::Cgroup,
         sampled_at: Some(sample(1_000_000_000, sequence, BOOT_DOMAIN)),
@@ -132,66 +134,6 @@ fn allostasis() -> AllostasisSystem {
 fn report(
     freshness_tick: u128,
 ) -> ba_core::temporal_adaptive_cycle::TemporalAdaptiveCycleProviderReport {
-    let observations = vec![
-        observation(MetricKind::CgroupMemoryCurrent, 1_000, 1),
-        observation(MetricKind::CgroupMemoryLimit, 10_000, 1),
-        observation(MetricKind::CgroupMemoryHigh, 8_000, 1),
-        MetricObservation {
-            metric: MetricKind::CpuUtilization,
-            value: Some(0.25),
-            unit: MetricUnit::Fraction,
-            status: ObservationStatus::Measured,
-            provider_id: PROVIDER.to_owned(),
-            device_id: None,
-            scope: MetricScope::System,
-            sampled_at: Some(sample(1_000_000_000, 1, BOOT_DOMAIN)),
-            confidence: None,
-            freshness_limit_ms: Some(1_000),
-            estimation_method: None,
-        },
-        MetricObservation {
-            metric: MetricKind::MemoryUsed,
-            value: Some(4_096.0),
-            unit: MetricUnit::Bytes,
-            status: ObservationStatus::Measured,
-            provider_id: PROVIDER.to_owned(),
-            device_id: Some("host-ram".to_owned()),
-            scope: MetricScope::MemoryDomain,
-            sampled_at: Some(sample(1_000_000_000, 1, BOOT_DOMAIN)),
-            confidence: None,
-            freshness_limit_ms: Some(1_000),
-            estimation_method: None,
-        },
-        MetricObservation {
-            metric: MetricKind::MemoryCapacity,
-            value: Some(8_192.0),
-            unit: MetricUnit::Bytes,
-            status: ObservationStatus::Measured,
-            provider_id: PROVIDER.to_owned(),
-            device_id: Some("host-ram".to_owned()),
-            scope: MetricScope::MemoryDomain,
-            sampled_at: Some(sample(1_000_000_000, 1, BOOT_DOMAIN)),
-            confidence: None,
-            freshness_limit_ms: Some(1_000),
-            estimation_method: None,
-        },
-    ];
-    let batches = vec![TelemetryBatch {
-        provider_id: PROVIDER.to_owned(),
-        captured_at: sample(1_000_000_000, 1, BOOT_DOMAIN),
-        observations,
-    }];
-    let snapshot = BodySnapshot {
-        collected_at: sample(1_000_000_000, 1, BOOT_DOMAIN),
-        providers: vec![ProviderReport {
-            provider_id: PROVIDER.to_owned(),
-            status: ProviderStatus::Available,
-            metrics_reported: 6,
-            error: None,
-        }],
-        batches,
-    };
-
     let freshness_reference = TemporalReference {
         domain: ClockDomain {
             source: BOOT_SOURCE.to_owned(),
@@ -217,39 +159,122 @@ fn report(
     let freshness = FreshnessPolicy {
         max_age_ns: 1_000_000_000,
     };
+
+    let cgroup_observations = vec![
+        observation(MetricKind::CgroupMemoryCurrent, 1_000, 1),
+        observation(MetricKind::CgroupMemoryLimit, 10_000, 1),
+        observation(MetricKind::CgroupMemoryHigh, 8_000, 1),
+    ];
+    let proc_observations = vec![
+        MetricObservation {
+            metric: MetricKind::CpuUtilization,
+            value: Some(0.25),
+            unit: MetricUnit::Fraction,
+            status: ObservationStatus::Measured,
+            provider_id: PROC_PROVIDER.to_owned(),
+            device_id: None,
+            scope: MetricScope::System,
+            sampled_at: Some(sample(1_000_000_000, 1, BOOT_DOMAIN)),
+            confidence: None,
+            freshness_limit_ms: Some(1_000),
+            estimation_method: None,
+        },
+        MetricObservation {
+            metric: MetricKind::MemoryUsed,
+            value: Some(4_096.0),
+            unit: MetricUnit::Bytes,
+            status: ObservationStatus::Measured,
+            provider_id: PROC_PROVIDER.to_owned(),
+            device_id: Some(RAM_DEVICE.to_owned()),
+            scope: MetricScope::MemoryDomain,
+            sampled_at: Some(sample(1_000_000_000, 1, BOOT_DOMAIN)),
+            confidence: None,
+            freshness_limit_ms: Some(1_000),
+            estimation_method: None,
+        },
+        MetricObservation {
+            metric: MetricKind::MemoryCapacity,
+            value: Some(8_192.0),
+            unit: MetricUnit::Bytes,
+            status: ObservationStatus::Measured,
+            provider_id: PROC_PROVIDER.to_owned(),
+            device_id: Some(RAM_DEVICE.to_owned()),
+            scope: MetricScope::MemoryDomain,
+            sampled_at: Some(sample(1_000_000_000, 1, BOOT_DOMAIN)),
+            confidence: None,
+            freshness_limit_ms: Some(1_000),
+            estimation_method: None,
+        },
+    ];
+    let batches = vec![
+        TelemetryBatch {
+            provider_id: CGROUP_PROVIDER.to_owned(),
+            captured_at: sample(1_000_000_000, 1, BOOT_DOMAIN),
+            observations: cgroup_observations,
+        },
+        TelemetryBatch {
+            provider_id: PROC_PROVIDER.to_owned(),
+            captured_at: sample(1_000_000_000, 1, BOOT_DOMAIN),
+            observations: proc_observations,
+        },
+    ];
+    let snapshot = BodySnapshot {
+        collected_at: sample(1_000_000_000, 1, BOOT_DOMAIN),
+        providers: vec![
+            ProviderReport {
+                provider_id: CGROUP_PROVIDER.to_owned(),
+                status: ProviderStatus::Available,
+                metrics_reported: 3,
+                error: None,
+            },
+            ProviderReport {
+                provider_id: PROC_PROVIDER.to_owned(),
+                status: ProviderStatus::Available,
+                metrics_reported: 3,
+                error: None,
+            },
+        ],
+        batches,
+    };
     let evidence_configuration = TemporalEvidenceConfiguration::new(
-        vec![ProviderClockReference {
-            provider_id: PROVIDER.to_owned(),
-            reference: freshness_reference.clone(),
-        }],
+        vec![
+            ProviderClockReference {
+                provider_id: CGROUP_PROVIDER.to_owned(),
+                reference: freshness_reference.clone(),
+            },
+            ProviderClockReference {
+                provider_id: PROC_PROVIDER.to_owned(),
+                reference: freshness_reference.clone(),
+            },
+        ],
         vec![
             ProviderMetricFreshnessPolicy {
-                provider_id: PROVIDER.to_owned(),
+                provider_id: CGROUP_PROVIDER.to_owned(),
                 metric: MetricKind::CgroupMemoryCurrent,
                 policy: freshness,
             },
             ProviderMetricFreshnessPolicy {
-                provider_id: PROVIDER.to_owned(),
+                provider_id: CGROUP_PROVIDER.to_owned(),
                 metric: MetricKind::CgroupMemoryLimit,
                 policy: freshness,
             },
             ProviderMetricFreshnessPolicy {
-                provider_id: PROVIDER.to_owned(),
+                provider_id: CGROUP_PROVIDER.to_owned(),
                 metric: MetricKind::CgroupMemoryHigh,
                 policy: freshness,
             },
             ProviderMetricFreshnessPolicy {
-                provider_id: PROVIDER.to_owned(),
+                provider_id: PROC_PROVIDER.to_owned(),
                 metric: MetricKind::CpuUtilization,
                 policy: freshness,
             },
             ProviderMetricFreshnessPolicy {
-                provider_id: PROVIDER.to_owned(),
+                provider_id: PROC_PROVIDER.to_owned(),
                 metric: MetricKind::MemoryUsed,
                 policy: freshness,
             },
             ProviderMetricFreshnessPolicy {
-                provider_id: PROVIDER.to_owned(),
+                provider_id: PROC_PROVIDER.to_owned(),
                 metric: MetricKind::MemoryCapacity,
                 policy: freshness,
             },
@@ -352,7 +377,7 @@ fn qualified_temporal_cycle_is_recorded_as_shadow_candidate_without_execution() 
     .unwrap();
 
     assert!(receipt.accepted_for_shadow_comparison, "{}", receipt.reason);
-    assert_eq!(receipt.provider_count, 1);
+    assert_eq!(receipt.provider_count, 2);
     assert_eq!(receipt.observation_count, 6);
     assert_eq!(receipt.qualified_observation_count, 6);
     assert_eq!(
@@ -389,6 +414,50 @@ fn wrong_cgroup_identity_is_rejected_before_journaling() {
         Err(ba_kba_resource_bridge::ShadowAdaptiveCycleError::CgroupIdentityMismatch { .. })
     ));
     assert!(journal.list_page(&ledger, 0, 10).unwrap().events.is_empty());
+}
+
+#[test]
+fn optional_unconfigured_telemetry_does_not_veto_qualified_admission_evidence() {
+    let mut report = report(1_010_000_000);
+    let mut optional = report
+        .provider_evidence
+        .observations
+        .iter()
+        .find(|item| item.observation.metric == MetricKind::MemoryUsed)
+        .unwrap()
+        .clone();
+    optional.observation.metric = MetricKind::MemoryAvailable;
+    optional.observation.status = ObservationStatus::Estimated;
+    optional.observation.confidence = Some(0.0);
+    optional.observation.freshness_limit_ms = None;
+    optional.observation.estimation_method =
+        Some("optional kernel estimate without admission policy".to_owned());
+    optional.temporal_assessment = TemporalAssessment::MissingFreshnessPolicy;
+    report.provider_evidence.observations.push(optional);
+    report.provider_evidence.provider_reports[1].metrics_reported += 1;
+    report.cycle.observation_count += 1;
+    report.cycle.sequenced_observation_count += 1;
+
+    let receipt = evaluate(&report, "shadow-cycle-optional-metric-001");
+    assert!(receipt.accepted_for_shadow_comparison, "{}", receipt.reason);
+    assert_eq!(receipt.observation_count, 7);
+    assert_eq!(receipt.qualified_observation_count, 6);
+}
+
+#[test]
+fn missing_required_cpu_observation_rejects_shadow_candidate() {
+    let mut report = report(1_010_000_000);
+    report
+        .provider_evidence
+        .observations
+        .retain(|item| item.observation.metric != MetricKind::CpuUtilization);
+    report.provider_evidence.provider_reports[1].metrics_reported -= 1;
+    report.cycle.observation_count -= 1;
+    report.cycle.sequenced_observation_count -= 1;
+
+    let receipt = evaluate(&report, "shadow-cycle-missing-required-cpu-001");
+    assert!(!receipt.accepted_for_shadow_comparison);
+    assert_eq!(receipt.reason, "provider_evidence_unqualified");
 }
 
 #[test]

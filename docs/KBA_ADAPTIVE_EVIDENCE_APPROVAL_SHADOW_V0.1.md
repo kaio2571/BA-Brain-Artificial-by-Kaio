@@ -63,7 +63,8 @@ Falhas ao registrar `LeaseReleased` passam a ser transportadas como avisos do re
 A função `record_shadow_adaptive_cycle` consome um `TemporalAdaptiveCycleProviderReport` efetivamente produzido pela BA Core.
 
 O candidato só é aceito para comparação em Shadow Mode quando:
-- todas as observações presentes no relatório estão Fresh e com sequência qualificada;
+- as seis evidências de admissão estão presentes exatamente uma vez, com provider/escopo/device esperados e ambas as dimensões Fresh + sequência qualificada: CPU utilization, RAM used, RAM capacity, cgroup memory.current, cgroup memory.max e cgroup memory.high;
+- telemetria complementar (por exemplo swap, PSI, RSS e storage) permanece registrada, mas não bloqueia o candidato apenas por não possuir política própria de frescor;
 - o identificador do cgroup corresponde ao esperado pelo coordenador;
 - o número de providers não excede os relatórios disponíveis, cobre todos os providers presentes nas observações, e contadores de observações/sequências correspondem ao vetor de evidências;
 - a taxa de adaptação no relatório corresponde exatamente à taxa efetiva do ciclo;
@@ -73,7 +74,7 @@ O candidato só é aceito para comparação em Shadow Mode quando:
 - a taxa adaptativa efetiva é finita, limitada a [0, 1] e maior que zero;
 - a avaliação do Guardian permite o tipo observacional específico do shadow evaluation.
 
-O lote do Journal contém proposta, decisão, avaliação e resultado Accepted/Rejected. Metadados incluem identidade cgroup, estado temporal, headrooms, contagens de observações/regiões, taxa em basis points e motivo da decisão. Não são armazenados prompts nem payloads.
+O lote do Journal contém proposta, decisão, avaliação e resultado Accepted/Rejected. A classificação de evidência obrigatória é restrita às seis entradas de admissão; métricas complementares continuam no relatório e nas contagens, mas não são promovidas a Fresh nem usadas como pré-condição. Metadados incluem identidade cgroup, estado temporal, headrooms, contagens de observações/regiões, taxa em basis points e motivo da decisão. Não são armazenados prompts nem payloads.
 
 Os testes de integração usam observações sintéticas e relógios determinísticos; cada teste possui diretório SQLite exclusivo criado atomicamente, evitando concorrência de lock entre testes paralelos. Eles validam contratos de software, não qualidade de sensores reais nem benefício de uma adaptação.
 

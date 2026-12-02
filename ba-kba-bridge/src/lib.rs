@@ -379,9 +379,71 @@ pub fn record_shadow_adaptive_cycle(
     let reported_cycle_rate = report.cycle.resource_feedback.adaptation_rate_scale();
     let cycle_rate_consistent =
         reported_cycle_rate.is_finite() && reported_cycle_rate.to_bits() == scale.to_bits();
-    let provider_evidence_qualified = provider_report_consistent
-        && observation_count > 0
-        && qualified_observation_count == observation_count;
+    // Only the six observations that directly govern this cycle are admission
+    // evidence. Providers may also report optional pressure/swap/storage telemetry;
+    // those observations remain in the report and Journal counts, but an absent
+    // freshness policy for an unrelated metric must not veto valid CPU/RAM/cgroup data.
+    const REQUIRED_OBSERVATIONS: [(&str, MetricKind, MetricScope, Option<&str>); 6] = [
+        (
+            "linux-procfs-v1",
+            MetricKind::CpuUtilization,
+            MetricScope::System,
+            None,
+        ),
+        (
+            "linux-procfs-v1",
+            MetricKind::MemoryUsed,
+            MetricScope::MemoryDomain,
+            Some("memory:ram"),
+        ),
+        (
+            "linux-procfs-v1",
+            MetricKind::MemoryCapacity,
+            MetricScope::MemoryDomain,
+            Some("memory:ram"),
+        ),
+        (
+            "linux-process-cgroup-memory-v1",
+            MetricKind::CgroupMemoryCurrent,
+            MetricScope::Cgroup,
+            Some("cgroup:self"),
+        ),
+        (
+            "linux-process-cgroup-memory-v1",
+            MetricKind::CgroupMemoryLimit,
+            MetricScope::Cgroup,
+            Some("cgroup:self"),
+        ),
+        (
+            "linux-process-cgroup-memory-v1",
+            MetricKind::CgroupMemoryHigh,
+            MetricScope::Cgroup,
+            Some("cgroup:self"),
+        ),
+    ];
+    let mut required_observation_count = 0;
+    let mut required_qualified_observation_count = 0;
+    for (provider_id, metric, scope, device_id) in REQUIRED_OBSERVATIONS {
+        let mut matching = report.provider_evidence.observations.iter().filter(|item| {
+            item.observation.provider_id == provider_id
+                && item.observation.metric == metric
+                && item.observation.scope == scope
+                && item.observation.device_id.as_deref() == device_id
+        });
+        if let Some(item) = matching.next() {
+            if matching.next().is_none() {
+                required_observation_count += 1;
+                if item.temporal_assessment.is_usable()
+                    && item.sequence_assessment == TemporalSequenceAssessment::Qualified
+                {
+                    required_qualified_observation_count += 1;
+                }
+            }
+        }
+    }
+    let required_evidence_qualified = required_observation_count == REQUIRED_OBSERVATIONS.len()
+        && required_qualified_observation_count == REQUIRED_OBSERVATIONS.len();
+    let provider_evidence_qualified = provider_report_consistent && required_evidence_qualified;
     let cgroup_temporal = report.cycle.cgroup_budget.temporal_assessment();
     let cgroup_evidence_qualified =
         cgroup_temporal.all_fresh() && cgroup_temporal.is_sequence_qualified();
@@ -518,6 +580,14 @@ pub fn record_shadow_adaptive_cycle(
     evaluation_details.insert(
         "qualified_observation_count".to_owned(),
         qualified_observation_count.to_string(),
+    );
+    evaluation_details.insert(
+        "required_observation_count".to_owned(),
+        required_observation_count.to_string(),
+    );
+    evaluation_details.insert(
+        "required_qualified_observation_count".to_owned(),
+        required_qualified_observation_count.to_string(),
     );
     evaluation_details.insert(
         "metabolic_eligible".to_owned(),
