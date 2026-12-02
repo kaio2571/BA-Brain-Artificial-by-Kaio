@@ -65,12 +65,9 @@ fn run() -> Result<(), (&'static str, String)> {
         None => RuntimeHost::default(),
     };
 
-    loop {
-        let Some(line) =
-            read_bounded_line(&mut input).map_err(|error| ("stdin", error.to_string()))?
-        else {
-            break;
-        };
+    while let Some(line) =
+        read_bounded_line(&mut input).map_err(|error| ("stdin", error.to_string()))?
+    {
         if line.trim().is_empty() {
             continue;
         }
