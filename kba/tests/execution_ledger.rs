@@ -540,3 +540,31 @@ fn ledger_creates_a_missing_final_directory_with_private_permissions() {
     assert_eq!(mode, 0o700);
     ledger.verify_integrity().unwrap();
 }
+
+
+#[cfg(unix)]
+#[test]
+fn ledger_rejects_symlink_database_without_mutating_target_file() {
+    use std::os::unix::fs::{symlink, PermissionsExt};
+
+    let directory = TestDirectory::new();
+    let target = directory.0.join("existing-target.sqlite3");
+    let database = directory.0.join("ledger-link.sqlite3");
+    fs::write(&target, b"existing user file").unwrap();
+    fs::set_permissions(&target, fs::Permissions::from_mode(0o644)).unwrap();
+    symlink(&target, &database).unwrap();
+
+    let original_contents = fs::read(&target).unwrap();
+    let original_mode = fs::metadata(&target).unwrap().permissions().mode() & 0o777;
+
+    let error = ExecutionLedger::open(&database)
+        .err()
+        .expect("symlink database path must be rejected");
+
+    assert!(error.to_string().contains("sem symlink"));
+    assert_eq!(fs::read(&target).unwrap(), original_contents);
+    assert_eq!(
+        fs::metadata(&target).unwrap().permissions().mode() & 0o777,
+        original_mode
+    );
+}
