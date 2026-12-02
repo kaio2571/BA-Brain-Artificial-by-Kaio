@@ -69,10 +69,6 @@ done
     echo "Manager inválido: use user ou system." >&2
     exit 2
 }
-if [[ "$gate_c_manager" == "system" && "$EUID" -ne 0 ]]; then
-    echo "ERROR: --manager system requer execução explicitamente autorizada com sudo." >&2
-    exit 2
-fi
 if [[ "$gate_c" != "true" && "$gate_c_manager" != "user" ]]; then
     echo "--manager só pode ser usado com --with-gate-c." >&2
     exit 2
@@ -150,7 +146,12 @@ fi
 
 if [[ "$gate_c" == "true" ]]; then
     run_step "Gate C — cgroup/systemd preflight" bash scripts/ba_gate_c_runner.sh --preflight
-    run_step "Gate C — bounded mmap proof" bash scripts/ba_gate_c_runner.sh --run --manager "$gate_c_manager"
+    gate_c_command=(bash scripts/ba_gate_c_runner.sh --run --manager "$gate_c_manager")
+    if [[ "$gate_c_manager" == "system" && "$EUID" -ne 0 ]]; then
+        command -v sudo >/dev/null 2>&1 || { echo "ERROR: sudo não encontrado para o manager system."; exit 2; }
+        gate_c_command=(sudo "${gate_c_command[@]}")
+    fi
+    run_step "Gate C — bounded mmap proof" "${gate_c_command[@]}"
 else
     echo "GATE C: não solicitado; nenhuma alocação física adicional foi executada."
 fi
