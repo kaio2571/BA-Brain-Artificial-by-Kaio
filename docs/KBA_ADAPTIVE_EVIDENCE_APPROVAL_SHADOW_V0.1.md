@@ -6,7 +6,7 @@ SPDX-License-Identifier: GPL-3.0-only
 **Estado:** candidata em branch; ainda não integrada à `main`.  
 **Branch:** `feat/phase-5-7-governed-shadow-cycle-v0.1`.  
 **Base:** `da3bee6be14eed954daf8fc0cb1149d414ae7b65` (merge da PR #10).  
-**Validação:** pendente de CI no HEAD final. Nenhum ensaio físico no Zyphon foi executado nesta geração.
+**CI:** aprovada no HEAD `cf47854b341bc60567fc7140752f74a0bca02fbf` (Rust stable/1.75, Python, Bridge, BA Core, License Policy e Gate C safety contracts). **Validação física no Zyphon:** ainda não executada.
 
 ## 1. Objetivo
 
@@ -105,17 +105,16 @@ O probe não cria intenção no Execution Ledger, não adquire lease, não chama
 
 ## 6. Critérios de validação
 
-A CI deverá validar no mesmo HEAD:
-- rustfmt, Clippy com `-D warnings` e testes K.BA em Rust 1.75 e stable;
-- teste de downgrade de risco por proposta contra piso de componente;
-- aprovação humana válida/expirada e escopo;
-- atomicidade de lote do Journal;
-- preservação do ExecutionReport quando o evento final do Journal falha;
-- ciclo temporal qualificado aceito em Shadow Mode;
-- evidência temporal stale rejeitada em Shadow Mode;
-- Bridge BA Core ↔ K.BA e License Policy GPL-3.0-only.
+A CI do HEAD `cf47854b341bc60567fc7140752f74a0bca02fbf` passou:
+- K.BA Rust stable e Rust 1.75: formatação, Clippy com `-D warnings` e testes;
+- cliente Python/cognitive memory e persistência;
+- Bridge: formatação, Clippy e testes, incluindo compilação do probe Linux;
+- BA Core: formatação, Clippy e 282 testes;
+- scripts de Gate C e suíte unificada: sintaxe validada;
+- contratos de segurança Gate C;
+- License Policy GPL-3.0-only.
 
-Não declarar CI aprovada antes de inspecionar os jobs do HEAD final.
+A CI valida contratos e compilação de software. Ela não equivale a execução física no Zyphon, nem prova qualidade dos sensores em produção ou benefício causal de adaptação.
 
 ## 7. Limites e próximos gates
 
