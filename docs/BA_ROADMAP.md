@@ -221,3 +221,32 @@ O roadmap não autoriza:
 - alegações de consciência subjetiva;
 - autonomia irrestrita;
 - promoção de protótipos a capacidades estáveis sem validação.
+
+
+## Bridge tipado BA Core ↔ K.BA
+
+**Estado:** implementado na PR #4, checks verdes no código 51176f57ee618af273c43ece01868abe516c9ecb; aguardando revisão do responsável pelo projeto e merge. Ainda não está na main.
+
+### Objetivo
+Conectar o Self-Model/orçamento cgroup temporal do BA Core ao orçamento lógico do K.BA sem fundir propriedade de estado ou duplicar sensores, relógios, providers e controladores.
+
+### Contrato implementado
+- BA Core é a autoridade de observações, composição, clock domain, frescor, sequência e CgroupMemoryBudget.
+- Bridge só aceita current/hard/soft temporalmente Fresh, sequenciadas e coerentes em identidade/provider/domain/tick.
+- O coordenador possui o guard de sequência e o epoch; um refresh rejeitado não consome a sequência.
+- A API pública agrupa os dados em ResourceRefreshInput; os helpers de admissão permanecem privados.
+- Só reduz RAM do budget de trabalho opcional; não altera o snapshot ambiental nem infere CPU/GPU/NPU.
+- Atualização do K.BA é atômica; falhas não alteram snapshot, budget, rede cognitiva ou guards.
+- Lease manager cuja capacidade exceda o budget recém-instalado é rejeitada antes do planejamento.
+
+### Validação de software
+- Bridge/K.BA/BA Core: Rust 1.75, format, Clippy -D warnings e testes — success, PR run 46791161916.
+- K.BA Runtime: Rust 1.75, stable e Python — success, PR run 46791161833.
+- License Policy GPL-3.0-only — success, PR run 46791161822.
+- Nove testes específicos do Bridge passaram.
+- CI com fixtures sintéticas não é validação física no Zyphon.
+
+### Não objetivos e sequência seguinte
+Não inclui executor físico, mmap, Gate C, daemon, scheduler, cgroup write, kernel write ou enforcement. Não substitui NeuralDNA, NeuralStem, BACKBONE nem Execution Ledger.
+
+Depois da revisão e integração desta etapa: reconciliar o executor físico limitado e repetir Gate C em Zyphon no SHA composto do fork; somente depois integrar Ledger durável e recuperação por restart.

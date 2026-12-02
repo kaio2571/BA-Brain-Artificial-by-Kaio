@@ -1,0 +1,17 @@
+# Copyright (C) 2026 K410Sh4
+# SPDX-License-Identifier: GPL-3.0-only
+
+[package]
+name = "ba-kba-resource-bridge"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+description = "Typed advisory resource admission bridge from BA Core to K.BA"
+license = "GPL-3.0-only"
+
+[dependencies]
+ba-core = { path = "../ba_core" }
+kba-cognitive-runtime = { path = "../kba" }
+
+[dev-dependencies]
+serde_json = "1.0"

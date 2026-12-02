@@ -68,6 +68,7 @@ pub enum RuntimeError {
     InvalidRequest(String),
     InvalidResources(crate::ResourceError),
     BudgetExceedsAvailability,
+    LeaseCapacityExceedsBudget,
     UnknownCapability(crate::CapabilityId),
     NoEligibleComponent(crate::CapabilityId),
     ExecutionAdmission(String),
@@ -100,6 +101,31 @@ impl CognitiveRuntime {
             budget,
             executors,
         })
+    }
+
+    /// Replace only the environmental snapshot and logical budget after validating both.
+    ///
+    /// Validation completes before either field changes. The cognitive network, learned
+    /// feedback, connection weights and executor registry are preserved.
+    pub fn replace_resource_state(
+        &mut self,
+        snapshot: ResourceSnapshot,
+        budget: ResourceBudget,
+    ) -> Result<(), RuntimeError> {
+        snapshot
+            .validate()
+            .map_err(RuntimeError::InvalidResources)?;
+        if !budget.max.fits_within(&snapshot.available) {
+            return Err(RuntimeError::BudgetExceedsAvailability);
+        }
+        self.snapshot = snapshot;
+        self.budget = budget;
+        Ok(())
+    }
+
+    /// Read the exact resource state currently installed in this runtime.
+    pub fn resource_state(&self) -> (&ResourceSnapshot, &ResourceBudget) {
+        (&self.snapshot, &self.budget)
     }
 
     pub fn network(&self) -> &AdaptiveCognitiveNetwork {
@@ -139,6 +165,13 @@ impl CognitiveRuntime {
         control: &ExecutionControl,
         leases: &ExecutionLeaseManager,
     ) -> Result<ExecutionReport, RuntimeError> {
+        let lease_state = leases
+            .snapshot()
+            .map_err(|error| RuntimeError::ExecutionAdmission(error.to_string()))?;
+        if !lease_state.capacity.fits_within(&self.budget.max) {
+            return Err(RuntimeError::LeaseCapacityExceedsBudget);
+        }
+
         let plan = self.plan(request)?;
         let mut outputs = Vec::new();
         let mut failures = Vec::new();
