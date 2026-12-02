@@ -20,7 +20,7 @@ Esta seção é a fonte operacional atual. As seções numeradas seguintes prese
 
 ### CI pós-merge no HEAD exato
 
-Os cinco check-runs associados ao SHA `489311318032904a9a9150bd7ff2b41206e2e154` estão `completed/success`, cobrindo os três workflows:
+Os seis check-runs associados ao SHA `489311318032904a9a9150bd7ff2b41206e2e154` estão `completed/success`, cobrindo os três workflows (o workflow de licença foi executado nos eventos `push` e `pull_request`):
 
 - Bridge / BA Core — [run 46869063362](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/46869063362).
 - K.BA Runtime, Rust 1.75.0, Rust stable e cliente Python — [run 46869063596](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/46869063596).
