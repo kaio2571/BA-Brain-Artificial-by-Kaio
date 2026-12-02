@@ -1,6 +1,6 @@
 # BA — Estado de Implementação e Evidências
 
-**Atualizado em:** 2026-12-01  
+**Atualizado em:** 2026-12-02  
 **Finalidade:** registrar o estado verificável do projeto, separando arquitetura-alvo, implementação, validação e integração.  
 **Regra:** branches e PRs não equivalem a código integrado na `main`. Resultados de CI não substituem validação física no hardware-alvo.
 
