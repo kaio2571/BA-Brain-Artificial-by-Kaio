@@ -198,10 +198,11 @@ impl ExecutionLeaseManager {
 
     /// Acquire a process-local lease with a finite TTL.
     ///
-    /// Expiration is lazy and deterministic: expired reservations are reclaimed
-    /// whenever the manager is next queried or mutated. No background thread is
-    /// created. A process restart discards all in-memory leases; it does not
-    /// resume or replay any execution.
+    /// Expiration is lazy and deterministic: the next manager access marks an
+    /// expired lease and signals its ExecutionControl. The reservation remains
+    /// occupied until the owner drops the handle, so a non-cooperative adapter
+    /// cannot cause over-admission. No background thread is created. A process
+    /// restart discards all in-memory leases; no execution is resumed or replayed.
     pub fn acquire_with_ttl(
         &self,
         cost: ResourceVector,
@@ -453,7 +454,6 @@ impl ExecutionLease {
         self.manager.renew(self.lease_id, ttl)
     }
 
-    /// Explicitly release this reservation before dropping the handle.
     /// Signal cooperative cancellation. The reservation remains held until Drop.
     pub fn cancel(&mut self) -> Result<(), LeaseError> {
         if self.released {
