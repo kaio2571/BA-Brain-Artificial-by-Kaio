@@ -1,0 +1,20 @@
+# Rust build artifacts
+**/target/
+
+# Python caches and local environments
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+
+# Local databases and transient SQLite files
+*.sqlite
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.db
+*.db-wal
+*.db-shm
+
+# Local logs and reports
+*.log
