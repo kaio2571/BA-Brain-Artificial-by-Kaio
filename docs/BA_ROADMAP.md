@@ -223,22 +223,30 @@ O roadmap não autoriza:
 - promoção de protótipos a capacidades estáveis sem validação.
 
 
-## Próxima etapa técnica: Bridge tipado BA Core ↔ K.BA
+## Bridge tipado BA Core ↔ K.BA
 
-**Estado:** implementação proposta na branch `integration/ba-kba-resource-bridge-v0.1`; aguardando CI do fork e revisão humana.
+**Estado:** implementado na PR #4, checks verdes no código 51176f57ee618af273c43ece01868abe516c9ecb; aguardando revisão do responsável pelo projeto e merge. Ainda não está na main.
 
 ### Objetivo
-Conectar o Self-Model/ orçamento cgroup temporal do BA Core ao orçamento lógico do K.BA sem fundir propriedade de estado ou duplicar sensores, relógios, providers e controladores.
+Conectar o Self-Model/orçamento cgroup temporal do BA Core ao orçamento lógico do K.BA sem fundir propriedade de estado ou duplicar sensores, relógios, providers e controladores.
 
-### Contrato
+### Contrato implementado
 - BA Core é a autoridade de observações, composição, clock domain, frescor, sequência e CgroupMemoryBudget.
-- Bridge só aceita current/hard/soft temporalmente Fresh, com sequência validada, mesma identidade/provider/domain/tick.
-- Só reduz RAM do budget para trabalho opcional; não altera snapshot ambiental nem infere CPU/GPU/NPU.
-- Atualização do K.BA é atômica; falha não altera snapshot, budget, rede cognitiva ou guards.
-- Uma lease manager cuja capacidade exceda o budget recém-instalado é rejeitada antes do planejamento.
+- Bridge só aceita current/hard/soft temporalmente Fresh, sequenciadas e coerentes em identidade/provider/domain/tick.
+- O coordenador possui o guard de sequência e o epoch; um refresh rejeitado não consome a sequência.
+- A API pública agrupa os dados em ResourceRefreshInput; os helpers de admissão permanecem privados.
+- Só reduz RAM do budget de trabalho opcional; não altera o snapshot ambiental nem infere CPU/GPU/NPU.
+- Atualização do K.BA é atômica; falhas não alteram snapshot, budget, rede cognitiva ou guards.
+- Lease manager cuja capacidade exceda o budget recém-instalado é rejeitada antes do planejamento.
 
-### Não objetivos
+### Validação de software
+- Bridge/K.BA/BA Core: Rust 1.75, format, Clippy -D warnings e testes — success, PR run 46791161916.
+- K.BA Runtime: Rust 1.75, stable e Python — success, PR run 46791161833.
+- License Policy GPL-3.0-only — success, PR run 46791161822.
+- Nove testes específicos do Bridge passaram.
+- CI com fixtures sintéticas não é validação física no Zyphon.
+
+### Não objetivos e sequência seguinte
 Não inclui executor físico, mmap, Gate C, daemon, scheduler, cgroup write, kernel write ou enforcement. Não substitui NeuralDNA, NeuralStem, BACKBONE nem Execution Ledger.
 
-### Critérios de saída
-Rust 1.75 format/Clippy/testes nos três crates, License Policy, testes temporais/replay/atomicidade e revisão humana do diff. Depois desta etapa: reconciliar executor físico limitado e repetir Gate C no Zyphon sobre o SHA composto do fork; somente depois integrar Ledger durável e recuperação por restart.
+Depois da revisão e integração desta etapa: reconciliar o executor físico limitado e repetir Gate C em Zyphon no SHA composto do fork; somente depois integrar Ledger durável e recuperação por restart.

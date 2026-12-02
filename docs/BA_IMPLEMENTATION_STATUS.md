@@ -1,6 +1,6 @@
 # BA — Estado de Implementação e Evidências
 
-**Atualizado em:** 2026-12-02  
+**Atualizado em:** 2026-12-01  
 **Finalidade:** registrar o estado verificável do projeto, separando arquitetura-alvo, implementação, validação e integração.  
 **Regra:** branches e PRs não equivalem a código integrado na `main`. Resultados de CI não substituem validação física no hardware-alvo.
 
@@ -24,15 +24,23 @@ Esta seção é a referência operacional atual do fork `kaio2571/BA-Brain-Artif
 - CI no HEAD de PR `f9d607773ae1cb397d7f337872655dbfad6ddf53`: K.BA Runtime run 46787426391 e License Policy run 46787426413 — ambos success.
 - A memória SQLite inicial não substitui NeuralDNA, NeuralStem, BACKBONE ou o futuro Execution Ledger.
 
-### Bridge BA Core ↔ K.BA — implementação proposta
+### Bridge BA Core ↔ K.BA — implementado, aguardando revisão e merge
 
-- Branch: `integration/ba-kba-resource-bridge-v0.1`.
-- Base auditada: `ffc2a66c4af48fb29129be7b899b60de9b7eafac`.
-- Fonte de desenho upstream: PR [#125](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/125), selecionada por contrato; não foi importada a cadeia histórica de 116 commits.
-- O Bridge exige o builder temporal e sequencial do BA Core; a API upstream que aceitava o builder não qualificado foi endurecida para rejeitar `Unknown`, `Stale` e sequência ausente.
-- O K.BA recebe atualização atômica de snapshot/budget; rede cognitiva e executores não são reconstruídos. Leases acima do novo budget são rejeitadas.
-- Executor físico, mmap, Gate C e persistência do guard em restart permanecem fora desta etapa.
-- CI do fork e SHA final serão preenchidos após o workflow; neste momento são pendentes.
+- PR #4: https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/4
+- Branch: integration/ba-kba-resource-bridge-v0.1.
+- Base auditada: ffc2a66c4af48fb29129be7b899b60de9b7eafac.
+- Snapshot de código integralmente validado: 51176f57ee618af273c43ece01868abe516c9ecb.
+- O desenho da PR #125 upstream foi selecionado por contrato; a cadeia histórica de 116 commits não foi importada.
+- O Bridge exige current/hard/soft do mesmo provider, cgroup, clock domain e tick; aplica política explícita de frescor e sequência por métrica.
+- O coordenador mantém internamente epoch e sequence guard; falhas não confirmam guards nem alteram o orçamento/runtime.
+- A API pública usa ResourceRefreshInput; as rotinas de admissão de baixo nível são privadas.
+- O K.BA recebe substituição atômica de snapshot/budget lógico; rede cognitiva e executores permanecem intactos; lease managers mais permissivos que o novo budget são rejeitados.
+- Testes Bridge: 9/9 passaram, incluindo stale, sequência ausente/retry, identidade, replay, tick fora de ordem, Unbounded, atomicidade e leases.
+- CI Bridge Rust 1.75 (PR run 46791161916): success — format, Clippy e testes dos crates K.BA, BA Core e Bridge.
+- CI K.BA Runtime (PR run 46791161833): success — Rust 1.75, stable, Python client e cognitive memory.
+- License Policy (PR run 46791161822): success — GPL-3.0-only.
+- A main permanece em ffc2a66c4af48fb29129be7b899b60de9b7eafac; o PR está aberto e aguarda sua revisão. Não foi feito merge.
+- Executor físico, mmap, Gate C e persistência do guard em restart permanecem fora desta etapa. Nenhuma validação física foi executada nesta PR.
 
 ### Limites conhecidos e próximos gates
 

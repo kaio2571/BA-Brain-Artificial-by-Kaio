@@ -70,3 +70,14 @@ A persistência do guard através de reinício de processo não faz parte desta 
 - Revisão humana do diff e dos limites de confiança.
 
 CI sintética valida contratos de software. Não substitui repetição do Gate C no host físico após a integração do executor limitado.
+
+
+## Evidência de validação do fork
+
+Snapshot do código validado: 51176f57ee618af273c43ece01868abe516c9ecb.
+
+- Bridge + K.BA + BA Core, Rust 1.75, format, Clippy e testes: [run 46791161916](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/46791161916) — success.
+- K.BA Runtime, Rust 1.75/stable e cliente Python: [run 46791161833](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/46791161833) — success.
+- GPL-3.0-only: [run 46791161822](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/46791161822) — success.
+
+A PR #4 permanece aberta para revisão humana. Esses testes usam fixtures sintéticas e não substituem Gate C no Zyphon.

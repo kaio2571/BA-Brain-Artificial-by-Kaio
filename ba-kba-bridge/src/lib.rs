@@ -338,6 +338,8 @@ pub struct ResourceRefreshInput<'a> {
 
 /// Stateful guard for ordered resource refreshes of one K.BA runtime/cgroup.
 ///
+/// The per-stream sequence guard is owned here rather than passed by callers,
+/// preventing each refresh from accidentally starting with an empty replay history.
 /// The coordinator does not poll sensors. It derives the budget through the
 /// Phase 5.3 temporal builder, requiring all current/hard/soft observations to
 /// be Fresh under caller-supplied policy and sequence-qualified in one provider,
