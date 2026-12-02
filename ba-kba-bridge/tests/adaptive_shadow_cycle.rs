@@ -388,6 +388,19 @@ fn inconsistent_temporal_report_aggregates_are_rejected_in_shadow_mode() {
     assert_eq!(receipt.reason, "provider_report_inconsistent");
 
     let mut report = report(1_010_000_000);
+    report.cycle.provider_count += 1;
+    let receipt = evaluate(&report, "shadow-cycle-inconsistent-providers-001");
+    assert!(!receipt.accepted_for_shadow_comparison);
+    assert_eq!(receipt.reason, "provider_report_inconsistent");
+
+    let mut report = report(1_010_000_000);
+    report.provider_evidence.observations[0].observation.provider_id =
+        "unreported-provider".to_owned();
+    let receipt = evaluate(&report, "shadow-cycle-unreported-provider-001");
+    assert!(!receipt.accepted_for_shadow_comparison);
+    assert_eq!(receipt.reason, "provider_report_inconsistent");
+
+    let mut report = report(1_010_000_000);
     report.effective_adaptation_rate_scale = 0.123;
     let receipt = evaluate(&report, "shadow-cycle-inconsistent-rate-001");
     assert!(!receipt.accepted_for_shadow_comparison);

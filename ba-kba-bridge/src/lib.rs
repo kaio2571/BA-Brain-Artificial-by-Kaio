@@ -356,7 +356,23 @@ pub fn record_shadow_adaptive_cycle(
                 && item.sequence_assessment == TemporalSequenceAssessment::Qualified
         })
         .count();
+    let evidence_provider_ids = report
+        .provider_evidence
+        .observations
+        .iter()
+        .map(|item| item.observation.provider_id.as_str())
+        .collect::<std::collections::BTreeSet<_>>();
+    let provider_reports_cover_evidence = evidence_provider_ids.iter().all(|provider_id| {
+        report
+            .provider_evidence
+            .provider_reports
+            .iter()
+            .any(|provider| provider.provider_id == *provider_id)
+    });
     let provider_report_consistent = report.cycle.provider_count > 0
+        && report.cycle.provider_count <= report.provider_evidence.provider_reports.len()
+        && evidence_provider_ids.len() <= report.cycle.provider_count
+        && provider_reports_cover_evidence
         && report.cycle.observation_count == observation_count
         && report.cycle.sequenced_observation_count >= qualified_observation_count
         && report.cycle.sequenced_observation_count <= observation_count;
@@ -485,6 +501,10 @@ pub fn record_shadow_adaptive_cycle(
     evaluation_details.insert(
         "provider_report_consistent".to_owned(),
         provider_report_consistent.to_string(),
+    );
+    evaluation_details.insert(
+        "evidence_provider_count".to_owned(),
+        evidence_provider_ids.len().to_string(),
     );
     evaluation_details.insert(
         "cycle_rate_consistent".to_owned(),
