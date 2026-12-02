@@ -977,7 +977,7 @@ impl ExecutionLedger {
             .unwrap_or_else(|| ZERO_HASH.to_owned());
         let mut appended = Vec::with_capacity(payloads.len());
 
-        for (payload, event_json) in payloads.into_iter().zip(serialized.into_iter()) {
+        for (payload, event_json) in payloads.into_iter().zip(serialized) {
             let event_hash = chained_hash(&previous_hash, &event_json);
             tx.execute(
                 "INSERT INTO decision_journal_events(event_json, previous_hash, event_hash)

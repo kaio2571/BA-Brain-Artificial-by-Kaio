@@ -304,7 +304,6 @@ impl CognitiveRuntime {
             approval_authority,
         );
 
-        let mut proposal_details = proposal_details;
         proposal_details.insert(
             "trusted_component_risk_floor".to_owned(),
             format!("{:?}", component_risk_floor).to_lowercase(),
