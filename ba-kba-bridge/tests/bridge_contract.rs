@@ -226,10 +226,7 @@ fn refresh_runtime(
     composition: &SelfModelComposition,
     reference: &TemporalReference,
     expected_cgroup_device_id: &str,
-) -> Result<
-    ba_kba_resource_bridge::RuntimeResourceRefreshReceipt,
-    RuntimeResourceRefreshError,
-> {
+) -> Result<ba_kba_resource_bridge::RuntimeResourceRefreshReceipt, RuntimeResourceRefreshError> {
     let policy = metabolic_policy();
     let freshness = freshness_policy();
     coordinator.refresh_from_composition(
@@ -267,23 +264,48 @@ fn finite_limits_reduce_only_optional_ram_and_preserve_environment_snapshot() {
     let reference = temporal_reference(10, CLOCK_SOURCE, CLOCK_EPOCH);
     let mut coordinator = ResourceRefreshCoordinator::new();
     let receipt = refresh_runtime(
-        &mut coordinator, &mut runtime, &snapshot, &requested, &composition, &reference, DEVICE,
-    ).unwrap();
+        &mut coordinator,
+        &mut runtime,
+        &snapshot,
+        &requested,
+        &composition,
+        &reference,
+        DEVICE,
+    )
+    .unwrap();
 
     assert_eq!(runtime.resource_state().0, &snapshot);
     assert_eq!(runtime.resource_state().1.max.ram_bytes, 100);
     assert_eq!(receipt.evidence.hard_limit_headroom_bytes, Some(400));
     assert_eq!(receipt.evidence.soft_pressure_headroom_bytes, Some(100));
-    assert_eq!(receipt.evidence.applied_evolution_memory_cap_bytes, Some(100));
+    assert_eq!(
+        receipt.evidence.applied_evolution_memory_cap_bytes,
+        Some(100)
+    );
     assert_eq!(receipt.evidence.cgroup_current_bytes, 600);
     assert!(receipt.evidence.temporal_assessment.all_fresh());
     assert!(receipt.evidence.temporal_assessment.is_sequence_qualified());
-    assert_eq!(runtime.resource_state().1.max.cpu_millis, requested.max.cpu_millis);
-    assert_eq!(runtime.resource_state().1.max.gpu_millis, requested.max.gpu_millis);
-    assert_eq!(runtime.resource_state().1.max.vram_bytes, requested.max.vram_bytes);
-    assert_eq!(runtime.resource_state().1.max.npu_units, requested.max.npu_units);
+    assert_eq!(
+        runtime.resource_state().1.max.cpu_millis,
+        requested.max.cpu_millis
+    );
+    assert_eq!(
+        runtime.resource_state().1.max.gpu_millis,
+        requested.max.gpu_millis
+    );
+    assert_eq!(
+        runtime.resource_state().1.max.vram_bytes,
+        requested.max.vram_bytes
+    );
+    assert_eq!(
+        runtime.resource_state().1.max.npu_units,
+        requested.max.npu_units
+    );
     assert_eq!(runtime.resource_state().0.available, snapshot.available);
-    assert_eq!(runtime.resource_state().0.available_targets, snapshot.available_targets);
+    assert_eq!(
+        runtime.resource_state().0.available_targets,
+        snapshot.available_targets
+    );
 }
 
 #[test]
@@ -295,12 +317,22 @@ fn explicit_unbounded_soft_threshold_does_not_become_numeric_free_memory() {
     let reference = temporal_reference(10, CLOCK_SOURCE, CLOCK_EPOCH);
     let mut coordinator = ResourceRefreshCoordinator::new();
     let receipt = refresh_runtime(
-        &mut coordinator, &mut runtime, &snapshot, &requested, &composition, &reference, DEVICE,
-    ).unwrap();
+        &mut coordinator,
+        &mut runtime,
+        &snapshot,
+        &requested,
+        &composition,
+        &reference,
+        DEVICE,
+    )
+    .unwrap();
 
     assert_eq!(receipt.evidence.hard_limit_headroom_bytes, Some(400));
     assert_eq!(receipt.evidence.soft_pressure_headroom_bytes, None);
-    assert_eq!(receipt.evidence.applied_evolution_memory_cap_bytes, Some(400));
+    assert_eq!(
+        receipt.evidence.applied_evolution_memory_cap_bytes,
+        Some(400)
+    );
     assert_eq!(runtime.resource_state().1.max.ram_bytes, 400);
 }
 
@@ -313,9 +345,18 @@ fn missing_sequence_is_rejected_without_advancing_coordinator_then_valid_retry_s
     let reference = temporal_reference(10, CLOCK_SOURCE, CLOCK_EPOCH);
     let mut coordinator = ResourceRefreshCoordinator::new();
     let rejected = refresh_runtime(
-        &mut coordinator, &mut runtime, &snapshot, &requested, &missing_sequence, &reference, DEVICE,
+        &mut coordinator,
+        &mut runtime,
+        &snapshot,
+        &requested,
+        &missing_sequence,
+        &reference,
+        DEVICE,
     );
-    assert!(matches!(rejected, Err(RuntimeResourceRefreshError::BudgetDerivation(_))));
+    assert!(matches!(
+        rejected,
+        Err(RuntimeResourceRefreshError::BudgetDerivation(_))
+    ));
     assert_eq!(runtime.resource_state().0, &snapshot);
     assert_eq!(runtime.resource_state().1, &requested);
     assert!(coordinator.last_epoch().is_none());
@@ -324,8 +365,15 @@ fn missing_sequence_is_rejected_without_advancing_coordinator_then_valid_retry_s
     // partially commit the coordinator's sequence guard.
     let valid = composition_at(10, Some(11), DEVICE, CLOCK_DOMAIN);
     refresh_runtime(
-        &mut coordinator, &mut runtime, &snapshot, &requested, &valid, &reference, DEVICE,
-    ).unwrap();
+        &mut coordinator,
+        &mut runtime,
+        &snapshot,
+        &requested,
+        &valid,
+        &reference,
+        DEVICE,
+    )
+    .unwrap();
     assert_eq!(runtime.resource_state().1.max.ram_bytes, 100);
 }
 
@@ -338,7 +386,13 @@ fn wrong_cgroup_identity_is_rejected_before_resource_state_changes() {
     let reference = temporal_reference(10, CLOCK_SOURCE, CLOCK_EPOCH);
     let mut coordinator = ResourceRefreshCoordinator::new();
     let result = refresh_runtime(
-        &mut coordinator, &mut runtime, &snapshot, &requested, &composition, &reference, DEVICE,
+        &mut coordinator,
+        &mut runtime,
+        &snapshot,
+        &requested,
+        &composition,
+        &reference,
+        DEVICE,
     );
     assert!(matches!(
         result,
@@ -360,7 +414,13 @@ fn stale_temporal_evidence_cannot_change_kba_budget_or_coordinator_state() {
     let stale_reference = temporal_reference(2_000_000_010, CLOCK_SOURCE, CLOCK_EPOCH);
     let mut coordinator = ResourceRefreshCoordinator::new();
     let result = refresh_runtime(
-        &mut coordinator, &mut runtime, &snapshot, &requested, &composition, &stale_reference, DEVICE,
+        &mut coordinator,
+        &mut runtime,
+        &snapshot,
+        &requested,
+        &composition,
+        &stale_reference,
+        DEVICE,
     );
     assert!(matches!(
         result,
@@ -383,12 +443,22 @@ fn valid_refresh_is_atomic_and_preserves_the_cognitive_network() {
     let reference = temporal_reference(10, CLOCK_SOURCE, CLOCK_EPOCH);
     let mut coordinator = ResourceRefreshCoordinator::new();
     let receipt = refresh_runtime(
-        &mut coordinator, &mut runtime, &snapshot, &requested, &composition, &reference, DEVICE,
-    ).unwrap();
+        &mut coordinator,
+        &mut runtime,
+        &snapshot,
+        &requested,
+        &composition,
+        &reference,
+        DEVICE,
+    )
+    .unwrap();
 
     assert_eq!(runtime.resource_state().0, &snapshot);
     assert_eq!(runtime.resource_state().1.max.ram_bytes, 100);
-    assert_eq!(runtime.resource_state().1.max.cpu_millis, requested.max.cpu_millis);
+    assert_eq!(
+        runtime.resource_state().1.max.cpu_millis,
+        requested.max.cpu_millis
+    );
     assert_eq!(runtime.network().version(), initial_network_version);
     assert_eq!(receipt.evidence.admitted_budget_ram_bytes, 100);
     assert_eq!(receipt.epoch.provider_id, PROVIDER);
@@ -406,28 +476,57 @@ fn replay_and_out_of_order_samples_do_not_mutate_installed_budget() {
     let first = composition_at(10, Some(11), DEVICE, CLOCK_DOMAIN);
     let first_reference = temporal_reference(10, CLOCK_SOURCE, CLOCK_EPOCH);
     refresh_runtime(
-        &mut coordinator, &mut runtime, &snapshot, &requested, &first, &first_reference, DEVICE,
-    ).unwrap();
+        &mut coordinator,
+        &mut runtime,
+        &snapshot,
+        &requested,
+        &first,
+        &first_reference,
+        DEVICE,
+    )
+    .unwrap();
     assert_eq!(runtime.resource_state().1.max.ram_bytes, 100);
 
     let replay = refresh_runtime(
-        &mut coordinator, &mut runtime, &snapshot, &requested, &first, &first_reference, DEVICE,
+        &mut coordinator,
+        &mut runtime,
+        &snapshot,
+        &requested,
+        &first,
+        &first_reference,
+        DEVICE,
     );
-    assert!(matches!(replay, Err(RuntimeResourceRefreshError::BudgetDerivation(_))));
+    assert!(matches!(
+        replay,
+        Err(RuntimeResourceRefreshError::BudgetDerivation(_))
+    ));
     assert_eq!(runtime.resource_state().1.max.ram_bytes, 100);
 
     // The clock may have coarse resolution; a strictly newer provider sequence
     // can still qualify another sample at the same monotonic tick.
     let next_same_tick = composition_at(10, Some(12), DEVICE, CLOCK_DOMAIN);
     refresh_runtime(
-        &mut coordinator, &mut runtime, &snapshot, &requested, &next_same_tick, &first_reference, DEVICE,
-    ).unwrap();
+        &mut coordinator,
+        &mut runtime,
+        &snapshot,
+        &requested,
+        &next_same_tick,
+        &first_reference,
+        DEVICE,
+    )
+    .unwrap();
     assert_eq!(runtime.resource_state().1.max.ram_bytes, 100);
 
     let older = composition_at(9, Some(13), DEVICE, CLOCK_DOMAIN);
     let older_reference = temporal_reference(10, CLOCK_SOURCE, CLOCK_EPOCH);
     let out_of_order = refresh_runtime(
-        &mut coordinator, &mut runtime, &snapshot, &requested, &older, &older_reference, DEVICE,
+        &mut coordinator,
+        &mut runtime,
+        &snapshot,
+        &requested,
+        &older,
+        &older_reference,
+        DEVICE,
     );
     assert!(matches!(
         out_of_order,
@@ -469,8 +568,15 @@ fn oversized_lease_manager_is_rejected_after_budget_reduction() {
     let reference = temporal_reference(10, CLOCK_SOURCE, CLOCK_EPOCH);
     let mut coordinator = ResourceRefreshCoordinator::new();
     refresh_runtime(
-        &mut coordinator, &mut runtime, &snapshot, &requested, &composition, &reference, DEVICE,
-    ).unwrap();
+        &mut coordinator,
+        &mut runtime,
+        &snapshot,
+        &requested,
+        &composition,
+        &reference,
+        DEVICE,
+    )
+    .unwrap();
 
     assert_eq!(
         runtime.execute_with_control(
