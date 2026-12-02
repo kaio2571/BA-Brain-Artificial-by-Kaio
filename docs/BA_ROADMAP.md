@@ -184,7 +184,7 @@ Integrar o runtime operacional K.BA como componente independente do BA Core. A B
 
 1. Integrar e validar esta fundação K.BA isoladamente.
 2. Reconciliar o Bridge BA Core ↔ K.BA para consumir evidências com proveniência, frescor, clock domain, sequência e identidade cgroup; atualizar o estado de recursos de forma atômica e fail-closed.
-3. Reconciliar o executor físico limitado e repetir Gate C no SHA composto do fork antes de ampliar qualquer classe de execução.
+3. Reconciliar o executor físico limitado; o ensaio Gate C 0.1 foi aprovado no Zyphon no SHA `e7145e6ba65e3a0ee7d2ff98376cc5b48cf2afd4`. Repetir somente se o código do runner ou seu contrato de memória mudar antes/depois da integração.
 4. Integrar o Ledger durável e os testes de recuperação após encerramento abrupto; consolidar documentação e evidências físicas.
 5. Somente depois avaliar ciclos mais contínuos, sem promover automaticamente reservas lógicas a controle de hardware.
 
@@ -195,7 +195,7 @@ Integrar o runtime operacional K.BA como componente independente do BA Core. A B
 - Contratos BA Core/K.BA/Bridge sem duplicar relógios, provedores, orçamentos, controladores ou memórias.
 - Testes Bridge para identidade do provider/cgroup, frescor, sequência monotônica, replay, atomicidade e redução/recuperação de orçamento.
 - Ledger durável com falhas injetadas que demonstrem recuperação também após encerramento do processo.
-- Gate C repetido no host-alvo para o código composto; resultados antigos são evidência histórica, não substituto.
+- Gate C executado no host-alvo no SHA exato do runner; qualquer alteração relevante posterior no runner/contrato exige nova validação física.
 - Nenhuma escrita implícita em cgroups/kernel, alteração de firmware/hardware ou execução privilegiada.
 
 NeuralDNA, NeuralStem e BACKBONE permanecem partes centrais da arquitetura maior e não são absorvidos nem substituídos pelo armazenamento SQLite inicial da K.BA.
@@ -262,7 +262,7 @@ Conectar o Self-Model/orçamento cgroup temporal do BA Core ao orçamento lógic
 ### Não objetivos e sequência seguinte
 Não inclui executor físico, mmap, Gate C, daemon, scheduler, cgroup write, kernel write ou enforcement. Não substitui NeuralDNA, NeuralStem, BACKBONE nem Execution Ledger.
 
-Próxima sequência: concluir e revisar o Gate C Runner 0.1; repetir a validação física delimitada no Zyphon; somente após a evidência física aprovada integrar o Execution Ledger durável e os testes de recuperação por restart. Guardian/Journal/leases e o ciclo adaptativo controlado dependem dessas bases.
+Próxima sequência: revisar e integrar o Gate C Runner 0.1 com a evidência física já aprovada no Zyphon; em seguida implementar o Execution Ledger durável e os testes de recuperação por restart. Guardian/Journal/leases e o ciclo adaptativo controlado dependem dessas bases.
 
 
 ## Continuidade de execução — Gate C Runner 0.1 (2026-12-02)
@@ -272,6 +272,6 @@ Próxima sequência: concluir e revisar o Gate C Runner 0.1; repetir a validaç�
 
 O runner cria um escopo systemd transitório com `MemoryHigh=3G`, `MemoryMax=4G` e `MemorySwapMax=0`, verifica os limites efetivos e testa uma alocação anônima mmap de 16 MiB, a cobrança em `memory.current`, a liberação e os contadores OOM. Helpers de parsing e validação são testados em CI; a CI não executa a prova física.
 
-**Pendente:** revisão/merge do runner e execução física no Zyphon. Não declarar Gate C aprovado até que o log do host confirme todos os critérios.
+**Situação:** preflight e execução física aprovados no Zyphon no commit `e7145e6ba65e3a0ee7d2ff98376cc5b48cf2afd4`; a PR #5 permanece aberta para revisão e integração. O Gate C é aprovado somente para o ensaio delimitado de 16 MiB em cgroup v2.
 
-**Depois do Gate C:** Execution Ledger com intenção/receipt duráveis e recuperação após crash; depois Guardian/Journal/leases e primeiro ciclo adaptativo controlado. NeuralDNA, NeuralStem e BACKBONE permanecem pilares independentes da memória operacional SQLite.
+**Próxima etapa:** Execution Ledger com intenção/receipt duráveis e recuperação após crash; depois Guardian/Journal/leases e primeiro ciclo adaptativo controlado. NeuralDNA, NeuralStem e BACKBONE permanecem pilares independentes da memória operacional SQLite.
