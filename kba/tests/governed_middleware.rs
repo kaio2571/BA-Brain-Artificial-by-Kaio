@@ -412,6 +412,7 @@ fn ledger_v1_database_migrates_to_v2_without_losing_execution_rows() {
     }
 
     let ledger = ExecutionLedger::open(&database).unwrap();
+    let journal = DecisionJournal;
     let version: i64 = Connection::open(&database)
         .unwrap()
         .pragma_query_value(None, "user_version", |row| row.get(0))
