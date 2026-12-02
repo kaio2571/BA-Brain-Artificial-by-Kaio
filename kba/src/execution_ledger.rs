@@ -223,14 +223,11 @@ pub struct ExecutionLedger {
 impl ExecutionLedger {
     pub fn open(path: impl AsRef<Path>) -> Result<Self, ExecutionLedgerError> {
         let path = path.as_ref().to_path_buf();
-        if let Some(parent) = path
+        let parent = path
             .parent()
             .filter(|parent| !parent.as_os_str().is_empty())
-        {
-            fs::create_dir_all(parent)
-                .map_err(|error| ExecutionLedgerError::Sqlite(error.to_string()))?;
-            set_private_directory_permissions(parent)?;
-        }
+            .unwrap_or_else(|| Path::new("."));
+        ensure_private_ledger_directory(parent)?;
 
         let mut lock_name = path.as_os_str().to_os_string();
         lock_name.push(".lock");
@@ -1134,6 +1131,66 @@ fn now_ms() -> Result<i64, ExecutionLedgerError> {
         .duration_since(UNIX_EPOCH)
         .map_err(|_| ExecutionLedgerError::ClockUnavailable)?;
     i64::try_from(duration.as_millis()).map_err(|_| ExecutionLedgerError::ClockUnavailable)
+}
+
+fn ensure_private_ledger_directory(path: &Path) -> Result<(), ExecutionLedgerError> {
+    match fs::symlink_metadata(path) {
+        Ok(metadata) => validate_private_ledger_directory(path, &metadata),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            let ancestor = path
+                .parent()
+                .filter(|ancestor| !ancestor.as_os_str().is_empty())
+                .unwrap_or_else(|| Path::new("."));
+            fs::create_dir_all(ancestor)
+                .map_err(|error| ExecutionLedgerError::Sqlite(error.to_string()))?;
+
+            match fs::create_dir(path) {
+                Ok(()) => {
+                    if let Err(error) = set_private_directory_permissions(path) {
+                        let _ = fs::remove_dir(path);
+                        return Err(error);
+                    }
+                    let metadata = fs::symlink_metadata(path)
+                        .map_err(|error| ExecutionLedgerError::Sqlite(error.to_string()))?;
+                    validate_private_ledger_directory(path, &metadata)
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                    let metadata = fs::symlink_metadata(path)
+                        .map_err(|error| ExecutionLedgerError::Sqlite(error.to_string()))?;
+                    validate_private_ledger_directory(path, &metadata)
+                }
+                Err(error) => Err(ExecutionLedgerError::Sqlite(error.to_string())),
+            }
+        }
+        Err(error) => Err(ExecutionLedgerError::Sqlite(error.to_string())),
+    }
+}
+
+fn validate_private_ledger_directory(
+    path: &Path,
+    metadata: &fs::Metadata,
+) -> Result<(), ExecutionLedgerError> {
+    if !metadata.file_type().is_dir() {
+        return Err(ExecutionLedgerError::Sqlite(format!(
+            "O diretório do Ledger precisa ser um diretório real, não symlink: {}",
+            path.display()
+        )));
+    }
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = metadata.permissions().mode() & 0o777;
+        if mode & 0o077 != 0 || mode & 0o700 != 0o700 {
+            return Err(ExecutionLedgerError::Sqlite(format!(
+                "O diretório existente do Ledger precisa ter permissões Unix 0700;                  o diretório {} não foi alterado automaticamente (modo atual: {:04o}).",
+                path.display(),
+                mode
+            )));
+        }
+    }
+
+    Ok(())
 }
 
 #[cfg(unix)]
