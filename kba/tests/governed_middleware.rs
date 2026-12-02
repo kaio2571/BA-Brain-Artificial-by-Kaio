@@ -269,10 +269,12 @@ fn governed_runtime_journals_decision_and_executes_only_after_permit() {
     );
 
     let events = journal.list_page(&ledger, 0, 10).unwrap().events;
-    assert_eq!(events.len(), 3);
+    assert_eq!(events.len(), 5);
     assert_eq!(events[0].payload.kind, JournalEventKind::ActionProposed);
     assert_eq!(events[1].payload.kind, JournalEventKind::ActionPermitted);
-    assert_eq!(events[2].payload.kind, JournalEventKind::ExecutionObserved);
+    assert_eq!(events[2].payload.kind, JournalEventKind::LeaseGranted);
+    assert_eq!(events[3].payload.kind, JournalEventKind::LeaseReleased);
+    assert_eq!(events[4].payload.kind, JournalEventKind::ExecutionObserved);
 
     let ledger_events = serde_json::to_string(&ledger.list_events().unwrap()).unwrap();
     let journal_events = serde_json::to_string(&events).unwrap();
