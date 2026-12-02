@@ -4,8 +4,8 @@
 use kba_cognitive_runtime::{
     ActionEvidence, ActionProposal, ActionRisk, AdaptiveCognitiveNetwork, CognitiveCapability,
     CognitiveConnection, CognitiveRequest, CognitiveRuntime, ComponentExecutor, ComponentId,
-    ConnectionKind, DecisionJournal, EvidenceFreshness, ExecutionControl, ExecutionIntent,
-    ExecutionLeaseManager, ExecutionLedger, ExecutionTarget, ExecutorRegistry, FeedbackOutcome,
+    ConnectionKind, DecisionJournal, EvidenceFreshness, ExecutionControl,
+    ExecutionLeaseManager, ExecutionLedger, ExecutionTarget, ExecutorRegistry,
     Guardian, GuardianPolicy, GuardianReason, JournalEventInput, JournalEventKind, LedgerStatus,
     NetworkNode, NeuralComponent, NeuralComponentKind, ResourceBudget, ResourceSnapshot,
     ResourceVector, RuntimeError, CONTRACT_SCHEMA_VERSION,
@@ -387,7 +387,7 @@ fn ledger_v1_database_migrates_to_v2_without_losing_execution_rows() {
             .unwrap();
     }
 
-    let mut ledger = ExecutionLedger::open(&database).unwrap();
+    let ledger = ExecutionLedger::open(&database).unwrap();
     let version: i64 = Connection::open(&database)
         .unwrap()
         .pragma_query_value(None, "user_version", |row| row.get(0))
