@@ -115,6 +115,7 @@ Antes de qualquer distribuição, é necessário conferir versões exatas, licen
 - [Tecnologias e funcionamento inicial](docs/TECHNOLOGY_CATALOG.md)
 - [Estado de implementação](docs/IMPLEMENTATION_STATUS.md)
 - [Suíte automatizada de validação BA](docs/BA_AUTOMATED_VALIDATION.md)
+- [Padrão de erros e continuidade](docs/BA_ERROR_HANDLING_STANDARD.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Princípios evolutivos](docs/EVOLUTIONARY_PRINCIPLES.md)
 - [Pesquisa e validação](docs/RESEARCH_AND_VALIDATION.md)
