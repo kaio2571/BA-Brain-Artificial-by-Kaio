@@ -181,7 +181,7 @@ impl CognitiveRuntime {
         }
 
         let plan = self.plan(request)?;
-        Ok(self.execute_plan(request, plan, control, leases, None))
+        self.execute_plan(request, plan, control, leases, None, None)
     }
 
     /// Durable execution path without a Guardian-specific policy layer.
@@ -193,7 +193,7 @@ impl CognitiveRuntime {
         leases: &ExecutionLeaseManager,
         ledger: &mut ExecutionLedger,
     ) -> Result<ExecutionReport, RuntimeError> {
-        self.execute_with_ledger_ttl(request, control, leases, ledger, None)
+        self.execute_with_ledger_ttl(request, control, leases, ledger, None, None)
     }
 
     /// Governed middleware path: bind the action proposal to the actual plan,
@@ -305,6 +305,7 @@ impl CognitiveRuntime {
             leases,
             ledger,
             Some(capped_lease_ttl),
+            Some(journal),
         );
 
         let mut result_details = BTreeMap::new();
@@ -338,6 +339,7 @@ impl CognitiveRuntime {
         leases: &ExecutionLeaseManager,
         ledger: &mut ExecutionLedger,
         lease_ttl: Option<Duration>,
+        journal: Option<&DecisionJournal>,
     ) -> Result<ExecutionReport, RuntimeError> {
         let lease_state = leases
             .snapshot()
@@ -384,7 +386,14 @@ impl CognitiveRuntime {
 
         // A crash a partir daqui deixa um marcador durável; recovery marca a
         // operação como incerta e nunca a repete automaticamente.
-        let report = self.execute_plan(request, plan, control, leases, lease_ttl);
+        let report = self.execute_plan(
+            request,
+            plan,
+            control,
+            leases,
+            lease_ttl,
+            journal.map(|journal| (journal, ledger)),
+        )?;
         let selected_count = report.plan.selections.len() as u64;
         let succeeded_count = report.outputs.len() as u64;
         let failed_count = report.failures.len() as u64;
@@ -430,7 +439,8 @@ impl CognitiveRuntime {
         control: &ExecutionControl,
         leases: &ExecutionLeaseManager,
         lease_ttl: Option<Duration>,
-    ) -> ExecutionReport {
+        mut journal_context: Option<(&DecisionJournal, &mut ExecutionLedger)>,
+    ) -> Result<ExecutionReport, RuntimeError> {
         let mut outputs = Vec::new();
         let mut failures = Vec::new();
         let mut events = Vec::new();
@@ -462,7 +472,7 @@ impl CognitiveRuntime {
                 Some(ttl) => leases.acquire_with_ttl(selection.estimated_cost, ttl, control),
                 None => leases.acquire(selection.estimated_cost, control),
             };
-            let _lease = match lease_result {
+            let lease = match lease_result {
                 Ok(lease) => lease,
                 Err(error) => {
                     let status = match error {
@@ -486,8 +496,47 @@ impl CognitiveRuntime {
                 }
             };
 
+            if let Some((journal, ledger)) = journal_context.as_mut() {
+                let mut details = BTreeMap::new();
+                details.insert("component_id".to_owned(), selection.component_id.to_string());
+                details.insert("lease_id".to_owned(), lease.id().to_string());
+                if let Some(ttl) = lease_ttl {
+                    details.insert("ttl_ms".to_owned(), ttl.as_millis().to_string());
+                }
+                journal
+                    .append(
+                        &mut **ledger,
+                        JournalEventInput {
+                            subject_id: request.request_id.clone(),
+                            correlation_id: Some(request.request_id.clone()),
+                            kind: JournalEventKind::LeaseGranted,
+                            details,
+                        },
+                    )
+                    .map_err(|error| RuntimeError::GovernanceJournal(error.to_string()))?;
+            }
+
             let result = executor.execute_controlled(request, component, control);
-            if let Err(error) = control.check() {
+            let control_error = control.check().err();
+            drop(lease);
+
+            if let Some((journal, ledger)) = journal_context.as_mut() {
+                let mut details = BTreeMap::new();
+                details.insert("component_id".to_owned(), selection.component_id.to_string());
+                journal
+                    .append(
+                        &mut **ledger,
+                        JournalEventInput {
+                            subject_id: request.request_id.clone(),
+                            correlation_id: Some(request.request_id.clone()),
+                            kind: JournalEventKind::LeaseReleased,
+                            details,
+                        },
+                    )
+                    .map_err(|error| RuntimeError::GovernanceJournal(error.to_string()))?;
+            }
+
+            if let Some(error) = control_error {
                 record_control_failure(
                     selection,
                     error,
@@ -530,14 +579,14 @@ impl CognitiveRuntime {
             }
         }
 
-        ExecutionReport {
+        Ok(ExecutionReport {
             request_id: request.request_id.clone(),
             complete: failures.is_empty() && events.len() == plan.selections.len(),
             plan,
             outputs,
             failures,
             events,
-        }
+        })
     }
 }
 
