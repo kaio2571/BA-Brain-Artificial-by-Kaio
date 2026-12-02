@@ -392,7 +392,7 @@ impl CognitiveRuntime {
             control,
             leases,
             lease_ttl,
-            journal.map(|journal| (journal, ledger)),
+            journal.map(|journal| (journal, &mut *ledger)),
         )?;
         let selected_count = report.plan.selections.len() as u64;
         let succeeded_count = report.outputs.len() as u64;
