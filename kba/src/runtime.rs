@@ -525,7 +525,10 @@ impl CognitiveRuntime {
 
             if let Some((journal, ledger)) = journal_context.as_mut() {
                 let mut details = BTreeMap::new();
-                details.insert("component_id".to_owned(), selection.component_id.to_string());
+                details.insert(
+                    "component_id".to_owned(),
+                    selection.component_id.to_string(),
+                );
                 journal
                     .append(
                         &mut **ledger,
