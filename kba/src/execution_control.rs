@@ -129,7 +129,11 @@ impl ExecutionControl {
                 .map(|value| value.saturating_duration_since(now))
                 .unwrap_or(Duration::ZERO)
         });
-        let parent = self.inner.parent.as_ref().and_then(|value| value.remaining());
+        let parent = self
+            .inner
+            .parent
+            .as_ref()
+            .and_then(|value| value.remaining());
         match (local, parent) {
             (Some(local), Some(parent)) => Some(local.min(parent)),
             (Some(local), None) => Some(local),
