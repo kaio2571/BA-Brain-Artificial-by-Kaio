@@ -7,7 +7,7 @@ SPDX-License-Identifier: GPL-3.0-only
 
 Este runner prepara uma repetição reproduzível do Gate C no Zyphon. Ele cria, por meio do systemd, um escopo transitório isolado e verifica os limites efetivos antes de tocar páginas anônimas com `mmap`.
 
-A entrega de software **não é evidência de validação física**. O Gate C só será aprovado depois que o comando `--run` for executado no Zyphon, o log for inspecionado e os critérios abaixo forem atendidos. A execução de hardware permanece pendente.
+A implementação de software, isoladamente, não constitui evidência física. O ensaio delimitado foi executado no Zyphon em 2026-12-02, no commit `e7145e6ba65e3a0ee7d2ff98376cc5b48cf2afd4`, e passou nos critérios descritos abaixo. Esta aprovação é específica para o escopo systemd e a alocação de 16 MiB; não demonstra enforcement geral do Bridge nem controle de CPU/GPU.
 
 ## Contrato do ensaio
 
@@ -43,11 +43,21 @@ sudo bash scripts/ba_gate_c_runner.sh --run --manager system
 
 O runner não executa sudo automaticamente. Cada execução salva stdout/stderr em `~/Downloads/ba-gate-c-<timestamp>.log` e mostra apenas o resumo e o código de saída no terminal.
 
-## Evidência esperada
+## Evidência física registrada no Zyphon — 2026-12-02
+
+- Branch/commit: `phase/gate-c-runner-v0.1` / `e7145e6ba65e3a0ee7d2ff98376cc5b48cf2afd4`.
+- Preflight: `PREFLIGHT PASS`, cgroup v2 e `/usr/bin/systemd-run` detectados, sem issues.
+- Unidade: `ba-gate-c-20261202-071934.scope`.
+- Kernel/arquitetura: `7.3.6-arch1-1`, `x86_64`.
+- Limites efetivos: `MemoryHigh=3221225472`, `MemoryMax=4294967296`, `MemorySwapMax=0` bytes.
+- mmap: `16777216` bytes; baseline `10674176`; após tocar `27451392`; delta exato `16777216`; após liberação `10674176` bytes.
+- `oom`, `oom_kill` e `oom_group_kill`: zero antes/depois, sem incremento.
+- Resultado: `GATE C PASS`.
+- Logs locais: `~/Downloads/ba-gate-c-20261202-071926.log` e `~/Downloads/ba-gate-c-20261202-071934.log`.
 
 O log inclui kernel, arquitetura, boot ID, caminho do cgroup, limites confirmados, tamanho de página, baseline, valor observado após tocar as páginas, valor após liberação, tolerância e contadores OOM antes/depois.
 
-O resultado `GATE C PASS` confirma somente o ensaio delimitado de memória cgroup. Não prova enforcement do orçamento do Bridge sobre todos os executores, não prova controle de CPU/GPU e não substitui teste de leases do K.BA. Esses contratos permanecem cobertos por testes de software separados.
+O resultado `GATE C PASS` confirma somente o ensaio delimitado de memória cgroup no host e SHA registrados. Não prova enforcement do orçamento do Bridge sobre todos os executores, não prova controle de CPU/GPU e não substitui teste de leases do K.BA. Esses contratos permanecem cobertos por testes de software separados.
 
 ## Testes de software
 
