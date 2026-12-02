@@ -4,12 +4,11 @@
 use kba_cognitive_runtime::{
     ActionEvidence, ActionProposal, ActionRisk, AdaptiveCognitiveNetwork, CognitiveCapability,
     CognitiveConnection, CognitiveRequest, CognitiveRuntime, ComponentExecutor, ComponentId,
-    ConnectionKind, DecisionJournal, EvidenceFreshness, ExecutionControl, ExecutionLeaseManager,
-    ExecutionLedger, ExecutionTarget, EvidenceAuthority, ExecutorRegistry,
+    ConnectionKind, DecisionJournal, EvidenceAuthority, EvidenceFreshness, ExecutionControl,
+    ExecutionLeaseManager, ExecutionLedger, ExecutionTarget, ExecutorRegistry,
     GovernedExecutionContext, Guardian, GuardianPolicy, GuardianReason, JournalEventInput,
-    JournalEventKind, LedgerStatus, NetworkNode,
-    NeuralComponent, NeuralComponentKind, ResourceBudget, ResourceSnapshot, ResourceVector,
-    RuntimeError, CONTRACT_SCHEMA_VERSION,
+    JournalEventKind, LedgerStatus, NetworkNode, NeuralComponent, NeuralComponentKind,
+    ResourceBudget, ResourceSnapshot, ResourceVector, RuntimeError, CONTRACT_SCHEMA_VERSION,
 };
 use rusqlite::Connection;
 use serde_json::{json, Value};
