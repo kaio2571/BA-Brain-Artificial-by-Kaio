@@ -22,6 +22,17 @@ const ZERO_HASH: &str = "0000000000000000000000000000000000000000000000000000000
 const MAX_METADATA_ENTRIES: usize = 32;
 const MAX_JSON_BYTES: usize = 16 * 1024;
 
+type OperationRow = (
+    String,
+    String,
+    i64,
+    Option<i64>,
+    Option<i64>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+);
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LedgerStatus {
@@ -556,16 +567,7 @@ impl ExecutionLedger {
         &self,
         operation_id: &str,
     ) -> Result<Option<LedgerOperation>, ExecutionLedgerError> {
-        let row: Option<(
-            String,
-            String,
-            i64,
-            Option<i64>,
-            Option<i64>,
-            Option<String>,
-            Option<String>,
-            Option<String>,
-        )> = self
+        let row: Option<OperationRow> = self
             .connection
             .query_row(
                 "SELECT intent_json, intent_sha256, created_at_unix_ms,
@@ -895,8 +897,14 @@ fn chained_hash(previous_hash: &str, event_json: &str) -> String {
 }
 
 fn sha256(value: &str) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
     let digest = Sha256::digest(value.as_bytes());
-    digest.iter().map(|byte| format!("{byte:02x}")).collect()
+    let mut encoded = String::with_capacity(digest.len() * 2);
+    for byte in digest {
+        encoded.push(HEX[(byte >> 4) as usize] as char);
+        encoded.push(HEX[(byte & 0x0f) as usize] as char);
+    }
+    encoded
 }
 
 fn now_ms() -> Result<i64, ExecutionLedgerError> {
