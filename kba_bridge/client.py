@@ -17,6 +17,7 @@ from typing import Any
 
 HOST_PROTOCOL_VERSION = 2
 MAX_REQUEST_BYTES = 4 * 1024 * 1024
+MAX_LEDGER_PAGE_SIZE = 100
 
 
 class KbaRuntimeError(RuntimeError):
@@ -77,9 +78,15 @@ class KbaRuntimeClient:
         *,
         timeout_seconds: float = 15.0,
         memory_store: Any | None = None,
+        execution_ledger_path: str | Path | None = None,
     ) -> None:
         if timeout_seconds <= 0:
             raise ValueError("timeout_seconds precisa ser positivo.")
+        ledger_path: Path | None = None
+        if execution_ledger_path is not None:
+            ledger_path = Path(execution_ledger_path)
+            if not ledger_path.is_absolute() or not ledger_path.name:
+                raise ValueError("execution_ledger_path precisa ser um caminho absoluto para arquivo.")
         self.timeout_seconds = float(timeout_seconds)
         self._memory_store = memory_store
         self._memory_restored = False
@@ -90,6 +97,9 @@ class KbaRuntimeClient:
         self._sequence = 0
         self._closed = False
         executable = _resolve_command(command)
+        process_env = os.environ.copy()
+        if ledger_path is not None:
+            process_env["KBA_EXECUTION_LEDGER_PATH"] = str(ledger_path)
         try:
             self._process = subprocess.Popen(
                 executable,
@@ -101,6 +111,7 @@ class KbaRuntimeClient:
                 errors="strict",
                 bufsize=1,
                 close_fds=True,
+                env=process_env,
             )
         except (OSError, ValueError) as exc:
             raise KbaRuntimeUnavailable(
@@ -362,6 +373,87 @@ class KbaRuntimeClient:
                     raise
                 self._pending_feedback_identity = None
             return result
+
+    @staticmethod
+    def _validate_ledger_operation_id(operation_id: str) -> None:
+        if (
+            not isinstance(operation_id, str)
+            or not operation_id
+            or len(operation_id) > 128
+            or not operation_id.isascii()
+            or not all(character.isalnum() or character in "-_.:" for character in operation_id)
+        ):
+            raise KbaRuntimeError(
+                "operation_id precisa conter até 128 caracteres ASCII alfanuméricos ou -_.:.",
+                code="ledger_invalid_query",
+            )
+
+    @staticmethod
+    def _validate_ledger_limit(limit: int) -> None:
+        if type(limit) is not int or not 1 <= limit <= MAX_LEDGER_PAGE_SIZE:
+            raise KbaRuntimeError(
+                f"limit precisa ser um inteiro entre 1 e {MAX_LEDGER_PAGE_SIZE}.",
+                code="ledger_invalid_query",
+            )
+
+    def ledger_get_operation(self, operation_id: str) -> dict[str, Any]:
+        """Consulta uma operação do Ledger sem modificar seu estado."""
+        self._validate_ledger_operation_id(operation_id)
+        with self._lock:
+            return self._request("ledger_get_operation", {"operation_id": operation_id})
+
+    def ledger_recovery_queue(
+        self,
+        *,
+        after_created_at_unix_ms: int | None = None,
+        after_operation_id: str | None = None,
+        limit: int = 50,
+    ) -> dict[str, Any]:
+        """Consulta uma página da fila prepared/reconciliation_required."""
+        self._validate_ledger_limit(limit)
+        if (after_created_at_unix_ms is None) != (after_operation_id is None):
+            raise KbaRuntimeError(
+                "O cursor da fila exige timestamp e operation_id juntos.",
+                code="ledger_invalid_query",
+            )
+        payload: dict[str, Any] = {"limit": limit}
+        if after_created_at_unix_ms is not None and after_operation_id is not None:
+            if type(after_created_at_unix_ms) is not int or after_created_at_unix_ms < 0:
+                raise KbaRuntimeError(
+                    "after_created_at_unix_ms precisa ser um inteiro não negativo.",
+                    code="ledger_invalid_query",
+                )
+            self._validate_ledger_operation_id(after_operation_id)
+            payload["after"] = {
+                "created_at_unix_ms": after_created_at_unix_ms,
+                "operation_id": after_operation_id,
+            }
+        with self._lock:
+            return self._request("ledger_recovery_queue", payload)
+
+    def ledger_list_events(
+        self,
+        *,
+        after_sequence: int = 0,
+        limit: int = 50,
+    ) -> dict[str, Any]:
+        """Consulta uma página de eventos depois de uma sequência exclusiva."""
+        self._validate_ledger_limit(limit)
+        if type(after_sequence) is not int or after_sequence < 0:
+            raise KbaRuntimeError(
+                "after_sequence precisa ser um inteiro não negativo.",
+                code="ledger_invalid_query",
+            )
+        with self._lock:
+            return self._request(
+                "ledger_list_events",
+                {"after_sequence": after_sequence, "limit": limit},
+            )
+
+    def ledger_verify_integrity(self) -> dict[str, Any]:
+        """Verifica SQLite, hashes de intenção/receipt e cadeia de eventos."""
+        with self._lock:
+            return self._request("ledger_verify_integrity")
 
     def inspect(self) -> dict[str, Any]:
         with self._lock:
