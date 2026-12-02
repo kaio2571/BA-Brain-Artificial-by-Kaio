@@ -146,17 +146,16 @@ fn ledger_rejects_conflicting_operation_ids_and_sensitive_metadata() {
 fn ledger_rejects_receipts_with_inconsistent_outcome_counts() {
     let directory = TestDirectory::new();
     let mut ledger = ExecutionLedger::open(directory.database()).unwrap();
-    ledger.prepare(&sample_intent("op-invalid-receipt")).unwrap();
+    ledger
+        .prepare(&sample_intent("op-invalid-receipt"))
+        .unwrap();
     ledger.start("op-invalid-receipt").unwrap();
 
     let mut invalid = sample_receipt();
     invalid.succeeded_count = 0;
     assert!(ledger.complete("op-invalid-receipt", &invalid).is_err());
 
-    let operation = ledger
-        .get_operation("op-invalid-receipt")
-        .unwrap()
-        .unwrap();
+    let operation = ledger.get_operation("op-invalid-receipt").unwrap().unwrap();
     assert_eq!(operation.status, LedgerStatus::Executing);
     assert!(operation.receipt.is_none());
 }
@@ -166,7 +165,9 @@ fn ledger_event_rows_reject_update_and_delete() {
     let directory = TestDirectory::new();
     let database = directory.database();
     let mut ledger = ExecutionLedger::open(&database).unwrap();
-    ledger.prepare(&sample_intent("op-immutable-events")).unwrap();
+    ledger
+        .prepare(&sample_intent("op-immutable-events"))
+        .unwrap();
 
     let external_connection = rusqlite::Connection::open(&database).unwrap();
     assert!(external_connection
@@ -176,10 +177,7 @@ fn ledger_event_rows_reject_update_and_delete() {
         )
         .is_err());
     assert!(external_connection
-        .execute(
-            "DELETE FROM execution_ledger_events WHERE sequence=1",
-            [],
-        )
+        .execute("DELETE FROM execution_ledger_events WHERE sequence=1", [],)
         .is_err());
 
     ledger.verify_integrity().unwrap();
@@ -242,7 +240,10 @@ fn restart_marks_interrupted_execution_uncertain_without_replaying_it() {
     assert_eq!(ready.trim(), "LEDGER_READY");
     child.kill().unwrap();
     let status = child.wait().unwrap();
-    assert!(!status.success(), "child helper must be forcibly terminated");
+    assert!(
+        !status.success(),
+        "child helper must be forcibly terminated"
+    );
 
     let mut ledger = ExecutionLedger::open(&database).unwrap();
     assert_eq!(ledger.recover_interrupted().unwrap(), 1);
