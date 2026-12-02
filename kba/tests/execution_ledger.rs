@@ -11,8 +11,9 @@ use kba_cognitive_runtime::{
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -172,22 +173,33 @@ fn crash_child_process_helper() {
         .unwrap();
     ledger.start("crash-operation-001").unwrap();
 
-    // Deliberate test-only process crash after durable intent/start commits.
-    std::process::abort();
+    // Signal the parent only after both durable commits. The parent then
+    // forcibly terminates this helper to simulate an abrupt host-process death.
+    println!("LEDGER_READY");
+    std::io::stdout().flush().unwrap();
+    std::thread::park();
 }
 
 #[test]
 fn restart_marks_interrupted_execution_uncertain_without_replaying_it() {
     let directory = TestDirectory::new();
     let database = directory.database();
-    let status = Command::new(std::env::current_exe().unwrap())
+    let mut child = Command::new(std::env::current_exe().unwrap())
         .arg("--exact")
         .arg("crash_child_process_helper")
         .arg("--nocapture")
         .env("KBA_LEDGER_CRASH_DB", &database)
-        .status()
+        .stdout(Stdio::piped())
+        .spawn()
         .unwrap();
-    assert!(!status.success(), "child helper must terminate abruptly");
+    let child_stdout = child.stdout.take().expect("child stdout is piped");
+    let mut reader = BufReader::new(child_stdout);
+    let mut ready = String::new();
+    reader.read_line(&mut ready).unwrap();
+    assert_eq!(ready.trim(), "LEDGER_READY");
+    child.kill().unwrap();
+    let status = child.wait().unwrap();
+    assert!(!status.success(), "child helper must be forcibly terminated");
 
     let mut ledger = ExecutionLedger::open(&database).unwrap();
     assert_eq!(ledger.recover_interrupted().unwrap(), 1);
