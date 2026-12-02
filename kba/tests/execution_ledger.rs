@@ -68,6 +68,17 @@ fn sample_receipt() -> ExecutionReceipt {
     }
 }
 
+
+#[test]
+fn ledger_lock_rejects_a_second_live_owner() {
+    let directory = TestDirectory::new();
+    let database = directory.database();
+    let ledger = ExecutionLedger::open(&database).unwrap();
+    assert!(ExecutionLedger::open(&database).is_err());
+    drop(ledger);
+    assert!(ExecutionLedger::open(&database).is_ok());
+}
+
 #[test]
 fn ledger_state_machine_is_durable_idempotent_and_integrity_checked() {
     let directory = TestDirectory::new();
