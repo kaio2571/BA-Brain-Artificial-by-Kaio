@@ -63,7 +63,7 @@ O cliente valida identificadores, cursores e limites antes do envio; mantém ser
 
 - Host sem Ledger: health informa não configurado; consultas falham com código explícito.
 - Caminho configurado: startup adquire lock, inicializa/abre o banco e aplica recovery conservador.
-- Falha de caminho, lock ocupado ou corrupção: startup falha sem iniciar um Host aparentemente saudável.
+- Falha de caminho, lock ocupado, schema incompatível ou erro na recuperação: startup falha sem iniciar um Host aparentemente saudável. Corrupção detectada em consultas retorna erro; a verificação integral é acionada explicitamente por `ledger_verify_integrity`.
 - Operação existente/inexistente e estados prepared/reconciliation_required.
 - Paginação vazia, página completa, página final, cursor inválido e limite fora de 1–100.
 - Eventos ordenados por sequência e cursor sem duplicar/regredir.
