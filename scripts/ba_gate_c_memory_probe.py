@@ -3,9 +3,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Bounded, evidence-producing cgroup-v2 memory probe for the BA Gate C.
 
-The probe never writes cgroup files. The shell runner creates a transient
-systemd scope with explicit limits; this process verifies those effective
-limits, touches anonymous mmap pages, and verifies their release.
+Library functions raise typed exceptions for their callers to handle. Only the
+CLI boundary formats an error; the Python runtime preserves a failing process
+status for shell runners and CI without a direct sys.exit/SystemExit call.
 """
 from __future__ import annotations
 
@@ -30,6 +30,33 @@ OOM_KEYS = ("oom", "oom_kill", "oom_group_kill")
 
 class GateCProbeError(RuntimeError):
     """A required Gate C precondition or physical assertion failed."""
+
+
+class GateCCommandFailure(RuntimeError):
+    """A CLI-boundary failure that has already been classified for the user."""
+
+    def __init__(self, stage: str, message: str) -> None:
+        super().__init__(message)
+        self.stage = stage
+
+
+class HelpRequested(Exception):
+    """Internal control flow for argparse help without terminating the process."""
+
+
+class NonExitingArgumentParser(argparse.ArgumentParser):
+    """Argument parser that reports errors through the common CLI handler."""
+
+    def exit(self, status: int = 0, message: str | None = None) -> None:
+        if message:
+            self._print_message(message, sys.stderr if status else sys.stdout)
+        if status == 0:
+            raise HelpRequested()
+        raise GateCCommandFailure("arguments", (message or "Argumentos inválidos.").strip())
+
+    def error(self, message: str) -> None:
+        self.print_usage(sys.stderr)
+        raise GateCCommandFailure("arguments", message)
 
 
 def parse_unified_cgroup(contents: str) -> str:
@@ -229,6 +256,9 @@ def run_probe(allocation_bytes: int = DEFAULT_ALLOCATION_BYTES) -> dict[str, Any
     events_before = dict(initial_metrics["memory_events"])
 
     region = None
+    charged = False
+    charged_current = baseline
+    peak_current = baseline
     try:
         region = mmap.mmap(
             -1,
@@ -312,36 +342,52 @@ def run_probe(allocation_bytes: int = DEFAULT_ALLOCATION_BYTES) -> dict[str, Any
     }
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+def main() -> None:
+    parser = NonExitingArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--preflight", action="store_true")
     mode.add_argument("--probe", action="store_true")
     parser.add_argument("--allocation-bytes", type=int, default=DEFAULT_ALLOCATION_BYTES)
-    args = parser.parse_args()
 
     try:
-        if args.preflight:
-            report = preflight()
-            print(json.dumps(report, ensure_ascii=False, sort_keys=True))
-            if report["ready"]:
-                print("SUMMARY: PREFLIGHT PASS — ambiente Linux/cgroup v2 detectado.")
-                return 0
-            print("SUMMARY: PREFLIGHT BLOCKED — consulte issues no relatório.")
-            return 2
+        args = parser.parse_args()
+    except HelpRequested:
+        return
 
-        report = run_probe(args.allocation_bytes)
+    if args.preflight:
+        report = preflight()
         print(json.dumps(report, ensure_ascii=False, sort_keys=True))
-        print(
-            "SUMMARY: GATE C PASS — limites confirmados, mmap cobrado, "
-            "memória liberada e contadores OOM inalterados."
+        if report["ready"]:
+            print("SUMMARY: PREFLIGHT PASS — ambiente Linux/cgroup v2 detectado.")
+            return
+        raise GateCCommandFailure(
+            "preflight",
+            "; ".join(report["issues"]) or "Ambiente não está pronto para o Gate C.",
         )
-        return 0
+
+    try:
+        report = run_probe(args.allocation_bytes)
     except (GateCProbeError, OSError, ValueError, OverflowError) as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
+        raise GateCCommandFailure("bounded-memory-probe", str(exc)) from None
+
+    print(json.dumps(report, ensure_ascii=False, sort_keys=True))
+    print(
+        "SUMMARY: GATE C PASS — limites confirmados, mmap cobrado, "
+        "memória liberada e contadores OOM inalterados."
+    )
+
+
+def _friendly_exception_hook(
+    exc_type: type[BaseException], exc: BaseException, traceback
+) -> None:
+    if issubclass(exc_type, GateCCommandFailure):
+        stage = exc.stage if isinstance(exc, GateCCommandFailure) else "unknown"
+        print(f"ERROR [BA-GATE-C/{stage}]: {exc}", file=sys.stderr)
         print("SUMMARY: GATE C FAIL — evidência física não aprovada.", file=sys.stderr)
-        return 1
+        return
+    sys.__excepthook__(exc_type, exc, traceback)
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.excepthook = _friendly_exception_hook
+    main()
