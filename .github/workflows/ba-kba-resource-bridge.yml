@@ -60,3 +60,7 @@ jobs:
         run: cargo clippy --manifest-path ba-kba-bridge/Cargo.toml --all-targets --all-features -- -D warnings
       - name: Test Bridge
         run: cargo test --manifest-path ba-kba-bridge/Cargo.toml --all-targets
+
+      # Exercises fail-closed parsing and scope checks only; no physical host probe runs in CI.
+      - name: Test Gate C runner safety contracts
+        run: python3 -m unittest discover -s tests/unit -p 'test_ba_gate_c_runner.py' -v
