@@ -4,7 +4,7 @@
 
 A **Brain Artificial (BA)** é uma arquitetura computacional desenvolvimental. Ela não é definida como uma IA convencional nem como um único modelo de linguagem. O objetivo de pesquisa é construir um sistema cuja organização interna possa observar o ambiente computacional, desenvolver especializações, adaptar estratégias e evoluir de forma mensurável, segura e reversível.
 
-**Estado do repositório (fork, 2026-12-02):** a `main` integra o BA Core/Phase 5.3 (PR #2), o K.BA Runtime 0.5 (PR #3) e o Bridge tipado BA Core ↔ K.BA (PR #4). O HEAD atual é `941b837fa5a6859c9f1a171c4edf451e459d568d`, com CI pós-merge 3/3 aprovada. A validação física Gate C no Zyphon e o Execution Ledger durável continuam pendentes. O runner de Gate C está sendo desenvolvido em branch própria e ainda não integra a `main`.
+**Estado do repositório (fork, 2026-12-02):** a `main` integra o BA Core/Phase 5.3 (PR #2), o K.BA Runtime 0.5 (PR #3) e o Bridge tipado BA Core ↔ K.BA (PR #4). O HEAD atual é `941b837fa5a6859c9f1a171c4edf451e459d568d`, com CI pós-merge 3/3 aprovada. O Gate C Runner 0.1 passou pela validação física delimitada no Zyphon no commit `e7145e6ba65e3a0ee7d2ff98376cc5b48cf2afd4`; o runner e essa evidência permanecem em PR própria, fora da `main`. O Execution Ledger durável continua pendente.
 
 ## 1. Princípios fundamentais
 
@@ -89,9 +89,9 @@ A telemetria RAPL mede energia do domínio exposto pelo processador (por exemplo
 - PR #4: fronteira tipada BA Core ↔ K.BA — merged.
 - HEAD da `main`: `941b837fa5a6859c9f1a171c4edf451e459d568d`.
 - CI pós-merge no HEAD atual: Bridge/BA Core, K.BA Runtime e License Policy — 3/3 success.
-- Branch `phase/gate-c-runner-v0.1`: desenvolvimento do runner isolado do Gate C, testes de segurança do parser e documentação; ainda em revisão e fora da `main`.
-- Pendente no Zyphon: repetir o Gate C físico no SHA que integrar o runner. CI e fixtures não substituem essa evidência.
-- Próxima dependência após o Gate C: Execution Ledger durável, recuperação após encerramento abrupto e integração com Guardian/Journal/leases.
+- Branch `phase/gate-c-runner-v0.1`, commit `e7145e6ba65e3a0ee7d2ff98376cc5b48cf2afd4`: runner, suíte de validação e testes auxiliares; Gate C físico aprovado no Zyphon nesse SHA. A branch segue em PR #5, fora da `main`.
+- Evidência física: preflight PASS; escopo systemd com MemoryHigh=3 GiB, MemoryMax=4 GiB e MemorySwapMax=0; mmap de 16 MiB contabilizado integralmente; memory.current retornou ao baseline; contadores OOM sem incremento.
+- Próxima dependência: Execution Ledger durável, recuperação após encerramento abrupto e integração com Guardian/Journal/leases.
 
 PRs históricas de outros repositórios ou branches não devem ser interpretadas como integradas neste fork. A fonte de verdade é sempre a branch `main`, o SHA atual e as evidências associadas a esse SHA.
 
