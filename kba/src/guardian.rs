@@ -78,10 +78,7 @@ pub struct GuardianPolicy {
 impl GuardianPolicy {
     /// Conservative default for the first integrated middleware generation.
     /// Irreversible actions are always denied by this Guardian v0.1 contract.
-    pub fn conservative(
-        maximum_resources: ResourceVector,
-        maximum_duration_ms: u64,
-    ) -> Self {
+    pub fn conservative(maximum_resources: ResourceVector, maximum_duration_ms: u64) -> Self {
         Self {
             policy_id: "guardian-default".to_owned(),
             version: 1,
@@ -191,8 +188,7 @@ impl Guardian {
     /// verifier's identity or signature; that remains an integration responsibility.
     pub fn evaluate(&self, proposal: &ActionProposal) -> GuardianDecision {
         let deny = |reason| self.decision(GuardianOutcome::Deny, reason);
-        let require_human =
-            |reason| self.decision(GuardianOutcome::RequireHuman, reason);
+        let require_human = |reason| self.decision(GuardianOutcome::RequireHuman, reason);
 
         if !valid_identifier(&proposal.action_id, 128)
             || !valid_identifier(&proposal.action_kind, 64)
@@ -222,7 +218,10 @@ impl Guardian {
             return deny(GuardianReason::ActionNotAllowed);
         }
 
-        if !proposal.resources.fits_within(&self.policy.maximum_resources) {
+        if !proposal
+            .resources
+            .fits_within(&self.policy.maximum_resources)
+        {
             return deny(GuardianReason::ResourceBudgetExceeded);
         }
 
@@ -273,8 +272,7 @@ fn valid_identifier(value: &str, maximum_length: usize) -> bool {
     !value.is_empty()
         && value.len() <= maximum_length
         && value.chars().all(|character| {
-            character.is_ascii_alphanumeric()
-                || matches!(character, '-' | '_' | '.' | ':' | '/')
+            character.is_ascii_alphanumeric() || matches!(character, '-' | '_' | '.' | ':' | '/')
         })
 }
 
@@ -359,10 +357,7 @@ mod tests {
     fn irreversible_actions_are_denied_in_v01() {
         let decision = guardian().evaluate(&proposal(ActionRisk::Irreversible));
         assert_eq!(decision.outcome, GuardianOutcome::Deny);
-        assert_eq!(
-            decision.reason,
-            GuardianReason::IrreversibleActionDenied
-        );
+        assert_eq!(decision.reason, GuardianReason::IrreversibleActionDenied);
     }
 
     #[test]
@@ -385,8 +380,12 @@ mod tests {
     #[test]
     fn denylist_precedes_allowlist_and_policy_conflicts_are_rejected() {
         let mut policy = GuardianPolicy::conservative(resources(), 30_000);
-        policy.allowed_action_kinds.insert("cognitive_execution".to_owned());
-        policy.denied_action_kinds.insert("cognitive_execution".to_owned());
+        policy
+            .allowed_action_kinds
+            .insert("cognitive_execution".to_owned());
+        policy
+            .denied_action_kinds
+            .insert("cognitive_execution".to_owned());
         assert_eq!(
             Guardian::new(policy).err(),
             Some(GuardianConfigurationError::ConflictingActionRules)
