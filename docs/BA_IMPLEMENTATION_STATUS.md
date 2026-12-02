@@ -24,7 +24,7 @@ Esta seção é a referência operacional atual do fork `kaio2571/BA-Brain-Artif
 - **K.BA Runtime 0.5:** rede operacional, planner, execução por adaptadores registrados, leases lógicos, host JSONL v2, cliente Python e memória SQLite inicial.
 - **Bridge:** exige identidade cgroup, provider, clock domain, tick, frescor e sequência coerentes; troca snapshot/orçamento lógico atomicamente e preserva a rede cognitiva. Não cria providers nem executa enforcement físico.
 - **NeuralDNA, NeuralStem e BACKBONE:** permanecem pilares da arquitetura maior; não são substituídos pela memória SQLite inicial.
-- **Execution Ledger:** ainda não está integrado à `main`; deve persistir intenção/receipt e demonstrar recuperação após encerramento abrupto.
+- **Execution Ledger:** ainda não está integrado à `main`. A implementação 0.1 está na branch `phase/execution-ledger-v0.1`; contém intenção antes do adaptador, receipt agregado, hash de integridade, lock exclusivo e recuperação conservadora após crash. CI e revisão ainda pendentes.
 
 ### Gate C Runner 0.1 — validação física delimitada aprovada
 
@@ -183,7 +183,7 @@ Em paralelo, contratos e documentação de NeuralDNA, NeuralStem e BACKBONE pode
 Após cada entrega, registrar branch e SHA exatos, arquivos alterados, testes realmente executados, workflows, resultados, limitações, estado das PRs e próximo passo. A PR #61 está merged; o próximo passo é concluir a CI pós-merge e iniciar Phase 5.3 — Temporal Resource Regulation sobre a base consolidada. Distinguir sempre CI, teste sintético, replay, experimento no host e capacidade operacional integrada.
 
 
-## Atualização de continuidade — Gate C Runner 0.1 (2026-12-02)
+## Atualização de continuidade — Gate C Runner 0.1 e Execution Ledger 0.1 (2026-12-02)
 
 A Bridge BA Core ↔ K.BA está integrada na `main` pelo PR #4, commit `941b837fa5a6859c9f1a171c4edf451e459d568d`. A CI pós-merge do Bridge, K.BA Runtime e License Policy passou 3/3 nesse SHA.
 
