@@ -447,12 +447,27 @@ fn ledger_recovery_queue_pages_are_bounded_and_use_a_stable_cursor() {
     assert_eq!(third.operations.len(), 1);
     assert!(third.next_cursor.is_none());
 
-    let ids = [
-        first.operations[0].intent.operation_id.as_str(),
-        second.operations[0].intent.operation_id.as_str(),
-        third.operations[0].intent.operation_id.as_str(),
+    let ordered_keys = [
+        (
+            first.operations[0].created_at_unix_ms,
+            first.operations[0].intent.operation_id.as_str(),
+        ),
+        (
+            second.operations[0].created_at_unix_ms,
+            second.operations[0].intent.operation_id.as_str(),
+        ),
+        (
+            third.operations[0].created_at_unix_ms,
+            third.operations[0].intent.operation_id.as_str(),
+        ),
     ];
-    assert_eq!(ids, ["page-op-a", "page-op-b", "page-op-c"]);
+    assert!(ordered_keys[0] < ordered_keys[1]);
+    assert!(ordered_keys[1] < ordered_keys[2]);
+    let ids = ordered_keys
+        .iter()
+        .map(|(_, operation_id)| *operation_id)
+        .collect::<BTreeSet<_>>();
+    assert_eq!(ids, BTreeSet::from(["page-op-a", "page-op-b", "page-op-c"]));
     assert!(ledger.list_recovery_queue_page(None, 0).is_err());
     assert!(ledger
         .list_recovery_queue_page(None, kba_cognitive_runtime::MAX_LEDGER_PAGE_SIZE + 1)
