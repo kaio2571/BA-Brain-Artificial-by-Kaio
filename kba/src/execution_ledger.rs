@@ -260,7 +260,7 @@ impl ExecutionLedger {
             )));
         }
         if version == SCHEMA_VERSION {
-            return Ok(());
+            return self.ensure_event_immutability_triggers();
         }
 
         let tx = self
@@ -305,6 +305,22 @@ impl ExecutionLedger {
         )?;
         tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
         tx.commit()?;
+        self.ensure_event_immutability_triggers()
+    }
+
+    fn ensure_event_immutability_triggers(&self) -> Result<(), ExecutionLedgerError> {
+        self.connection.execute_batch(
+            "CREATE TRIGGER IF NOT EXISTS execution_ledger_events_no_update
+                BEFORE UPDATE ON execution_ledger_events
+                BEGIN
+                    SELECT RAISE(ABORT, 'execution ledger events are immutable');
+                END;
+            CREATE TRIGGER IF NOT EXISTS execution_ledger_events_no_delete
+                BEFORE DELETE ON execution_ledger_events
+                BEGIN
+                    SELECT RAISE(ABORT, 'execution ledger events are immutable');
+                END;",
+        )?;
         Ok(())
     }
 
