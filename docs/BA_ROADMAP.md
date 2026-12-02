@@ -184,7 +184,7 @@ Integrar o runtime operacional K.BA como componente independente do BA Core. A B
 
 1. Integrar e validar esta fundação K.BA isoladamente.
 2. Reconciliar o Bridge BA Core ↔ K.BA para consumir evidências com proveniência, frescor, clock domain, sequência e identidade cgroup; atualizar o estado de recursos de forma atômica e fail-closed.
-3. Reconciliar o executor físico limitado e repetir Gate C no SHA composto do fork antes de ampliar qualquer classe de execução.
+3. Reconciliar o executor físico limitado; o ensaio Gate C 0.1 foi aprovado no Zyphon no SHA `e7145e6ba65e3a0ee7d2ff98376cc5b48cf2afd4`. Repetir somente se o código do runner ou seu contrato de memória mudar antes/depois da integração.
 4. Integrar o Ledger durável e os testes de recuperação após encerramento abrupto; consolidar documentação e evidências físicas.
 5. Somente depois avaliar ciclos mais contínuos, sem promover automaticamente reservas lógicas a controle de hardware.
 
@@ -195,7 +195,7 @@ Integrar o runtime operacional K.BA como componente independente do BA Core. A B
 - Contratos BA Core/K.BA/Bridge sem duplicar relógios, provedores, orçamentos, controladores ou memórias.
 - Testes Bridge para identidade do provider/cgroup, frescor, sequência monotônica, replay, atomicidade e redução/recuperação de orçamento.
 - Ledger durável com falhas injetadas que demonstrem recuperação também após encerramento do processo.
-- Gate C repetido no host-alvo para o código composto; resultados antigos são evidência histórica, não substituto.
+- Gate C executado no host-alvo no SHA exato do runner; qualquer alteração relevante posterior no runner/contrato exige nova validação física.
 - Nenhuma escrita implícita em cgroups/kernel, alteração de firmware/hardware ou execução privilegiada.
 
 NeuralDNA, NeuralStem e BACKBONE permanecem partes centrais da arquitetura maior e não são absorvidos nem substituídos pelo armazenamento SQLite inicial da K.BA.
@@ -212,6 +212,19 @@ NeuralDNA, NeuralStem e BACKBONE permanecem partes centrais da arquitetura maior
 - documentação e status sincronizados;
 - commit e revisão identificáveis.
 
+## Regra transversal — automação, simplicidade e tratamento de erros
+
+Toda fase da BA deve nascer com testes automatizados e fluxos operacionais simples. Erros devem ser impressos com componente/etapa e causa, registrados no log e retornados ao chamador; componentes reutilizáveis não podem encerrar abruptamente o processo. Operações recuperáveis devem liberar recursos, marcar a tarefa como falha e permitir continuidade segura. A fronteira de CLI/CI preserva status não zero para que testes com falha nunca sejam classificados como sucesso.
+
+Critérios obrigatórios:
+- testes automatizados de sucesso, falha, regressão, mensagem e recuperação;
+- reporter de erro consistente, sem duplicação ou stack trace por padrão;
+- retorno de erro tipado em vez de encerramento interno do processo;
+- status de falha propagado à automação no limite do comando;
+- logs com SHA, etapa e evidência, sem conteúdo sensível.
+
+Padrão detalhado: [BA_ERROR_HANDLING_STANDARD.md](BA_ERROR_HANDLING_STANDARD.md).
+
 ## Não objetivos implícitos
 
 O roadmap não autoriza:
@@ -225,7 +238,7 @@ O roadmap não autoriza:
 
 ## Bridge tipado BA Core ↔ K.BA
 
-**Estado:** implementado na PR #4, checks verdes no código 51176f57ee618af273c43ece01868abe516c9ecb; aguardando revisão do responsável pelo projeto e merge. Ainda não está na main.
+**Estado:** integrado na `main` pela PR #4, merge commit `941b837fa5a6859c9f1a171c4edf451e459d568d`. CI pós-merge Bridge/K.BA/License Policy: 3/3 success. O Bridge permanece consultivo e não executa enforcement físico.
 
 ### Objetivo
 Conectar o Self-Model/orçamento cgroup temporal do BA Core ao orçamento lógico do K.BA sem fundir propriedade de estado ou duplicar sensores, relógios, providers e controladores.
@@ -249,4 +262,16 @@ Conectar o Self-Model/orçamento cgroup temporal do BA Core ao orçamento lógic
 ### Não objetivos e sequência seguinte
 Não inclui executor físico, mmap, Gate C, daemon, scheduler, cgroup write, kernel write ou enforcement. Não substitui NeuralDNA, NeuralStem, BACKBONE nem Execution Ledger.
 
-Depois da revisão e integração desta etapa: reconciliar o executor físico limitado e repetir Gate C em Zyphon no SHA composto do fork; somente depois integrar Ledger durável e recuperação por restart.
+Próxima sequência: revisar e integrar o Gate C Runner 0.1 com a evidência física já aprovada no Zyphon; em seguida implementar o Execution Ledger durável e os testes de recuperação por restart. Guardian/Journal/leases e o ciclo adaptativo controlado dependem dessas bases.
+
+
+## Continuidade de execução — Gate C Runner 0.1 (2026-12-02)
+
+**Base da main:** `941b837fa5a6859c9f1a171c4edf451e459d568d`.  
+**Branch de trabalho:** `phase/gate-c-runner-v0.1`.
+
+O runner cria um escopo systemd transitório com `MemoryHigh=3G`, `MemoryMax=4G` e `MemorySwapMax=0`, verifica os limites efetivos e testa uma alocação anônima mmap de 16 MiB, a cobrança em `memory.current`, a liberação e os contadores OOM. Helpers de parsing e validação são testados em CI; a CI não executa a prova física.
+
+**Situação:** preflight e execução física aprovados no Zyphon no commit `e7145e6ba65e3a0ee7d2ff98376cc5b48cf2afd4`; a PR #5 permanece aberta para revisão e integração. O Gate C é aprovado somente para o ensaio delimitado de 16 MiB em cgroup v2.
+
+**Próxima etapa:** Execution Ledger com intenção/receipt duráveis e recuperação após crash; depois Guardian/Journal/leases e primeiro ciclo adaptativo controlado. NeuralDNA, NeuralStem e BACKBONE permanecem pilares independentes da memória operacional SQLite.
