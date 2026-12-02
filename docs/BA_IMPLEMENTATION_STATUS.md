@@ -193,7 +193,7 @@ Depois da integração Host/Python, avançar Guardian, Journal e leases como con
 
 ## 8. Regra de atualização
 
-Após cada entrega, registrar branch e SHA exatos, arquivos alterados, testes realmente executados, workflows, resultados, limitações, estado das PRs e próximo passo. A PR #61 está merged; o próximo passo é concluir a CI pós-merge e iniciar Phase 5.3 — Temporal Resource Regulation sobre a base consolidada. Distinguir sempre CI, teste sintético, replay, experimento no host e capacidade operacional integrada.
+Após cada entrega, registrar branch e SHA exatos, arquivos alterados, testes realmente executados, workflows, resultados, limitações, estado das PRs e próximo passo. No snapshot atual, a `main` está em `489311318032904a9a9150bd7ff2b41206e2e154`, com PRs #2–#6 merged e CI pós-merge aprovada. A próxima etapa indicada é K.BA Ledger 0.2 (Host JSONL/Python read-only), seguida por Guardian/Journal/leases e pelo primeiro ciclo adaptativo controlado. Distinguir sempre CI, teste sintético, replay, experimento no host e capacidade operacional integrada.
 
 
 ## Atualização de continuidade — integrações PR #5 e PR #6 (2026-12-02)
