@@ -1,0 +1,87 @@
+# Copyright (C) 2026 K410Sh4
+# SPDX-License-Identifier: GPL-3.0-only
+name: K.BA Runtime
+
+on:
+  push:
+    branches:
+      - main
+      - integration/kba-runtime-foundation-v0.5
+    paths:
+      - "kba/**"
+      - "kba_bridge/**"
+      - "tests/unit/test_kba_memory.py"
+      - "tests/unit/test_kba_runtime_client.py"
+      - ".github/workflows/kba-runtime.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "kba/**"
+      - "kba_bridge/**"
+      - "tests/unit/test_kba_memory.py"
+      - "tests/unit/test_kba_runtime_client.py"
+      - ".github/workflows/kba-runtime.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rust-msrv:
+    name: K.BA Rust 1.75.0
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: kba
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Rust 1.75.0
+        uses: dtolnay/rust-toolchain@1.75.0
+        with:
+          components: rustfmt, clippy
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Lint
+        run: cargo clippy --all-targets --all-features -- -D warnings
+      - name: Run Rust tests
+        run: cargo test --all-targets
+
+  rust-stable:
+    name: K.BA Rust stable
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: kba
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up stable Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Lint
+        run: cargo clippy --all-targets --all-features -- -D warnings
+      - name: Run Rust tests
+        run: cargo test --all-targets
+
+  python-bridge:
+    name: K.BA Python client and cognitive memory
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install test dependency
+        run: python -m pip install pytest
+      - name: Run bridge and persistence tests
+        run: >-
+          python -m pytest -q
+          tests/unit/test_kba_memory.py
+          tests/unit/test_kba_runtime_client.py

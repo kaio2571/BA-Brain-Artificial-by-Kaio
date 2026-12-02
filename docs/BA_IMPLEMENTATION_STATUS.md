@@ -1,8 +1,42 @@
 # BA — Estado de Implementação e Evidências
 
-**Atualizado em:** 2026-11-22  
+**Atualizado em:** 2026-12-02  
 **Finalidade:** registrar o estado verificável do projeto, separando arquitetura-alvo, implementação, validação e integração.  
 **Regra:** branches e PRs não equivalem a código integrado na `main`. Resultados de CI não substituem validação física no hardware-alvo.
+
+
+## Atualização verificável — fork Kaio e fila de integração (2026-12-02)
+
+Esta seção é a referência operacional atual do fork `kaio2571/BA-Brain-Artificial-by-Kaio`. As seções históricas abaixo preservam a fotografia do repositório de origem em 2026-11-22; não devem ser interpretadas como o estado atual do fork.
+
+### Linha principal e Phase 5.3
+
+- `main`: `8d25a5946f09c4cb55f043ace7e3d157d6ac7c2b` — integração da Phase 5.3 por squash do PR #2.
+- A importação incluiu 23 caminhos da cadeia upstream #70 + #138; os conteúdos foram conferidos por Git blob SHA na origem e no destino.
+- A CI do fork após o merge passou em Rust 1.75, Rust stable, formatação, Clippy, testes BA Core e License Policy.
+- O passo de probe Linux desse workflow foi pulado por ter sido um evento `push`; nenhuma nova execução física de validação temporal no Zyphon foi realizada neste fork.
+- O Gate C histórico de memória física é evidência da revisão de origem e precisa ser reexecutado no SHA composto do fork quando Bridge e executor físico forem integrados.
+
+### K.BA Runtime 0.5 — integração em andamento
+
+- Fonte: [PR #123 do repositório de origem](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/123), HEAD exato `940ea45fbd71855a01c37fb2a75aa910b7ee93d2`.
+- A CI na origem passou no HEAD exato: [K.BA Runtime run 45822091236](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/actions/runs/45822091236) — Rust stable, Rust 1.75 e testes Python 3.11; [License Policy run 45822091118](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/actions/runs/45822091118) — sucesso.
+- Os 23 arquivos do runtime/host/cliente/memória e testes foram importados da origem para a branch `integration/kba-runtime-foundation-v0.5`; os 23 Git blob SHAs foram conferidos. O commit inicial de importação foi `ac3e88a470ac91c3c2ec32e90d392749ceadeb0d`.
+- A revisão do fork identificou a necessidade de limitar crescimento de metadados: novos `validation_ref` aceitam até 256 bytes e `notes` até 1.024 bytes. A verificação acontece antes da mutação da rede; referências já registradas continuam aceitas para retry idempotente.
+- HEAD atual da PR #3: `140815cf1cc858b2aeb4cf9cf707c5a254abc758`.
+- CI exata do fork, evento pull_request: [K.BA Runtime run 46787228738](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/46787228738) — Rust stable, Rust 1.75.0, rustfmt, Clippy, testes Rust e testes Python passaram; [License Policy run 46787228920](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/46787228920) — GPL-3.0-only passou.
+- CI no evento push do mesmo HEAD também passou: K.BA Runtime run 46787221472 e License Policy run 46787221501.
+- A PR #3 permanece aberta e não integrada à `main`; ainda não há revisão humana independente registrada no GitHub. O workflow K.BA permanece separado do BA Core por desenho.
+
+### Limites conhecidos e próximos gates
+
+- O K.BA não coleta recursos físicos: recebe snapshots do chamador. A validação de origem, frescor, relógio, sequência e identidade de cgroup depende do Bridge.
+- O orçamento K.BA e os leases limitam admissão lógica; não aplicam quotas no kernel nem controlam CPU/GPU/NPU.
+- O host JSONL planeja e sincroniza estado; a execução de componentes requer adaptadores registrados no processo consumidor.
+- O armazenamento SQLite inicial guarda snapshots da rede cognitiva e metadados. Não é NeuralDNA, BACKBONE ou ledger durável de execução.
+- A janela de crash entre a mutação do host e o commit SQLite permanece pendente para o Ledger durável; idempotência limitada aos últimos 4096 feedbacks e `validation_ref` ainda não autenticado devem continuar explícitos.
+- Ordem: K.BA Runtime → Bridge → executor físico/Gate C no fork → Ledger durável e testes de restart → consolidação da evidência. Não importar a branch histórica completa nem criar um segundo provedor/relógio/memória.
+
 
 ## 1. Estado da linha principal
 

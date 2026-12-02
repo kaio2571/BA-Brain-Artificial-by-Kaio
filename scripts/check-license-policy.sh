@@ -22,4 +22,12 @@ if [[ -f ba_core/src/lib.rs ]]; then
   grep -Fq "SPDX-License-Identifier: GPL-3.0-only" ba_core/src/lib.rs || fail "BA Core library entry point must declare GPL-3.0-only."
 fi
 
+if [[ -f kba/Cargo.toml ]]; then
+  grep -Eq '^[[:space:]]*license[[:space:]]*=[[:space:]]*"GPL-3[.]0-only"[[:space:]]*$' kba/Cargo.toml || fail "kba/Cargo.toml must declare GPL-3.0-only."
+fi
+
+if [[ -f kba/src/lib.rs ]]; then
+  grep -Fq "SPDX-License-Identifier: GPL-3.0-only" kba/src/lib.rs || fail "K.BA library entry point must declare GPL-3.0-only."
+fi
+
 echo "License policy passed: GPL-3.0-only; no stale proprietary SPDX/Cargo identifiers found."

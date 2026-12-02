@@ -24,7 +24,10 @@ Priorizar fundamentos integrados, observáveis e reversíveis. Cada fase precisa
 | Expansão do substrato | CPU/GPU/storage/rede/FPGA e múltiplos nós | Adaptadores validados por plataforma e políticas de segurança |
 | Pesquisa de consciência computacional | Investigar teorias e critérios de consciência não biológica | Hipóteses, protocolos e resultados publicados internamente sem alegações não demonstradas |
 
-## Próxima etapa técnica: regulação temporal e integridade do feedback — Phase 5.3
+## Fase técnica integrada: regulação temporal e integridade do feedback — Phase 5.3
+
+**Estado verificável no fork em 2026-12-02:** a implementação da Phase 5.3 foi incorporada à `main` no commit `8d25a5946f09c4cb55f043ace7e3d157d6ac7c2b` por meio do PR #2. A CI pós-merge do próprio fork passou em Rust 1.75, Rust stable e License Policy ([BA Core run 46784364813](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/46784364813); [License Policy run 46784364739](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/46784364739)). O passo de probe Linux foi pulado nesse evento `push`; a validação física/temporal no host-alvo ainda precisa ser repetida no snapshot composto do fork. Evidências do repositório de origem não substituem essa execução.
+
 
 ### Objetivo
 
@@ -151,6 +154,52 @@ Validar um ciclo controlado e observável:
 Inicialmente, o ciclo será explícito e acionado pelo chamador, sem daemon autônomo ou enforcement. A promoção para execução contínua exigirá critérios próprios de segurança, observabilidade e recuperação.
 
 O benchmark será implementado como cenários, fixtures, replay e testes dentro da infraestrutura BA Core existente. Não criar um laboratório paralelo que duplique a arquitetura do organismo.
+
+
+## Próxima etapa técnica: K.BA Runtime 0.5 — integração operacional controlada
+
+### Objetivo
+
+Integrar o runtime operacional K.BA como componente independente do BA Core. A BA Core permanece responsável pelo substrato desenvolvimental, percepção ambiental, metabolismo, Self-Model e regulação. O K.BA Runtime fornece contratos operacionais, planejamento, admissão, execução local por adaptadores registrados e persistência cognitiva delimitada. A comunicação entre as duas camadas será responsabilidade do Bridge tipado.
+
+### Escopo da fundação
+
+- Crate Rust independente `kba/`, compilável em Rust 1.75 e stable.
+- Rede cognitiva adaptativa, capacidades e componentes tipados, planejamento heurístico explicitamente não probabilístico e orçamento lógico por vetor de recursos.
+- Controle cooperativo de cancelamento/deadline e leases RAII para admissão concorrente limitada.
+- Host local JSONL v2 com limite de 4 MiB por solicitação e protocolo isolado do stdout operacional.
+- Cliente Python para ciclo de vida do host, correlação request/response e sincronização de estado.
+- Memória SQLite local para snapshots da rede cognitiva e eventos de metadados, com transações, validação de hashes e permissões privadas.
+
+### Limites explícitos desta etapa
+
+- O host JSONL expõe saúde, sincronização/restauração, planejamento, feedback, inspeção e encerramento; não registra adaptadores de aplicação nem executa componentes por conta própria. A execução real via `ComponentExecutor` exige que o processo da aplicação registre o adaptador apropriado.
+- O runtime não coleta telemetria física. `ResourceSnapshot` e `ResourceBudget` são fornecidos pelo chamador; até a integração Bridge, os valores não são prova do estado atual do host.
+- Orçamentos e leases são reservas lógicas do runtime, não cgroups, quotas de kernel, limites físicos ou enforcement de CPU/GPU/NPU.
+- A memória K.BA persiste a rede cognitiva e metadados de feedback; não substitui NeuralDNA, NeuralStem, BACKBONE ou o ledger de confiabilidade de execução.
+- A recuperação de falhas de persistência cobre retry idempotente na mesma sessão, mas ainda existe uma janela de crash entre mutação no host e commit SQLite. A identificação idempotente também é limitada aos últimos 4096 registros e `validation_ref` não é autenticado pelo host. Novos `validation_ref` ficam limitados a 256 bytes e `notes` a 1.024 bytes para conter crescimento de memória. A durabilidade transacional independente deve ser tratada na etapa do Ledger.
+- Adaptadores legados dependentes da aplicação maior, NAPA, NeuralMap, NeuralInjector e fluxos de aplicação não são importados nesta fundação.
+
+### Ordem de dependências
+
+1. Integrar e validar esta fundação K.BA isoladamente.
+2. Reconciliar o Bridge BA Core ↔ K.BA para consumir evidências com proveniência, frescor, clock domain, sequência e identidade cgroup; atualizar o estado de recursos de forma atômica e fail-closed.
+3. Reconciliar o executor físico limitado e repetir Gate C no SHA composto do fork antes de ampliar qualquer classe de execução.
+4. Integrar o Ledger durável e os testes de recuperação após encerramento abrupto; consolidar documentação e evidências físicas.
+5. Somente depois avaliar ciclos mais contínuos, sem promover automaticamente reservas lógicas a controle de hardware.
+
+### Critérios de saída
+
+- CI exata do fork: Rust 1.75, Rust stable, Clippy, rustfmt, testes Rust, testes Python e License Policy.
+- Revisão independente do diff e dos limites de confiança.
+- Contratos BA Core/K.BA/Bridge sem duplicar relógios, provedores, orçamentos, controladores ou memórias.
+- Testes Bridge para identidade do provider/cgroup, frescor, sequência monotônica, replay, atomicidade e redução/recuperação de orçamento.
+- Ledger durável com falhas injetadas que demonstrem recuperação também após encerramento do processo.
+- Gate C repetido no host-alvo para o código composto; resultados antigos são evidência histórica, não substituto.
+- Nenhuma escrita implícita em cgroups/kernel, alteração de firmware/hardware ou execução privilegiada.
+
+NeuralDNA, NeuralStem e BACKBONE permanecem partes centrais da arquitetura maior e não são absorvidos nem substituídos pelo armazenamento SQLite inicial da K.BA.
+
 
 ## Critérios de saída para cada fase
 
