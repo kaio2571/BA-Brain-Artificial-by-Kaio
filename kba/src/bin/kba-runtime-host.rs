@@ -3,6 +3,7 @@
 
 use kba_cognitive_runtime::{RuntimeHost, MAX_REQUEST_BYTES};
 use std::io::{self, BufRead, Write};
+use std::env;
 
 fn read_bounded_line(reader: &mut impl BufRead) -> io::Result<Option<String>> {
     let mut bytes = Vec::with_capacity(8 * 1024);
@@ -52,28 +53,44 @@ fn read_bounded_line(reader: &mut impl BufRead) -> io::Result<Option<String>> {
         .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
 }
 
-fn main() {
+fn run() -> Result<(), (&'static str, String)> {
     let stdin = io::stdin();
     let stdout = io::stdout();
     let mut input = stdin.lock();
     let mut output = io::BufWriter::new(stdout.lock());
-    let mut host = RuntimeHost::default();
 
-    while let Ok(Some(line)) = read_bounded_line(&mut input) {
+    let mut host = match env::var_os("KBA_EXECUTION_LEDGER_PATH") {
+        Some(path) => RuntimeHost::with_execution_ledger(path)
+            .map_err(|error| ("ledger_startup", error.message))?,
+        None => RuntimeHost::default(),
+    };
+
+    loop {
+        let Some(line) = read_bounded_line(&mut input)
+            .map_err(|error| ("stdin", error.to_string()))?
+        else {
+            break;
+        };
         if line.trim().is_empty() {
             continue;
         }
 
         let (response, should_shutdown) = host.process_line(&line);
-        if serde_json::to_writer(&mut output, &response).is_err()
-            || writeln!(&mut output).is_err()
-            || output.flush().is_err()
-        {
-            break;
-        }
+        serde_json::to_writer(&mut output, &response)
+            .map_err(|error| ("stdout", error.to_string()))?;
+        writeln!(&mut output).map_err(|error| ("stdout", error.to_string()))?;
+        output.flush().map_err(|error| ("stdout", error.to_string()))?;
         if should_shutdown {
             break;
         }
+    }
+    Ok(())
+}
+
+fn main() {
+    if let Err((stage, cause)) = run() {
+        eprintln!("ERROR [KBA-RUNTIME-HOST/{stage}]: {cause}");
+        std::process::exit(2);
     }
 }
 
