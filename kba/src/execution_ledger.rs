@@ -1089,7 +1089,6 @@ impl ExecutionLedger {
                     )));
                 }
                 journal_previous = event.event_hash;
-                journal_cursor = event.sequence;
             }
             match page.next_after_sequence {
                 Some(next) => journal_cursor = next,
