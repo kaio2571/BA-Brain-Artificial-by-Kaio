@@ -291,7 +291,17 @@ impl ExecutionLedger {
                 event_hash TEXT NOT NULL
             );
             CREATE INDEX IF NOT EXISTS idx_execution_ledger_events_operation
-                ON execution_ledger_events(operation_id, sequence);",
+                ON execution_ledger_events(operation_id, sequence);
+            CREATE TRIGGER IF NOT EXISTS execution_ledger_events_no_update
+                BEFORE UPDATE ON execution_ledger_events
+                BEGIN
+                    SELECT RAISE(ABORT, 'execution ledger events are immutable');
+                END;
+            CREATE TRIGGER IF NOT EXISTS execution_ledger_events_no_delete
+                BEFORE DELETE ON execution_ledger_events
+                BEGIN
+                    SELECT RAISE(ABORT, 'execution ledger events are immutable');
+                END;",
         )?;
         tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
         tx.commit()?;
@@ -644,6 +654,43 @@ impl ExecutionLedger {
             .optional()?
             .flatten();
 
+        let has_receipt = receipt.is_some();
+        let state_is_consistent = match &status {
+            LedgerStatus::Prepared => {
+                started_at.is_none()
+                    && finished_at.is_none()
+                    && !has_receipt
+                    && receipt_error_code.is_none()
+            }
+            LedgerStatus::Executing => {
+                started_at.is_some()
+                    && finished_at.is_none()
+                    && !has_receipt
+                    && receipt_error_code.is_none()
+            }
+            LedgerStatus::ReconciliationRequired => {
+                started_at.is_some()
+                    && finished_at.is_none()
+                    && !has_receipt
+                    && receipt_error_code.is_some()
+            }
+            terminal if terminal.is_terminal() => {
+                started_at.is_some()
+                    && finished_at.is_some()
+                    && receipt_error_code.is_none()
+                    && receipt
+                        .as_ref()
+                        .map(|value| value.outcome.status() == status)
+                        .unwrap_or(false)
+            }
+            _ => false,
+        };
+        if !state_is_consistent {
+            return Err(ExecutionLedgerError::Corrupt(format!(
+                "Estado, timestamps e recibo são incompatíveis para {operation_id}."
+            )));
+        }
+
         Ok(Some(LedgerOperation {
             intent,
             status,
@@ -825,11 +872,24 @@ fn canonical_intent(intent: &ExecutionIntent) -> Result<String, ExecutionLedgerE
 fn canonical_receipt(receipt: &ExecutionReceipt) -> Result<String, ExecutionLedgerError> {
     validate_identifier(&receipt.result_code, "result_code", 64)?;
     validate_metadata(&receipt.metadata, "receipt.metadata")?;
-    if receipt.succeeded_count > receipt.selected_count
-        || receipt.failed_count > receipt.selected_count
-        || receipt.succeeded_count.saturating_add(receipt.failed_count) > receipt.selected_count
-    {
-        return Err(ExecutionLedgerError::InvalidField("receipt.counts"));
+    let counts_are_valid = match receipt.outcome {
+        ReceiptOutcome::Succeeded => {
+            receipt.succeeded_count == receipt.selected_count && receipt.failed_count == 0
+        }
+        ReceiptOutcome::Partial => {
+            receipt.succeeded_count > 0
+                && receipt.failed_count > 0
+                && receipt.succeeded_count.saturating_add(receipt.failed_count)
+                    <= receipt.selected_count
+        }
+        ReceiptOutcome::Failed => {
+            receipt.succeeded_count == 0
+                && receipt.failed_count > 0
+                && receipt.failed_count <= receipt.selected_count
+        }
+    };
+    if !counts_are_valid {
+        return Err(ExecutionLedgerError::InvalidField("receipt.outcome_counts"));
     }
     let json = serde_json::to_string(receipt)
         .map_err(|error| ExecutionLedgerError::Serialization(error.to_string()))?;
