@@ -47,7 +47,7 @@ jobs:
       - name: Run tests
         run: cargo test --all-targets
       - name: Run read-only provider/allostatic cycle probe on Linux CI
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feat/ba-phase-5-3-provider-allostatic-convergence-v1'
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'integration/ba-phase-5-3-temporal'
         run: |
           cargo run --release --example temporal_provider_cycle_probe -- \
             1000 0.10 0.50 536870912 536870912 0.70 \
@@ -76,7 +76,7 @@ jobs:
       - name: Run tests
         run: cargo test --all-targets
       - name: Run read-only provider/allostatic cycle probe on Linux CI
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feat/ba-phase-5-3-provider-allostatic-convergence-v1'
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'integration/ba-phase-5-3-temporal'
         run: |
           cargo run --release --example temporal_provider_cycle_probe -- \
             1000 0.10 0.50 536870912 536870912 0.70 \
