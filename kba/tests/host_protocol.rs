@@ -702,7 +702,6 @@ fn host_owns_configured_ledger_recovers_interrupted_work_and_exposes_read_only_p
     fs::remove_dir_all(&directory).unwrap();
 }
 
-
 #[test]
 fn host_fails_closed_when_another_process_owns_the_configured_ledger() {
     let nonce = SystemTime::now()
