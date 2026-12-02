@@ -16,7 +16,7 @@ O Ledger continua sendo um registro operacional separado da memória cognitiva S
 
 - A ativação é opt-in por `KBA_EXECUTION_LEDGER_PATH`, com caminho absoluto para o arquivo SQLite.
 - Sem a variável, o Host funciona normalmente sem Ledger; comandos de consulta retornam `ledger_not_configured`.
-- O diretório pai informado deve ser dedicado ao banco do Ledger. O módulo existente aplica permissões privadas Unix ao diretório, banco e lock; não apontar para diretórios gerais como `Downloads`, `Documents` ou a raiz do projeto.
+- O diretório pai informado deve ser dedicado ao banco do Ledger. Se ainda não existir, o módulo cria somente o diretório final e aplica modo Unix `0700`; se já existir, exige que ele seja um diretório real, sem symlink e já esteja em `0700`. Diretórios existentes nunca têm suas permissões alteradas automaticamente. Não apontar para `/`, `/tmp`, `Downloads`, `Documents`, a raiz do projeto ou qualquer diretório compartilhado.
 - O Host mantém a instância aberta e o lock exclusivo do Ledger até encerrar.
 - Na abertura, depois de adquirir o lock, executa `recover_interrupted`. Operações que permaneceram `executing` são marcadas `reconciliation_required`; nenhuma operação é repetida. O número de operações marcadas fica visível em `health`.
 - Falha ao abrir ou recuperar o Ledger impede a inicialização quando o caminho foi explicitamente configurado. O erro é reportado no stderr pelo limite do processo e o Host termina com status não zero.
@@ -63,11 +63,13 @@ O cliente valida identificadores, cursores e limites antes do envio; mantém ser
 
 - Host sem Ledger: health informa não configurado; consultas falham com código explícito.
 - Caminho configurado: startup adquire lock, inicializa/abre o banco e aplica recovery conservador.
-- Falha de caminho, lock ocupado, schema incompatível ou erro na recuperação: startup falha sem iniciar um Host aparentemente saudável. Corrupção detectada em consultas retorna erro; a verificação integral é acionada explicitamente por `ledger_verify_integrity`.
+- Caminho relativo, diretório pai compartilhado/inseguro ou symlink: startup falha fechado, sem alterar permissões do diretório existente. Lock ocupado, schema incompatível ou erro na recuperação também impedem um Host aparentemente saudável. Corrupção detectada em consultas retorna erro; a verificação integral é acionada explicitamente por `ledger_verify_integrity`.
 - Operação existente/inexistente e estados prepared/reconciliation_required.
 - Paginação vazia, página completa, página final, cursor inválido e limite fora de 1–100.
 - Eventos ordenados por sequência e cursor sem duplicar/regredir.
 - Integridade válida e corrupção detectada.
+
+- Teste adversarial confirma que um diretório existente em `0755` é rejeitado e permanece em `0755`; outro confirma que diretório final ausente é criado em `0700`.
 - Cliente Python valida entradas, propaga códigos de erro, injeta caminho somente no processo filho e preserva request/response.
 - Testes de regressão de Host JSONL, K.BA Runtime, Bridge, BA Core e política GPL-3.0-only.
 
