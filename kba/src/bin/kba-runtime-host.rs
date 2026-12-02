@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use kba_cognitive_runtime::{RuntimeHost, MAX_REQUEST_BYTES};
-use std::io::{self, BufRead, Write};
 use std::env;
+use std::io::{self, BufRead, Write};
 
 fn read_bounded_line(reader: &mut impl BufRead) -> io::Result<Option<String>> {
     let mut bytes = Vec::with_capacity(8 * 1024);
@@ -66,8 +66,8 @@ fn run() -> Result<(), (&'static str, String)> {
     };
 
     loop {
-        let Some(line) = read_bounded_line(&mut input)
-            .map_err(|error| ("stdin", error.to_string()))?
+        let Some(line) =
+            read_bounded_line(&mut input).map_err(|error| ("stdin", error.to_string()))?
         else {
             break;
         };
@@ -79,7 +79,9 @@ fn run() -> Result<(), (&'static str, String)> {
         serde_json::to_writer(&mut output, &response)
             .map_err(|error| ("stdout", error.to_string()))?;
         writeln!(&mut output).map_err(|error| ("stdout", error.to_string()))?;
-        output.flush().map_err(|error| ("stdout", error.to_string()))?;
+        output
+            .flush()
+            .map_err(|error| ("stdout", error.to_string()))?;
         if should_shutdown {
             break;
         }
