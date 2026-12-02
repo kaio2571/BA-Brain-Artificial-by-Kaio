@@ -4,7 +4,7 @@
 //! Read-only Linux probe that records a BA Core temporal cycle in the K.BA Shadow Journal.
 //!
 //! Run from the repository root with an explicit policy:
-//! cargo run --manifest-path ba_core/Cargo.toml --release --example temporal_shadow_cycle_probe -- \
+//! cargo run --manifest-path ba-kba-bridge/Cargo.toml --release --example temporal_shadow_cycle_probe -- \
 //!   <freshness-ms> <cpu-reserve> <max-evolution-cpu> <ram-reserve-bytes> \
 //!   <max-evolution-ram-bytes> <minimum-confidence> <minimum-cpu-headroom> \
 //!   <minimum-ram-headroom-bytes> <cgroup-hard-threshold-bytes> \
