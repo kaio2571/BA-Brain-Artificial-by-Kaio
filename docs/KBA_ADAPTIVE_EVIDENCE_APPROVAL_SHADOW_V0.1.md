@@ -77,7 +77,33 @@ O lote do Journal contém proposta, decisão, avaliação e resultado Accepted/R
 
 Os testes de integração usam observações sintéticas e relógios determinísticos; eles validam os contratos de software, não qualidade de sensores reais nem benefício de uma adaptação.
 
-## 5. Critérios de validação
+## 5. Probe Linux integrado ao Journal
+
+O exemplo executável `ba-kba-bridge/examples/temporal_shadow_cycle_probe.rs` fecha a entrada de dados real:
+1. coleta procfs CPU/RAM e cgroup-v2 da memória do processo via providers Linux read-only;
+2. constrói a composição temporal com relógios BOOTTIME/MONOTONIC e políticas fornecidas explicitamente;
+3. executa um `TemporalAdaptiveCycleProviderReport` real;
+4. envia o relatório ao `record_shadow_adaptive_cycle` do Bridge;
+5. persiste somente proposta/decisão/avaliação/resultado no Journal e verifica a hash-chain.
+
+Invocação (18 argumentos de política obrigatórios, mais o diretório privado do Journal):
+
+```bash
+cargo run --manifest-path ba-kba-bridge/Cargo.toml --release --example temporal_shadow_cycle_probe -- \
+  <freshness-ms> <cpu-reserve> <max-evolution-cpu> <ram-reserve-bytes> \
+  <max-evolution-ram-bytes> <minimum-confidence> <minimum-cpu-headroom> \
+  <minimum-ram-headroom-bytes> <cgroup-hard-threshold-bytes> \
+  <cgroup-soft-threshold-bytes> <pressure-scale-bps> \
+  <enter-pressure-samples> <enter-scarcity-samples> <exit-pressure-samples> \
+  <exit-scarcity-samples> <max-hysteresis-gap-ms> <max-step-ms> \
+  <cpu-sample-interval-ms> <private-journal-directory>
+```
+
+O diretório final é criado como `0700` quando não existe; se já existe, deve ser um diretório real, não symlink, e já ter modo `0700`. O diretório pai precisa existir. O banco `temporal-shadow.sqlite3` e seu lock ficam dentro dele.
+
+O probe não cria intenção no Execution Ledger, não adquire lease, não chama `ComponentExecutor`, não aplica a adaptação in-memory no sistema operacional e não escreve em cgroups/sysfs/firmware. A única persistência é a trilha append-only de Shadow. Os thresholds não são preenchidos automaticamente: todos os 18 valores devem ser definidos pelo operador com base no ambiente que será observado.
+
+## 6. Critérios de validação
 
 A CI deverá validar no mesmo HEAD:
 - rustfmt, Clippy com `-D warnings` e testes K.BA em Rust 1.75 e stable;
@@ -91,7 +117,7 @@ A CI deverá validar no mesmo HEAD:
 
 Não declarar CI aprovada antes de inspecionar os jobs do HEAD final.
 
-## 6. Limites e próximos gates
+## 7. Limites e próximos gates
 
 - Não há implementação concreta de assinatura, identidade criptográfica, key store ou revogação distribuída.
 - Não há UI/serviço operacional de aprovação humana.
