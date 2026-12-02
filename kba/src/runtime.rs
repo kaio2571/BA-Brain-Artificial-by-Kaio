@@ -227,7 +227,7 @@ impl CognitiveRuntime {
         }
         if control
             .remaining()
-            .map(|remaining| proposal.requested_duration_ms > remaining.as_millis() as u64)
+            .map(|remaining| u128::from(proposal.requested_duration_ms) > remaining.as_millis())
             .unwrap_or(false)
         {
             return Err(RuntimeError::GovernanceMismatch);
