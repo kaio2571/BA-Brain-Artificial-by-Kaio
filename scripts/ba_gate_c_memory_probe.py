@@ -380,7 +380,7 @@ def main() -> None:
 
 
 def _friendly_exception_hook(
-    exc_type: type[BaseException], exc: BaseException, traceback
+    exc_type: type[BaseException], exc: BaseException, tb
 ) -> None:
     if issubclass(exc_type, GateCCommandFailure):
         stage = exc.stage if isinstance(exc, GateCCommandFailure) else "unknown"
@@ -394,9 +394,9 @@ def _friendly_exception_hook(
         )
         print("SUMMARY: GATE C FAIL — erro não tratado no limite do CLI.", file=sys.stderr)
         if os.environ.get("BA_DEBUG_ERRORS") == "1":
-            traceback.print_exception(exc_type, exc, traceback)
+            traceback.print_exception(exc_type, exc, tb)
         return
-    sys.__excepthook__(exc_type, exc, traceback)
+    sys.__excepthook__(exc_type, exc, tb)
 
 
 if __name__ == "__main__":
