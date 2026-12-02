@@ -144,6 +144,27 @@ pub struct ExecutionLedgerEvent {
     pub event_hash: String,
 }
 
+pub const MAX_LEDGER_PAGE_SIZE: usize = 100;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RecoveryQueueCursor {
+    pub created_at_unix_ms: i64,
+    pub operation_id: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RecoveryQueuePage {
+    pub operations: Vec<LedgerOperation>,
+    pub next_cursor: Option<RecoveryQueueCursor>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LedgerEventsPage {
+    pub events: Vec<ExecutionLedgerEvent>,
+    pub next_after_sequence: Option<i64>,
+}
+
+
 #[derive(Debug)]
 pub enum ExecutionLedgerError {
     Sqlite(String),
@@ -718,6 +739,71 @@ impl ExecutionLedger {
         }))
     }
 
+    /// Return a bounded page of recoverable operations in stable keyset order.
+    pub fn list_recovery_queue_page(
+        &self,
+        after: Option<&RecoveryQueueCursor>,
+        limit: usize,
+    ) -> Result<RecoveryQueuePage, ExecutionLedgerError> {
+        validate_page_limit(limit)?;
+        if let Some(cursor) = after {
+            if cursor.created_at_unix_ms < 0 {
+                return Err(ExecutionLedgerError::InvalidField("recovery_cursor"));
+            }
+            validate_identifier(&cursor.operation_id, "recovery_cursor.operation_id", 128)?;
+        }
+
+        let rows = {
+            let mut statement = self.connection.prepare(
+                "SELECT operation_id, created_at_unix_ms
+                 FROM execution_operations
+                 WHERE status IN ('prepared','reconciliation_required')
+                   AND (
+                     ?1 IS NULL
+                     OR created_at_unix_ms > ?1
+                     OR (created_at_unix_ms = ?1 AND operation_id > ?2)
+                   )
+                 ORDER BY created_at_unix_ms, operation_id
+                 LIMIT ?3",
+            )?;
+            let rows = statement.query_map(
+                params![
+                    after.map(|cursor| cursor.created_at_unix_ms),
+                    after.map(|cursor| cursor.operation_id.as_str()),
+                    (limit + 1) as i64
+                ],
+                |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?)),
+            )?;
+            rows.collect::<Result<Vec<_>, _>>()?
+        };
+
+        let has_more = rows.len() > limit;
+        let selected = rows.into_iter().take(limit).collect::<Vec<_>>();
+        let mut operations = Vec::with_capacity(selected.len());
+        for (operation_id, _) in &selected {
+            operations.push(
+                self.get_operation(operation_id)?
+                    .ok_or_else(|| ExecutionLedgerError::NotFound(operation_id.clone()))?,
+            );
+        }
+
+        let next_cursor = if has_more {
+            selected.last().map(|(operation_id, created_at_unix_ms)| {
+                RecoveryQueueCursor {
+                    created_at_unix_ms: *created_at_unix_ms,
+                    operation_id: operation_id.clone(),
+                }
+            })
+        } else {
+            None
+        };
+
+        Ok(RecoveryQueuePage {
+            operations,
+            next_cursor,
+        })
+    }
+
     pub fn list_recovery_queue(&self) -> Result<Vec<LedgerOperation>, ExecutionLedgerError> {
         let ids = {
             let mut statement = self.connection.prepare(
@@ -734,6 +820,63 @@ impl ExecutionLedger {
                     .ok_or_else(|| ExecutionLedgerError::NotFound(id.clone()))
             })
             .collect()
+    }
+
+    /// Return a bounded page of append-only events after an exclusive sequence cursor.
+    pub fn list_events_page(
+        &self,
+        after_sequence: i64,
+        limit: usize,
+    ) -> Result<LedgerEventsPage, ExecutionLedgerError> {
+        validate_page_limit(limit)?;
+        if after_sequence < 0 {
+            return Err(ExecutionLedgerError::InvalidField("events.after_sequence"));
+        }
+
+        let rows = {
+            let mut statement = self.connection.prepare(
+                "SELECT sequence, event_json, previous_hash, event_hash
+                 FROM execution_ledger_events
+                 WHERE sequence > ?1
+                 ORDER BY sequence
+                 LIMIT ?2",
+            )?;
+            let rows = statement.query_map(
+                params![after_sequence, (limit + 1) as i64],
+                |row| {
+                    Ok((
+                        row.get::<_, i64>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, String>(2)?,
+                        row.get::<_, String>(3)?,
+                    ))
+                },
+            )?;
+            rows.collect::<Result<Vec<_>, _>>()?
+        };
+
+        let has_more = rows.len() > limit;
+        let mut events = Vec::with_capacity(limit.min(rows.len()));
+        for (sequence, event_json, previous_hash, event_hash) in rows.into_iter().take(limit) {
+            let payload: ExecutionLedgerEventPayload = serde_json::from_str(&event_json)
+                .map_err(|error| ExecutionLedgerError::Corrupt(error.to_string()))?;
+            events.push(ExecutionLedgerEvent {
+                sequence,
+                payload,
+                previous_hash,
+                event_hash,
+            });
+        }
+        let next_after_sequence = if has_more {
+            events.last().map(|event| event.sequence)
+        } else {
+            None
+        };
+
+        Ok(LedgerEventsPage {
+            events,
+            next_after_sequence,
+        })
     }
 
     pub fn list_events(&self) -> Result<Vec<ExecutionLedgerEvent>, ExecutionLedgerError> {
@@ -811,6 +954,13 @@ impl ExecutionLedger {
         }
         Ok(())
     }
+}
+
+fn validate_page_limit(limit: usize) -> Result<(), ExecutionLedgerError> {
+    if limit == 0 || limit > MAX_LEDGER_PAGE_SIZE {
+        return Err(ExecutionLedgerError::InvalidField("page.limit"));
+    }
+    Ok(())
 }
 
 fn validate_identifier(
