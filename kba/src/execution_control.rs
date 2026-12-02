@@ -100,6 +100,7 @@ pub enum LeaseError {
     ResourceOverflow,
     InvalidTtl,
     LeaseNotFound,
+    LeaseExpired,
     LeaseNotRenewable,
     Poisoned,
 }
@@ -129,6 +130,10 @@ pub struct ExecutionLeaseSnapshot {
     pub waiting: usize,
     pub max_active: usize,
     pub max_waiters: usize,
+    /// Reservations whose TTL elapsed and whose owner was cancellation-signaled.
+    pub expired: usize,
+    /// Reservations cancellation-signaled but not yet released by their owner.
+    pub cancelled: usize,
 }
 
 #[derive(Default)]
@@ -142,6 +147,9 @@ struct LeaseState {
 struct LeaseRecord {
     cost: ResourceVector,
     expires_at: Option<Instant>,
+    control: ExecutionControl,
+    expired: bool,
+    cancelled: bool,
 }
 
 struct LeaseManagerInner {
@@ -220,7 +228,7 @@ impl ExecutionLeaseManager {
         let mut state = self.inner.state.lock().map_err(|_| LeaseError::Poisoned)?;
         purge_expired(&mut state, Instant::now());
         if state.waiting == 0 && self.can_grant(&state, cost) {
-            return self.grant(&mut state, cost, ttl);
+            return self.grant(&mut state, cost, ttl, control.clone());
         }
         if state.waiting >= self.inner.max_waiters {
             return Err(LeaseError::QueueFull);
@@ -237,7 +245,7 @@ impl ExecutionLeaseManager {
 
             if self.can_grant(&state, cost) {
                 state.waiting -= 1;
-                let lease = self.grant(&mut state, cost, ttl)?;
+                let lease = self.grant(&mut state, cost, ttl, control.clone())?;
                 self.inner.changed.notify_all();
                 return Ok(lease);
             }
@@ -265,6 +273,8 @@ impl ExecutionLeaseManager {
             waiting: state.waiting,
             max_active: self.inner.max_active,
             max_waiters: self.inner.max_waiters,
+            expired: state.leases.values().filter(|lease| lease.expired).count(),
+            cancelled: state.leases.values().filter(|lease| lease.cancelled).count(),
         })
     }
 
@@ -281,6 +291,7 @@ impl ExecutionLeaseManager {
         state: &mut LeaseState,
         cost: ResourceVector,
         ttl: Option<Duration>,
+        control_for_lease: ExecutionControl,
     ) -> Result<ExecutionLease, LeaseError> {
         let lease_id = self
             .inner
@@ -298,7 +309,16 @@ impl ExecutionLeaseManager {
             None => None,
         };
         reserve(state, cost)?;
-        state.leases.insert(lease_id, LeaseRecord { cost, expires_at });
+        state.leases.insert(
+            lease_id,
+            LeaseRecord {
+                cost,
+                expires_at,
+                control: control_for_lease,
+                expired: false,
+                cancelled: false,
+            },
+        );
         Ok(ExecutionLease {
             manager: self.clone(),
             cost,
@@ -307,15 +327,19 @@ impl ExecutionLeaseManager {
         })
     }
 
-    /// Cancel a reservation by its stable manager-local identifier.
+    /// Signal cooperative cancellation for a lease. Its reservation is retained
+    /// until the owner drops the handle, preventing over-admission while a
+    /// non-cooperative adapter may still be running.
     pub fn cancel(&self, lease_id: u64) -> Result<bool, LeaseError> {
         let mut state = self.inner.state.lock().map_err(|_| LeaseError::Poisoned)?;
         purge_expired(&mut state, Instant::now());
-        let removed = release_lease(&mut state, lease_id);
-        if removed {
-            self.inner.changed.notify_all();
-        }
-        Ok(removed)
+        let Some(record) = state.leases.get_mut(&lease_id) else {
+            return Ok(false);
+        };
+        record.cancelled = true;
+        record.control.cancel();
+        self.inner.changed.notify_all();
+        Ok(true)
     }
 
     /// Extend a finite reservation. Unbounded legacy leases cannot be renewed.
@@ -332,6 +356,9 @@ impl ExecutionLeaseManager {
             .leases
             .get_mut(&lease_id)
             .ok_or(LeaseError::LeaseNotFound)?;
+        if record.expired || record.cancelled {
+            return Err(LeaseError::LeaseExpired);
+        }
         if record.expires_at.is_none() {
             return Err(LeaseError::LeaseNotRenewable);
         }
@@ -343,7 +370,11 @@ impl ExecutionLeaseManager {
     pub fn is_active(&self, lease_id: u64) -> Result<bool, LeaseError> {
         let mut state = self.inner.state.lock().map_err(|_| LeaseError::Poisoned)?;
         purge_expired(&mut state, Instant::now());
-        Ok(state.leases.contains_key(&lease_id))
+        Ok(state
+            .leases
+            .get(&lease_id)
+            .map(|lease| !lease.expired && !lease.cancelled)
+            .unwrap_or(false))
     }
 
     fn release(&self, lease_id: u64) {
@@ -372,18 +403,17 @@ fn release_lease(state: &mut LeaseState, lease_id: u64) -> bool {
 }
 
 fn purge_expired(state: &mut LeaseState, now: Instant) {
-    let expired = state
-        .leases
-        .iter()
-        .filter_map(|(lease_id, record)| {
-            record
+    for record in state.leases.values_mut() {
+        if !record.expired
+            && !record.cancelled
+            && record
                 .expires_at
-                .filter(|expires_at| *expires_at <= now)
-                .map(|_| *lease_id)
-        })
-        .collect::<Vec<_>>();
-    for lease_id in expired {
-        release_lease(state, lease_id);
+                .map(|expires_at| expires_at <= now)
+                .unwrap_or(false)
+        {
+            record.expired = true;
+            record.control.cancel();
+        }
     }
 }
 
@@ -424,6 +454,7 @@ impl ExecutionLease {
     }
 
     /// Explicitly release this reservation before dropping the handle.
+    /// Signal cooperative cancellation. The reservation remains held until Drop.
     pub fn cancel(&mut self) -> Result<(), LeaseError> {
         if self.released {
             return Ok(());
@@ -431,7 +462,6 @@ impl ExecutionLease {
         if !self.manager.cancel(self.lease_id)? {
             return Err(LeaseError::LeaseNotFound);
         }
-        self.released = true;
         Ok(())
     }
 }
@@ -465,7 +495,7 @@ mod tests {
     }
 
     #[test]
-    fn ttl_expiration_releases_reservation_on_next_manager_access() {
+    fn ttl_expiry_signals_cancellation_but_keeps_reservation_until_drop() {
         let manager = manager();
         let control = ExecutionControl::unbounded();
         let lease = manager
@@ -474,37 +504,45 @@ mod tests {
         assert!(lease.is_active().unwrap());
         std::thread::sleep(Duration::from_millis(5));
         let snapshot = manager.snapshot().unwrap();
-        assert_eq!(snapshot.active, 0);
-        assert_eq!(snapshot.reserved, ResourceVector::default());
+        assert_eq!(snapshot.active, 1);
+        assert_eq!(snapshot.expired, 1);
+        assert_eq!(snapshot.reserved, cost());
         assert!(!lease.is_active().unwrap());
+        assert_eq!(control.check(), Err(ExecutionControlError::Cancelled));
+        drop(lease);
+        assert_eq!(manager.snapshot().unwrap().active, 0);
     }
 
     #[test]
-    fn finite_lease_can_be_renewed_and_explicitly_cancelled() {
+    fn finite_lease_can_be_renewed_and_cancellation_is_cooperative() {
         let manager = manager();
         let control = ExecutionControl::unbounded();
         let mut lease = manager
-            .acquire_with_ttl(cost(), Duration::from_millis(5), &control)
+            .acquire_with_ttl(cost(), Duration::from_millis(50), &control)
             .unwrap();
         lease.renew(Duration::from_secs(1)).unwrap();
         assert!(lease.is_active().unwrap());
         lease.cancel().unwrap();
+        assert!(!lease.is_active().unwrap());
+        assert_eq!(control.check(), Err(ExecutionControlError::Cancelled));
+        assert_eq!(manager.snapshot().unwrap().active, 1);
+        drop(lease);
         assert_eq!(manager.snapshot().unwrap().active, 0);
-        assert_eq!(lease.cancel(), Ok(()));
     }
 
     #[test]
-    fn dropping_expired_lease_does_not_release_another_reservation() {
+    fn expired_lease_cannot_be_renewed_and_releases_capacity_only_after_drop() {
         let manager = manager();
         let control = ExecutionControl::unbounded();
         let expired = manager
             .acquire_with_ttl(cost(), Duration::from_millis(1), &control)
             .unwrap();
         std::thread::sleep(Duration::from_millis(5));
-        let active = manager.acquire(cost(), &control).unwrap();
-        drop(expired);
+        assert_eq!(expired.renew(Duration::from_secs(1)), Err(LeaseError::LeaseExpired));
         assert_eq!(manager.snapshot().unwrap().active, 1);
-        drop(active);
-        assert_eq!(manager.snapshot().unwrap().active, 0);
+        drop(expired);
+        let next = manager.acquire(cost(), &control).unwrap();
+        assert_eq!(manager.snapshot().unwrap().active, 1);
+        drop(next);
     }
 }
