@@ -6,7 +6,7 @@ SPDX-License-Identifier: GPL-3.0-only
 **Estado:** candidata em branch; ainda não integrada à `main`.  
 **Branch:** `feat/phase-5-7-governed-shadow-cycle-v0.1`.  
 **Base:** `da3bee6be14eed954daf8fc0cb1149d414ae7b65` (merge da PR #10).  
-**CI:** aprovada no HEAD `cf47854b341bc60567fc7140752f74a0bca02fbf` (Rust stable/1.75, Python, Bridge, BA Core, License Policy e Gate C safety contracts). **Validação física no Zyphon:** ainda não executada.
+**CI:** aprovada no HEAD `2450668b874a4333e8c8c47ad1284112cf807832` (Rust stable/1.75, Python, Bridge, BA Core, License Policy e Gate C safety contracts). Os fixtures paralelos do Shadow Journal usam diretórios exclusivos por processo/contador atômico. **Validação física no Zyphon:** ainda não executada.
 
 ## 1. Objetivo
 
@@ -75,7 +75,7 @@ O candidato só é aceito para comparação em Shadow Mode quando:
 
 O lote do Journal contém proposta, decisão, avaliação e resultado Accepted/Rejected. Metadados incluem identidade cgroup, estado temporal, headrooms, contagens de observações/regiões, taxa em basis points e motivo da decisão. Não são armazenados prompts nem payloads.
 
-Os testes de integração usam observações sintéticas e relógios determinísticos; eles validam os contratos de software, não qualidade de sensores reais nem benefício de uma adaptação.
+Os testes de integração usam observações sintéticas e relógios determinísticos; cada teste possui diretório SQLite exclusivo criado atomicamente, evitando concorrência de lock entre testes paralelos. Eles validam contratos de software, não qualidade de sensores reais nem benefício de uma adaptação.
 
 ## 5. Probe Linux integrado ao Journal
 
@@ -105,7 +105,7 @@ O probe não cria intenção no Execution Ledger, não adquire lease, não chama
 
 ## 6. Critérios de validação
 
-A CI do HEAD `cf47854b341bc60567fc7140752f74a0bca02fbf` passou:
+A CI do HEAD `2450668b874a4333e8c8c47ad1284112cf807832` passou:
 - K.BA Rust stable e Rust 1.75: formatação, Clippy com `-D warnings` e testes;
 - cliente Python/cognitive memory e persistência;
 - Bridge: formatação, Clippy e testes, incluindo compilação do probe Linux;
