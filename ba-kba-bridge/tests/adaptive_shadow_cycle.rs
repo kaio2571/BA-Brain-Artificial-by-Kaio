@@ -96,7 +96,7 @@ fn observation(metric: MetricKind, value: u64, sequence: u64) -> MetricObservati
         value: Some(value as f64),
         unit: MetricUnit::Bytes,
         status: ObservationStatus::Measured,
-        provider_id: CGROUP_PROVIDER.to_owned()
+        provider_id: CGROUP_PROVIDER.to_owned(),
         device_id: Some(DEVICE.to_owned()),
         scope: MetricScope::Cgroup,
         sampled_at: Some(sample(1_000_000_000, sequence, BOOT_DOMAIN)),
