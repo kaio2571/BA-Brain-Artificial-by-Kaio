@@ -377,8 +377,8 @@ mod tests {
 
     #[test]
     fn permits_bounded_reversible_action_with_fresh_evidence() {
-        let decision = guardian_with_evidence_authority()
-            .evaluate(&proposal(ActionRisk::Reversible));
+        let decision =
+            guardian_with_evidence_authority().evaluate(&proposal(ActionRisk::Reversible));
         assert_eq!(decision.outcome, GuardianOutcome::Permit);
         assert_eq!(decision.reason, GuardianReason::Authorized);
     }
