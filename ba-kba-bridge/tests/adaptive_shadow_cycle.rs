@@ -19,8 +19,8 @@ use ba_core::temporal_evidence::{
     ProviderClockReference, ProviderMetricFreshnessPolicy, TemporalEvidenceConfiguration,
 };
 use ba_core::temporal_regulation::{
-    ClockDomain, FreshnessPolicy, SuspendSemantics, TemporalAssessment,
-    TemporalHysteresisPolicy, TemporalReference, TemporalStepPolicy,
+    ClockDomain, FreshnessPolicy, SuspendSemantics, TemporalAssessment, TemporalHysteresisPolicy,
+    TemporalReference, TemporalStepPolicy,
 };
 use ba_kba_resource_bridge::{record_shadow_adaptive_cycle, ShadowAdaptiveCycleReceipt};
 use kba_cognitive_runtime::{
