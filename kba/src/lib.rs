@@ -31,7 +31,7 @@ pub use execution_ledger::{
 };
 pub use executor::{ComponentExecutor, ExecutorRegistry};
 pub use guardian::{
-    ActionEvidence, ActionProposal, ActionRisk, EvidenceFreshness, Guardian,
+    ActionEvidence, ActionProposal, ActionRisk, EvidenceAuthority, EvidenceFreshness, Guardian,
     GuardianConfigurationError, GuardianDecision, GuardianOutcome, GuardianPolicy, GuardianReason,
 };
 pub use host::{
