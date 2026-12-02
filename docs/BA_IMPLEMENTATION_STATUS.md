@@ -32,6 +32,8 @@ Esta seção é a referência operacional atual do fork `kaio2571/BA-Brain-Artif
 - Implementação proposta: runner systemd com `MemoryHigh=3G`, `MemoryMax=4G`, `MemorySwapMax=0`, alocação anônima mmap de 16 MiB, confirmação da cobrança em `memory.current`, liberação e verificação dos contadores OOM.
 - O runner não escreve diretamente em cgroupfs; pede ao systemd um escopo transitório e verifica os limites efetivos antes do teste.
 - Helpers de parsing, identidade do escopo e validação de limites têm testes de software dedicados.
+- A suíte `scripts/ba_validation_suite.sh` padroniza Rust 1.75/stable, Clippy, testes Rust/Python, política de licença e probe Linux read-only; `--with-gate-c` opta explicitamente pelo ensaio físico.
+- Workflows GitHub Actions foram ampliados para disparar também quando scripts/testes do runner ou da suíte mudarem.
 - **Estado físico:** pendente. Nenhuma execução do novo runner no Zyphon foi realizada nesta entrega.
 
 ### Limites conhecidos e próximos gates
