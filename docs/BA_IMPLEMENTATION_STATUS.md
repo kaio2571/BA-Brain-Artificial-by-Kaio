@@ -189,3 +189,17 @@ A Bridge BA Core ↔ K.BA está integrada na `main` pelo PR #4, commit `941b837f
 
 A branch `phase/gate-c-runner-v0.1` desenvolve um runner limitado de cgroup v2. A implementação de software não será tratada como aprovação do Gate C: execução no Zyphon e inspeção do log permanecem pendentes.
 
+
+
+## Continuidade — padrão transversal de erros (2026-12-02)
+
+Na PR #5, os entrypoints Bash do Gate C e da suíte foram refatorados para retornar status pela função principal e imprimir erros padronizados, sem chamadas diretas a `exit`. O CLI Python do probe centraliza os erros no limite de comando e não chama diretamente `sys.exit`/SystemExit; exceções tipadas permanecem disponíveis aos consumidores da biblioteca. A CI preserva status não zero quando os comandos falham.
+
+Os testes adicionais verificam:
+- ausência de encerramento direto nos scripts;
+- mensagens ERROR visíveis nos três CLIs;
+- status não zero em argumentos inválidos;
+- ausência de traceback rotineiro no CLI Python;
+- ajuda sem classificar a execução como falha.
+
+Padrão para todas as fases futuras: [BA_ERROR_HANDLING_STANDARD.md](BA_ERROR_HANDLING_STANDARD.md). A CI desta revisão ainda deve ser confirmada no HEAD final da PR #5.
