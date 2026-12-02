@@ -421,7 +421,6 @@ fn runtime_commits_intent_before_adapter_and_blocks_duplicate_execution() {
     ledger.verify_integrity().unwrap();
 }
 
-
 #[test]
 fn ledger_recovery_queue_pages_are_bounded_and_use_a_stable_cursor() {
     let directory = TestDirectory::new();
@@ -435,9 +434,7 @@ fn ledger_recovery_queue_pages_are_bounded_and_use_a_stable_cursor() {
     assert_eq!(first.operations.len(), 1);
     let cursor = first.next_cursor.expect("more recovery items");
 
-    let second = ledger
-        .list_recovery_queue_page(Some(&cursor), 1)
-        .unwrap();
+    let second = ledger.list_recovery_queue_page(Some(&cursor), 1).unwrap();
     assert_eq!(second.operations.len(), 1);
     let second_cursor = second.next_cursor.expect("last recovery item remains");
 
@@ -480,9 +477,7 @@ fn ledger_event_pages_advance_without_duplicates_and_reject_invalid_cursors() {
     let mut ledger = ExecutionLedger::open(directory.database()).unwrap();
     ledger.prepare(&sample_intent("event-page-op")).unwrap();
     ledger.start("event-page-op").unwrap();
-    ledger
-        .complete("event-page-op", &sample_receipt())
-        .unwrap();
+    ledger.complete("event-page-op", &sample_receipt()).unwrap();
 
     let first = ledger.list_events_page(0, 2).unwrap();
     assert_eq!(first.events.len(), 2);
