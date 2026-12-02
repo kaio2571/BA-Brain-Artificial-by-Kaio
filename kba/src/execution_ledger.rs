@@ -1003,9 +1003,8 @@ impl ExecutionLedger {
         let has_more = rows.len() > limit;
         let mut events = Vec::with_capacity(limit.min(rows.len()));
         for (sequence, event_json, previous_hash, event_hash) in rows.into_iter().take(limit) {
-            let payload: crate::journal::JournalEventPayload =
-                serde_json::from_str(&event_json)
-                    .map_err(|error| ExecutionLedgerError::Corrupt(error.to_string()))?;
+            let payload: crate::journal::JournalEventPayload = serde_json::from_str(&event_json)
+                .map_err(|error| ExecutionLedgerError::Corrupt(error.to_string()))?;
             events.push(crate::journal::JournalEvent {
                 sequence,
                 payload,
