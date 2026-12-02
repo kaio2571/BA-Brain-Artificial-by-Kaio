@@ -13,6 +13,15 @@ use std::io::{BufRead, BufReader, Write};
 use std::process::{Command, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+fn create_private_test_directory(path: &std::path::Path) {
+    fs::create_dir_all(path).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
+    }
+}
+
 fn state() -> HostState {
     let mut network = AdaptiveCognitiveNetwork::default();
     network
@@ -501,7 +510,7 @@ fn host_owns_configured_ledger_recovers_interrupted_work_and_exposes_read_only_p
         .as_nanos();
     let directory =
         std::env::temp_dir().join(format!("kba-host-ledger-{}-{nonce}", std::process::id()));
-    fs::create_dir_all(&directory).unwrap();
+    create_private_test_directory(&directory);
     let database = directory.join("execution-ledger.sqlite3");
 
     {
@@ -712,7 +721,7 @@ fn host_fails_closed_when_another_process_owns_the_configured_ledger() {
         "kba-host-ledger-lock-{}-{nonce}",
         std::process::id()
     ));
-    fs::create_dir_all(&directory).unwrap();
+    create_private_test_directory(&directory);
     let database = directory.join("execution-ledger.sqlite3");
     let ledger = ExecutionLedger::open(&database).unwrap();
 
@@ -729,5 +738,40 @@ fn host_fails_closed_when_another_process_owns_the_configured_ledger() {
     assert!(stderr.contains("ERROR [KBA-RUNTIME-HOST/ledger_startup]"));
 
     drop(ledger);
+    fs::remove_dir_all(&directory).unwrap();
+}
+
+
+#[cfg(unix)]
+#[test]
+fn host_rejects_shared_ledger_parent_without_changing_its_permissions() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let nonce = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let directory = std::env::temp_dir().join(format!(
+        "kba-host-ledger-shared-{}-{nonce}",
+        std::process::id()
+    ));
+    fs::create_dir_all(&directory).unwrap();
+    fs::set_permissions(&directory, fs::Permissions::from_mode(0o755)).unwrap();
+    let database = directory.join("execution-ledger.sqlite3");
+
+    let output = Command::new(env!("CARGO_BIN_EXE_kba-runtime-host"))
+        .env("KBA_EXECUTION_LEDGER_PATH", &database)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .output()
+        .unwrap();
+
+    assert_eq!(output.status.code(), Some(2));
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(stderr.contains("ERROR [KBA-RUNTIME-HOST/ledger_startup]"));
+
+    let mode = fs::metadata(&directory).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o755);
     fs::remove_dir_all(&directory).unwrap();
 }
