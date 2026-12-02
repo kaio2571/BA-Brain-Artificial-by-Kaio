@@ -25,14 +25,15 @@ O BA Core continua responsável por observar e qualificar o ambiente. O Bridge t
 - `GuardianDecision`: `Permit`, `Deny` ou `RequireHuman`, com reason e identidade/versão da política.
 
 ### Política conservadora inicial
-- Ação observacional não exige evidência de mutação.
-- Ação reversível só pode ser permitida automaticamente com evidência Fresh e referências não vazias de verificador e snapshot.
-- Ação privilegiada exige aprovação humana.
-- Ação irreversível é negada nesta versão.
+- Ação observacional não exige evidência de mutação e pode ser avaliada sem EvidenceAuthority.
+- Ação reversível só pode ser permitida automaticamente com evidência Fresh, referências não vazias de verificador/snapshot e uma `EvidenceAuthority` confiável instalada e que valide a proposta.
+- `Guardian::new` não instala autoridade de evidência; por padrão, mutações falham fechadas com `EvidenceAuthorityUnavailable`.
+- `Guardian::with_evidence_authority` injeta uma implementação confiável do contrato `EvidenceAuthority`. Essa implementação deve autenticar emissor, assinatura/atestado, ação-alvo, snapshot, escopo e validade; não pode confiar em campos produzidos pelo modelo ou caller.
+- Ação privilegiada exige aprovação humana; ação irreversível é negada nesta versão.
 - Action kind negado prevalece; allowlist configurada exclui tipos não listados.
 - Excesso de recurso ou duração é negado.
 
-Guardian é uma função determinística de política e **não executa** a ação. O formato das referências de verificação é validado, mas a identidade, assinatura e independência do verificador devem ser garantidas por uma autoridade externa. A aprovação humana ainda não é um fluxo de interface nem uma permissão automática: `RequireHuman` termina a tentativa governada sem invocar o adaptador.
+Guardian é uma função determinística de política e **não executa** a ação. Esta PR introduz o contrato de injeção de autoridade, mas não implementa ainda um verificador criptográfico de produção nem sua gestão de chaves. Os testes usam uma autoridade fixture local, apenas para demonstrar a fronteira. A aprovação humana ainda não é um fluxo de interface nem uma permissão automática: `RequireHuman` termina a tentativa governada sem invocar o adaptador.
 
 ## 3. Decision Journal v0.1
 
