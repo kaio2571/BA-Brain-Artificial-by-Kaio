@@ -7,6 +7,8 @@ SPDX-License-Identifier: GPL-3.0-only
 **Baseline da implementação:** `main` em `291f22d68148bc0a096ca3907da2a63af3957e7f`.  
 **Objetivo:** formar a primeira fronteira governada entre decisões do K.BA e o substrato adaptativo BA Core, sem confundir observação de hardware, reserva lógica e enforcement físico.
 
+**CI:** PR #10 no HEAD `337c9e3b62b0234c973da8d418ef66b3f82d3189` passou em K.BA Rust 1.75/stable, cliente Python, Bridge Rust 1.75 e License Policy. A evidência comprova somente os jobs de software executados; validação física no Zyphon não foi realizada e não é aplicável a esta alteração.
+
 ## 1. Posição na arquitetura software+hardware
 
 Fluxo pretendido nesta geração:
