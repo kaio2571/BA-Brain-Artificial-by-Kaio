@@ -221,3 +221,24 @@ O roadmap não autoriza:
 - alegações de consciência subjetiva;
 - autonomia irrestrita;
 - promoção de protótipos a capacidades estáveis sem validação.
+
+
+## Próxima etapa técnica: Bridge tipado BA Core ↔ K.BA
+
+**Estado:** implementação proposta na branch `integration/ba-kba-resource-bridge-v0.1`; aguardando CI do fork e revisão humana.
+
+### Objetivo
+Conectar o Self-Model/ orçamento cgroup temporal do BA Core ao orçamento lógico do K.BA sem fundir propriedade de estado ou duplicar sensores, relógios, providers e controladores.
+
+### Contrato
+- BA Core é a autoridade de observações, composição, clock domain, frescor, sequência e CgroupMemoryBudget.
+- Bridge só aceita current/hard/soft temporalmente Fresh, com sequência validada, mesma identidade/provider/domain/tick.
+- Só reduz RAM do budget para trabalho opcional; não altera snapshot ambiental nem infere CPU/GPU/NPU.
+- Atualização do K.BA é atômica; falha não altera snapshot, budget, rede cognitiva ou guards.
+- Uma lease manager cuja capacidade exceda o budget recém-instalado é rejeitada antes do planejamento.
+
+### Não objetivos
+Não inclui executor físico, mmap, Gate C, daemon, scheduler, cgroup write, kernel write ou enforcement. Não substitui NeuralDNA, NeuralStem, BACKBONE nem Execution Ledger.
+
+### Critérios de saída
+Rust 1.75 format/Clippy/testes nos três crates, License Policy, testes temporais/replay/atomicidade e revisão humana do diff. Depois desta etapa: reconciliar executor físico limitado e repetir Gate C no Zyphon sobre o SHA composto do fork; somente depois integrar Ledger durável e recuperação por restart.

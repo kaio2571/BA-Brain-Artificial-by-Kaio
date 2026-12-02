@@ -11,22 +11,28 @@ Esta seção é a referência operacional atual do fork `kaio2571/BA-Brain-Artif
 
 ### Linha principal e Phase 5.3
 
-- `main`: `8d25a5946f09c4cb55f043ace7e3d157d6ac7c2b` — integração da Phase 5.3 por squash do PR #2.
+- `main` antes desta etapa: `ffc2a66c4af48fb29129be7b899b60de9b7eafac` — Phase 5.3 e K.BA Runtime 0.5 integrados (PRs #2 e #3).
 - A importação incluiu 23 caminhos da cadeia upstream #70 + #138; os conteúdos foram conferidos por Git blob SHA na origem e no destino.
 - A CI do fork após o merge passou em Rust 1.75, Rust stable, formatação, Clippy, testes BA Core e License Policy.
 - O passo de probe Linux desse workflow foi pulado por ter sido um evento `push`; nenhuma nova execução física de validação temporal no Zyphon foi realizada neste fork.
 - O Gate C histórico de memória física é evidência da revisão de origem e precisa ser reexecutado no SHA composto do fork quando Bridge e executor físico forem integrados.
 
-### K.BA Runtime 0.5 — integração em andamento
+### K.BA Runtime 0.5 — integrada
 
-- Fonte: [PR #123 do repositório de origem](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/123), HEAD exato `940ea45fbd71855a01c37fb2a75aa910b7ee93d2`.
-- A CI na origem passou no HEAD exato: [K.BA Runtime run 45822091236](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/actions/runs/45822091236) — Rust stable, Rust 1.75 e testes Python 3.11; [License Policy run 45822091118](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/actions/runs/45822091118) — sucesso.
-- Os 23 arquivos do runtime/host/cliente/memória e testes foram importados da origem para a branch `integration/kba-runtime-foundation-v0.5`; os 23 Git blob SHAs foram conferidos. O commit inicial de importação foi `ac3e88a470ac91c3c2ec32e90d392749ceadeb0d`.
-- A revisão do fork identificou a necessidade de limitar crescimento de metadados: novos `validation_ref` aceitam até 256 bytes e `notes` até 1.024 bytes. A verificação acontece antes da mutação da rede; referências já registradas continuam aceitas para retry idempotente.
-- HEAD atual da PR #3: `140815cf1cc858b2aeb4cf9cf707c5a254abc758`.
-- CI exata do fork, evento pull_request: [K.BA Runtime run 46787228738](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/46787228738) — Rust stable, Rust 1.75.0, rustfmt, Clippy, testes Rust e testes Python passaram; [License Policy run 46787228920](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/46787228920) — GPL-3.0-only passou.
-- CI no evento push do mesmo HEAD também passou: K.BA Runtime run 46787221472 e License Policy run 46787221501.
-- A PR #3 permanece aberta e não integrada à `main`; ainda não há revisão humana independente registrada no GitHub. O workflow K.BA permanece separado do BA Core por desenho.
+- A fundação do K.BA Runtime 0.5 foi integrada pelo PR #3 em `ffc2a66c4af48fb29129be7b899b60de9b7eafac`.
+- O código mantém crate separado do BA Core, host JSONL v2, cliente Python, rede/planner, leases e memória SQLite inicial.
+- CI no HEAD de PR `f9d607773ae1cb397d7f337872655dbfad6ddf53`: K.BA Runtime run 46787426391 e License Policy run 46787426413 — ambos success.
+- A memória SQLite inicial não substitui NeuralDNA, NeuralStem, BACKBONE ou o futuro Execution Ledger.
+
+### Bridge BA Core ↔ K.BA — implementação proposta
+
+- Branch: `integration/ba-kba-resource-bridge-v0.1`.
+- Base auditada: `ffc2a66c4af48fb29129be7b899b60de9b7eafac`.
+- Fonte de desenho upstream: PR [#125](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/125), selecionada por contrato; não foi importada a cadeia histórica de 116 commits.
+- O Bridge exige o builder temporal e sequencial do BA Core; a API upstream que aceitava o builder não qualificado foi endurecida para rejeitar `Unknown`, `Stale` e sequência ausente.
+- O K.BA recebe atualização atômica de snapshot/budget; rede cognitiva e executores não são reconstruídos. Leases acima do novo budget são rejeitadas.
+- Executor físico, mmap, Gate C e persistência do guard em restart permanecem fora desta etapa.
+- CI do fork e SHA final serão preenchidos após o workflow; neste momento são pendentes.
 
 ### Limites conhecidos e próximos gates
 
@@ -181,3 +187,21 @@ O benchmark deve ser infraestrutura de validação dentro dos módulos e testes 
 ## 8. Regra de atualização
 
 Após cada entrega, registrar branch e SHA exatos, arquivos alterados, testes realmente executados, workflows, resultados, limitações, estado das PRs e próximo passo. A PR #61 está merged; o próximo passo é concluir a CI pós-merge e iniciar Phase 5.3 — Temporal Resource Regulation sobre a base consolidada. Distinguir sempre CI, teste sintético, replay, experimento no host e capacidade operacional integrada.
+
+
+## Atualização de integração — Bridge BA Core ↔ K.BA (2026-12-02)
+
+A etapa está isolada no PR de integração da branch `integration/ba-kba-resource-bridge-v0.1`. O trabalho seleciona somente a fronteira de admissão de recursos da proposta upstream #125; não importa PRs empilhadas, executor físico nem o runner de Gate C.
+
+### Critérios verificáveis
+- Evidências `CgroupMemoryCurrent`, `CgroupMemoryLimit` e `CgroupMemoryHigh` devem ser da mesma identidade/provider/clock domain/tick.
+- A derivação usa `advisory_cgroup_memory_budget_with_temporal_sequence` com referência e política de frescor explícitas.
+- As três observações devem estar Fresh e sequenciadas; legacy budget sem qualificação temporal é rejeitado.
+- Só a dimensão RAM de um budget de trabalho opcional pode ser reduzida; o ResourceSnapshot e outras dimensões são preservados.
+- O runtime troca snapshot/budget atomicamente e rejeita lease manager maior que o novo budget.
+- Falha ou replay não avança os guards nem altera o estado instalado.
+
+### Evidências
+- Base auditada: `ffc2a66c4af48fb29129be7b899b60de9b7eafac`.
+- CI Bridge/K.BA/BA Core e License Policy: pendente de execução no HEAD final.
+- Nenhuma validação física foi executada nesta etapa.

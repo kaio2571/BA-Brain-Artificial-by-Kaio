@@ -35,7 +35,7 @@ flowchart TB
   EXEC --> ELASTIC[Neural Elastic Execution]
   BODY[BA Core: corpo, regiões, sinais e topologia] --> OBS[Observação e telemetria]
   OBS --> RESOURCE[Perfil / estimativas / correlação]
-  RESOURCE --> KBA
+  RESOURCE --> BRIDGE[Bridge tipado BA Core ↔ K.BA]\n  BRIDGE --> KBA
   BADEV[Desenvolvimento, plasticidade e homeostase] --> BODY
   ENV[Ambiente computacional] <--> BODY
 ```
@@ -76,6 +76,17 @@ A evolução documentada em desenvolvimento:
 - 0.5: primitives iniciais de cancelamento, deadlines, admissão e leases.
 
 **Limites:** pesos de rota e feedback operacional não são plasticidade estrutural da BA. Leases e budgets são controles lógicos, não quotas do kernel. Adaptadores precisam declarar capacidades reais de cancelamento.
+
+### Bridge tipado BA Core ↔ K.BA
+
+O crate independente `ba-kba-bridge` consome exclusivamente evidência já coletada e qualificada pelo BA Core. Não cria provider, relógio ou memória paralela.
+
+Fluxo de recursos:
+`TelemetryBatch → SelfModelComposition → CgroupMemoryBudget temporalmente qualificado → Bridge → ResourceSnapshot preservado + ResourceBudget lógico → K.BA`.
+
+O Bridge exige identidade exata do cgroup, mesmo provider/clock domain/tick, frescor explícito para current/hard/soft e sequência crescente. Reduz somente RAM do budget da classe opcional indicada pelo chamador. O snapshot ambiental permanece inalterado. Atualizações do K.BA validam snapshot e budget antes de substituir ambos; a rede cognitiva e o registry de executores permanecem intactos.
+
+**Limites:** o Bridge não coleta telemetria, não aplica quotas e não escreve em cgroups/kernel. O orçamento permanece consultivo. A implementação inicial não inclui executor físico nem demonstra enforcement ou ciclo adaptativo autônomo.
 
 ## 5. BA Core — substrato desenvolvimental
 

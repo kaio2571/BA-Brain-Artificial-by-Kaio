@@ -1,0 +1,62 @@
+# Copyright (C) 2026 K410Sh4
+# SPDX-License-Identifier: GPL-3.0-only
+name: BA Core K.BA Resource Bridge
+
+on:
+  push:
+    branches:
+      - main
+      - integration/ba-kba-resource-bridge-v0.1
+    paths:
+      - "ba-kba-bridge/**"
+      - "ba_core/**"
+      - "kba/**"
+      - ".github/workflows/ba-kba-resource-bridge.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "ba-kba-bridge/**"
+      - "ba_core/**"
+      - "kba/**"
+      - ".github/workflows/ba-kba-resource-bridge.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bridge-tests:
+    name: BA Core ↔ K.BA Bridge (Rust 1.75)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Rust 1.75.0
+        uses: dtolnay/rust-toolchain@1.75.0
+        with:
+          components: rustfmt, clippy
+
+      # Path dependencies are not test targets of the bridge crate, so run
+      # each owner crate's format, lint and tests explicitly.
+      - name: Check K.BA formatting
+        run: cargo fmt --manifest-path kba/Cargo.toml --all -- --check
+      - name: Lint K.BA
+        run: cargo clippy --manifest-path kba/Cargo.toml --all-targets --all-features -- -D warnings
+      - name: Test K.BA
+        run: cargo test --manifest-path kba/Cargo.toml --all-targets
+
+      - name: Check BA Core formatting
+        run: cargo fmt --manifest-path ba_core/Cargo.toml --all -- --check
+      - name: Lint BA Core
+        run: cargo clippy --manifest-path ba_core/Cargo.toml --all-targets --all-features -- -D warnings
+      - name: Test BA Core
+        run: cargo test --manifest-path ba_core/Cargo.toml --all-targets
+
+      - name: Check Bridge formatting
+        run: cargo fmt --manifest-path ba-kba-bridge/Cargo.toml --all -- --check
+      - name: Lint Bridge
+        run: cargo clippy --manifest-path ba-kba-bridge/Cargo.toml --all-targets --all-features -- -D warnings
+      - name: Test Bridge
+        run: cargo test --manifest-path ba-kba-bridge/Cargo.toml --all-targets
