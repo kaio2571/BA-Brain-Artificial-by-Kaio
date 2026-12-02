@@ -7,14 +7,18 @@ on:
     branches:
       - main
       - integration/ba-core-standalone-v1
+      - integration/ba-phase-5-3-temporal
       - 'feature/ba-execution-cost-*'
       - feature/ba-benchmark-identity-v1
       - feature/ba-rapl-multiscale-sweep-v1
     paths:
       - "ba_core/**"
+      - ".github/workflows/ba-core.yml"
+      - "scripts/ba_temporal_host_validation.sh"
   pull_request:
     branches:
       - main
+      - feature/ba-temporal-resource-regulation-v1-mainline
       - 'feature/ba-execution-cost-*'
       - feature/ba-benchmark-identity-v1
       - feature/ba-rapl-multiscale-sweep-v1
@@ -33,6 +37,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Check host validation script syntax
+        run: bash -n ../scripts/ba_temporal_host_validation.sh
       - name: Set up Rust 1.75.0
         uses: dtolnay/rust-toolchain@1.75.0
         with:
@@ -43,6 +49,13 @@ jobs:
         run: cargo clippy --all-targets --all-features -- -D warnings
       - name: Run tests
         run: cargo test --all-targets
+      - name: Run read-only provider/allostatic cycle probe on Linux CI
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'integration/ba-phase-5-3-temporal'
+        run: |
+          cargo run --release --example temporal_provider_cycle_probe -- \
+            1000 0.10 0.50 536870912 536870912 0.70 \
+            0.20 268435456 67108864 268435456 5000 \
+            1 1 2 2 1000 1000 500
 
   ba-core-stable:
     name: BA Core / Rust stable
@@ -53,6 +66,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Check host validation script syntax
+        run: bash -n ../scripts/ba_temporal_host_validation.sh
       - name: Set up stable Rust
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -63,3 +78,10 @@ jobs:
         run: cargo clippy --all-targets --all-features -- -D warnings
       - name: Run tests
         run: cargo test --all-targets
+      - name: Run read-only provider/allostatic cycle probe on Linux CI
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'integration/ba-phase-5-3-temporal'
+        run: |
+          cargo run --release --example temporal_provider_cycle_probe -- \
+            1000 0.10 0.50 536870912 536870912 0.70 \
+            0.20 268435456 67108864 268435456 5000 \
+            1 1 2 2 1000 1000 500

@@ -558,6 +558,7 @@ mod tests {
                 clock_domain: "test-clock".to_owned(),
                 monotonic_ticks: ticks,
                 resolution_ns: Some(1),
+                sequence: None,
             },
         )
     }

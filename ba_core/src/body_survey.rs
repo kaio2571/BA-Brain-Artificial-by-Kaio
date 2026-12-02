@@ -167,6 +167,7 @@ fn monotonic_sample_time() -> SampleTime {
         clock_domain: "ba-body-survey-monotonic".to_owned(),
         monotonic_ticks: origin.elapsed().as_nanos(),
         resolution_ns: None,
+        sequence: None,
     }
 }
 
@@ -211,6 +212,7 @@ mod tests {
             clock_domain: format!("{id}-clock"),
             monotonic_ticks: 100,
             resolution_ns: None,
+            sequence: None,
         };
         let observation = MetricObservation {
             metric,

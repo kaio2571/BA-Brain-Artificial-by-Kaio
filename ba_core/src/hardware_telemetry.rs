@@ -19,6 +19,9 @@ pub enum MetricUnit {
     Celsius,
     Watts,
     Joules,
+    /// Number of CPU cores consumed on average over a measured interval.
+    /// Values greater than one are valid on multicore hosts.
+    Cores,
 }
 
 /// A normalized metric understood by the body model.
@@ -40,6 +43,7 @@ pub enum MetricKind {
     SystemMemoryPressureFull,
     CgroupMemoryPressureSome,
     CgroupMemoryPressureFull,
+    CgroupCpuCoresUsed,
     MemoryBandwidth,
     GpuUtilization,
     GpuMemoryUsed,
@@ -69,6 +73,7 @@ impl MetricKind {
             | Self::CgroupMemoryPressureSome
             | Self::CgroupMemoryPressureFull => MetricUnit::Fraction,
             Self::CpuFrequency => MetricUnit::Megahertz,
+            Self::CgroupCpuCoresUsed => MetricUnit::Cores,
             Self::MemoryUsed
             | Self::MemoryCapacity
             | Self::MemoryAvailable
@@ -123,12 +128,16 @@ pub enum ObservationStatus {
     Unbounded,
 }
 
-/// Monotonic timestamp whose ticks are meaningful only inside its clock domain.
+/// Monotonic timestamp whose ticks are nanoseconds and are meaningful only inside its clock domain.
+///
+/// `resolution_ns` describes the clock's resolution; it does not define the tick unit.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SampleTime {
     pub clock_domain: String,
     pub monotonic_ticks: u128,
     pub resolution_ns: Option<u64>,
+    /// Provider-owned monotonically increasing sample sequence, when available.
+    pub sequence: Option<u64>,
 }
 
 impl SampleTime {
@@ -138,6 +147,9 @@ impl SampleTime {
         }
         if self.resolution_ns == Some(0) {
             return Err(TelemetryError::InvalidValue("resolution_ns"));
+        }
+        if self.sequence == Some(0) {
+            return Err(TelemetryError::InvalidValue("sequence"));
         }
         Ok(())
     }
@@ -379,6 +391,7 @@ mod tests {
             clock_domain: "linux-monotonic".to_owned(),
             monotonic_ticks: 42,
             resolution_ns: Some(1),
+            sequence: None,
         }
     }
 
@@ -396,6 +409,18 @@ mod tests {
             freshness_limit_ms: Some(1_000),
             estimation_method: None,
         }
+    }
+
+    #[test]
+    fn sample_sequence_must_be_positive_when_present() {
+        let mut timestamp = time();
+        timestamp.sequence = Some(1);
+        assert!(timestamp.validate().is_ok());
+        timestamp.sequence = Some(0);
+        assert_eq!(
+            timestamp.validate(),
+            Err(TelemetryError::InvalidValue("sequence"))
+        );
     }
 
     #[test]

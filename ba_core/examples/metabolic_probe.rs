@@ -15,12 +15,14 @@
 fn main() -> Result<(), String> {
     use ba_core::cgroup_memory_budget::advisory_cgroup_memory_budget;
     use ba_core::hardware_telemetry::BodyTelemetryProvider;
+    use ba_core::linux_clock::boottime_reference;
     use ba_core::linux_hwmon_telemetry::LinuxHwmonTelemetryProvider;
     use ba_core::linux_proc_telemetry::LinuxProcTelemetryProvider;
     use ba_core::linux_process_memory_telemetry::LinuxProcessMemoryTelemetryProvider;
     use ba_core::metabolic_model::{
         MetabolicBudgetPolicy, SelfModelComposition, SelfModelSnapshot,
     };
+    use ba_core::temporal_regulation::TemporalSequenceGuard;
     use std::str::FromStr;
     use std::thread;
     use std::time::Duration;
@@ -90,7 +92,7 @@ fn main() -> Result<(), String> {
     println!("=== Linux procfs / host resource snapshot ===");
     print_snapshot(&proc_snapshot);
 
-    let mut composition_sources = vec![proc_snapshot.clone()];
+    let mut composition_batches = vec![proc_batch];
 
     if let Some(policy) = policy {
         let budget = proc_snapshot
@@ -115,7 +117,7 @@ fn main() -> Result<(), String> {
             Ok(snapshot) => {
                 println!("=== Linux process and cgroup memory observations ===");
                 print_snapshot(&snapshot);
-                composition_sources.push(snapshot);
+                composition_batches.push(batch);
             }
             Err(error) => println!("process memory batch rejected: {error:?}"),
         },
@@ -128,14 +130,21 @@ fn main() -> Result<(), String> {
             Ok(snapshot) => {
                 println!("=== Linux hwmon temperature observations ===");
                 print_snapshot(&snapshot);
-                composition_sources.push(snapshot);
+                composition_batches.push(batch);
             }
             Err(error) => println!("hwmon batch rejected: {error:?}"),
         },
         Err(error) => println!("hwmon unavailable: {error:?}"),
     }
 
-    match SelfModelComposition::from_snapshots(composition_sources) {
+    let temporal_reference =
+        boottime_reference().map_err(|error| format!("BOOTTIME reference: {error:?}"))?;
+    let mut sequence_guard = TemporalSequenceGuard::default();
+    match SelfModelComposition::from_batches_with_sequence(
+        &composition_batches,
+        &temporal_reference.domain,
+        &mut sequence_guard,
+    ) {
         Ok(composition) => {
             println!("=== Cross-provider Self-Model composition ===");
             println!(

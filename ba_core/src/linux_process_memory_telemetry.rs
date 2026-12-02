@@ -13,8 +13,6 @@ use crate::hardware_telemetry::{
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Component, Path, PathBuf};
-use std::sync::OnceLock;
-use std::time::Instant;
 
 const PROVIDER_ID: &str = "linux-process-cgroup-memory-v1";
 
@@ -133,7 +131,8 @@ impl BodyTelemetryProvider for LinuxProcessMemoryTelemetryProvider {
         self.capabilities
             .validate()
             .map_err(ProviderError::InvalidResponse)?;
-        let captured_at = monotonic_sample_time();
+        let captured_at = crate::linux_clock::boottime_sample_time()
+            .map_err(|_| ProviderError::TemporarilyUnavailable)?;
 
         let process_rss = match self.read_proc("self/status") {
             Ok(contents) => match parse_vm_rss(&contents) {
@@ -423,16 +422,6 @@ fn read_error_status(error: std::io::Error) -> ObservationStatus {
             ObservationStatus::TemporarilyUnavailable
         }
         _ => ObservationStatus::Faulted,
-    }
-}
-
-fn monotonic_sample_time() -> SampleTime {
-    static ORIGIN: OnceLock<Instant> = OnceLock::new();
-    let origin = ORIGIN.get_or_init(Instant::now);
-    SampleTime {
-        clock_domain: "linux-process-memory-monotonic".to_owned(),
-        monotonic_ticks: origin.elapsed().as_nanos(),
-        resolution_ns: Some(1),
     }
 }
 
