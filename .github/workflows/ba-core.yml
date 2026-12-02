@@ -7,11 +7,14 @@ on:
     branches:
       - main
       - integration/ba-core-standalone-v1
+      - integration/ba-phase-5-3-temporal
       - 'feature/ba-execution-cost-*'
       - feature/ba-benchmark-identity-v1
       - feature/ba-rapl-multiscale-sweep-v1
     paths:
       - "ba_core/**"
+      - ".github/workflows/ba-core.yml"
+      - "scripts/ba_temporal_host_validation.sh"
   pull_request:
     branches:
       - main
