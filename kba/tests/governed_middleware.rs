@@ -4,11 +4,11 @@
 use kba_cognitive_runtime::{
     ActionEvidence, ActionProposal, ActionRisk, AdaptiveCognitiveNetwork, CognitiveCapability,
     CognitiveConnection, CognitiveRequest, CognitiveRuntime, ComponentExecutor, ComponentId,
-    ConnectionKind, DecisionJournal, EvidenceFreshness, ExecutionControl,
-    ExecutionLeaseManager, ExecutionLedger, ExecutionTarget, ExecutorRegistry,
-    Guardian, GuardianPolicy, GuardianReason, JournalEventInput, JournalEventKind, LedgerStatus,
-    NetworkNode, NeuralComponent, NeuralComponentKind, ResourceBudget, ResourceSnapshot,
-    ResourceVector, RuntimeError, CONTRACT_SCHEMA_VERSION,
+    ConnectionKind, DecisionJournal, EvidenceFreshness, ExecutionControl, ExecutionLeaseManager,
+    ExecutionLedger, ExecutionTarget, ExecutorRegistry, Guardian, GuardianPolicy, GuardianReason,
+    JournalEventInput, JournalEventKind, LedgerStatus, NetworkNode, NeuralComponent,
+    NeuralComponentKind, ResourceBudget, ResourceSnapshot, ResourceVector, RuntimeError,
+    CONTRACT_SCHEMA_VERSION,
 };
 use rusqlite::Connection;
 use serde_json::{json, Value};
@@ -225,7 +225,10 @@ fn governed_runtime_denies_irreversible_action_before_adapter_invocation() {
         ))
     ));
     assert_eq!(calls.load(Ordering::SeqCst), 0);
-    assert!(ledger.get_operation("deny-operation-001").unwrap().is_none());
+    assert!(ledger
+        .get_operation("deny-operation-001")
+        .unwrap()
+        .is_none());
 
     let events = journal.list_page(&ledger, 0, 10).unwrap().events;
     assert_eq!(events.len(), 2);
@@ -407,6 +410,10 @@ fn ledger_v1_database_migrates_to_v2_without_losing_execution_rows() {
         )
         .unwrap();
     assert_eq!(row_count, 1);
-    assert!(ledger.list_journal_events_page(0, 10).unwrap().events.is_empty());
+    assert!(ledger
+        .list_journal_events_page(0, 10)
+        .unwrap()
+        .events
+        .is_empty());
     drop(ledger);
 }
