@@ -1,0 +1,410 @@
+// Copyright (C) 2026 K410Sh4
+// SPDX-License-Identifier: GPL-3.0-only
+
+use kba_cognitive_runtime::{
+    ActionEvidence, ActionProposal, ActionRisk, AdaptiveCognitiveNetwork, CognitiveCapability,
+    CognitiveConnection, CognitiveRequest, CognitiveRuntime, ComponentExecutor, ComponentId,
+    ConnectionKind, DecisionJournal, EvidenceFreshness, ExecutionControl, ExecutionIntent,
+    ExecutionLeaseManager, ExecutionLedger, ExecutionTarget, ExecutorRegistry, FeedbackOutcome,
+    Guardian, GuardianPolicy, GuardianReason, JournalEventInput, JournalEventKind, LedgerStatus,
+    NetworkNode, NeuralComponent, NeuralComponentKind, ResourceBudget, ResourceSnapshot,
+    ResourceVector, RuntimeError, CONTRACT_SCHEMA_VERSION,
+};
+use rusqlite::Connection;
+use serde_json::{json, Value};
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+struct TestDirectory(PathBuf);
+
+impl TestDirectory {
+    fn new() -> Self {
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!(
+            "kba-governed-middleware-{}-{nonce}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&path).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap();
+        }
+        Self(path)
+    }
+
+    fn database(&self) -> PathBuf {
+        self.0.join("execution-ledger.sqlite3")
+    }
+}
+
+impl Drop for TestDirectory {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+struct CountingExecutor(Arc<AtomicUsize>);
+
+impl ComponentExecutor for CountingExecutor {
+    fn execute(
+        &self,
+        _request: &CognitiveRequest,
+        _component: &NeuralComponent,
+    ) -> Result<Value, String> {
+        self.0.fetch_add(1, Ordering::SeqCst);
+        Ok(json!({"result": "ok"}))
+    }
+}
+
+fn runtime() -> (CognitiveRuntime, ResourceBudget, Arc<AtomicUsize>) {
+    let available = ResourceVector {
+        cpu_millis: 8_000,
+        ram_bytes: 12_000_000_000,
+        gpu_millis: 0,
+        vram_bytes: 0,
+        npu_units: 0,
+    };
+    let snapshot = ResourceSnapshot {
+        total: ResourceVector {
+            cpu_millis: 8_000,
+            ram_bytes: 16_000_000_000,
+            ..ResourceVector::default()
+        },
+        available,
+        available_targets: vec![ExecutionTarget::Cpu],
+    };
+    let budget = ResourceBudget::new(
+        ResourceVector {
+            cpu_millis: 4_000,
+            ram_bytes: 4_000_000_000,
+            ..ResourceVector::default()
+        },
+        &snapshot,
+    )
+    .unwrap();
+
+    let mut network = AdaptiveCognitiveNetwork::default();
+    network
+        .add_capability(CognitiveCapability {
+            id: "reasoning".into(),
+            name: "Reasoning".to_owned(),
+            domain: "reasoning".to_owned(),
+            intent_tags: BTreeSet::from(["calculation".to_owned()]),
+            context_tags: BTreeSet::new(),
+            enabled: true,
+        })
+        .unwrap();
+    network
+        .add_component(NeuralComponent {
+            id: "deterministic-tool".into(),
+            name: "Deterministic tool".to_owned(),
+            kind: NeuralComponentKind::DeterministicTool,
+            supported_capabilities: BTreeSet::from(["reasoning".into()]),
+            context_tags: BTreeSet::new(),
+            execution_target: ExecutionTarget::Cpu,
+            estimated_cost: ResourceVector {
+                cpu_millis: 100,
+                ram_bytes: 1024,
+                ..ResourceVector::default()
+            },
+            resource_estimate_available: true,
+            baseline_quality: 0.9,
+            enabled: true,
+            metadata: BTreeMap::new(),
+        })
+        .unwrap();
+    network
+        .add_connection(CognitiveConnection {
+            from: NetworkNode::Capability("reasoning".into()),
+            to: NetworkNode::Component("deterministic-tool".into()),
+            kind: ConnectionKind::Supports,
+            weight: 0.9,
+            observations: 1,
+            successes: 1,
+        })
+        .unwrap();
+
+    let calls = Arc::new(AtomicUsize::new(0));
+    let mut executors = ExecutorRegistry::default();
+    executors.register(
+        ComponentId::from("deterministic-tool"),
+        CountingExecutor(calls.clone()),
+    );
+    (
+        CognitiveRuntime::new(network, snapshot, budget, executors).unwrap(),
+        ResourceBudget::new(
+            ResourceVector {
+                cpu_millis: 4_000,
+                ram_bytes: 4_000_000_000,
+                ..ResourceVector::default()
+            },
+            &ResourceSnapshot {
+                total: ResourceVector {
+                    cpu_millis: 8_000,
+                    ram_bytes: 16_000_000_000,
+                    ..ResourceVector::default()
+                },
+                available,
+                available_targets: vec![ExecutionTarget::Cpu],
+            },
+        )
+        .unwrap(),
+        calls,
+    )
+}
+
+fn request(id: &str) -> CognitiveRequest {
+    CognitiveRequest {
+        schema_version: CONTRACT_SCHEMA_VERSION,
+        request_id: id.to_owned(),
+        intent: "calculation".to_owned(),
+        context_tags: BTreeSet::new(),
+        required_capabilities: vec!["reasoning".into()],
+        input: json!({"value": 7, "private_data": "never persist"}),
+        max_components: 1,
+    }
+}
+
+fn proposal(id: &str, risk: ActionRisk) -> ActionProposal {
+    ActionProposal {
+        action_id: id.to_owned(),
+        action_kind: "cognitive_execution".to_owned(),
+        target_id: Some("kba-runtime".to_owned()),
+        risk,
+        resources: ResourceVector {
+            cpu_millis: 500,
+            ram_bytes: 1_000_000,
+            ..ResourceVector::default()
+        },
+        requested_duration_ms: 5_000,
+        evidence: ActionEvidence {
+            freshness: EvidenceFreshness::Fresh,
+            verifier_ref: Some("verifier-run-001".to_owned()),
+            snapshot_ref: Some("snapshot-001".to_owned()),
+        },
+    }
+}
+
+fn guardian(budget: ResourceBudget) -> Guardian {
+    Guardian::new(GuardianPolicy::conservative(budget.max, 30_000)).unwrap()
+}
+
+#[test]
+fn governed_runtime_denies_irreversible_action_before_adapter_invocation() {
+    let directory = TestDirectory::new();
+    let mut ledger = ExecutionLedger::open(directory.database()).unwrap();
+    let journal = DecisionJournal;
+    let (runtime, budget, calls) = runtime();
+    let leases = ExecutionLeaseManager::new(budget.max, 1, 0).unwrap();
+    let control = ExecutionControl::unbounded();
+    let guardian = guardian(budget);
+
+    let result = runtime.execute_governed_with_ledger(
+        &request("deny-operation-001"),
+        &proposal("deny-operation-001", ActionRisk::Irreversible),
+        &guardian,
+        &control,
+        &leases,
+        &mut ledger,
+        &journal,
+        Duration::from_secs(2),
+    );
+
+    assert!(matches!(
+        result,
+        Err(RuntimeError::GovernanceDenied(
+            GuardianReason::IrreversibleActionDenied
+        ))
+    ));
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    assert!(ledger.get_operation("deny-operation-001").unwrap().is_none());
+
+    let events = journal.list_page(&ledger, 0, 10).unwrap().events;
+    assert_eq!(events.len(), 2);
+    assert_eq!(events[0].payload.kind, JournalEventKind::ActionProposed);
+    assert_eq!(events[1].payload.kind, JournalEventKind::ActionDenied);
+    ledger.verify_integrity().unwrap();
+}
+
+#[test]
+fn governed_runtime_journals_decision_and_executes_only_after_permit() {
+    let directory = TestDirectory::new();
+    let mut ledger = ExecutionLedger::open(directory.database()).unwrap();
+    let journal = DecisionJournal;
+    let (runtime, budget, calls) = runtime();
+    let leases = ExecutionLeaseManager::new(budget.max, 1, 0).unwrap();
+    let control = ExecutionControl::unbounded();
+    let guardian = guardian(budget);
+
+    let report = runtime
+        .execute_governed_with_ledger(
+            &request("permit-operation-001"),
+            &proposal("permit-operation-001", ActionRisk::Reversible),
+            &guardian,
+            &control,
+            &leases,
+            &mut ledger,
+            &journal,
+            Duration::from_secs(2),
+        )
+        .unwrap();
+
+    assert!(report.complete);
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    assert_eq!(
+        ledger
+            .get_operation("permit-operation-001")
+            .unwrap()
+            .unwrap()
+            .status,
+        LedgerStatus::Succeeded
+    );
+
+    let events = journal.list_page(&ledger, 0, 10).unwrap().events;
+    assert_eq!(events.len(), 3);
+    assert_eq!(events[0].payload.kind, JournalEventKind::ActionProposed);
+    assert_eq!(events[1].payload.kind, JournalEventKind::ActionPermitted);
+    assert_eq!(events[2].payload.kind, JournalEventKind::ExecutionObserved);
+
+    let ledger_events = serde_json::to_string(&ledger.list_events().unwrap()).unwrap();
+    let journal_events = serde_json::to_string(&events).unwrap();
+    assert!(!ledger_events.contains("never persist"));
+    assert!(!journal_events.contains("never persist"));
+    ledger.verify_integrity().unwrap();
+}
+
+#[test]
+fn decision_journal_is_append_only_persistent_and_keyset_paginated() {
+    let directory = TestDirectory::new();
+    let database = directory.database();
+    let journal = DecisionJournal;
+    let mut ledger = ExecutionLedger::open(&database).unwrap();
+
+    for index in 0..105 {
+        journal
+            .append(
+                &mut ledger,
+                JournalEventInput {
+                    subject_id: format!("action-{index:03}"),
+                    correlation_id: Some("journal-operation-001".to_owned()),
+                    kind: JournalEventKind::ActionProposed,
+                    details: BTreeMap::from([("policy_version".to_owned(), "1".to_owned())]),
+                },
+            )
+            .unwrap();
+    }
+
+    let first = journal.list_page(&ledger, 0, 100).unwrap();
+    assert_eq!(first.events.len(), 100);
+    let cursor = first.next_after_sequence.unwrap();
+    let second = journal.list_page(&ledger, cursor, 100).unwrap();
+    assert_eq!(second.events.len(), 5);
+    assert!(second.next_after_sequence.is_none());
+    assert_eq!(first.events[0].sequence, 1);
+    assert_eq!(second.events[4].sequence, 105);
+    assert!(journal.list_page(&ledger, -1, 10).is_err());
+    assert!(journal.list_page(&ledger, 0, 0).is_err());
+
+    let external = Connection::open(&database).unwrap();
+    assert!(external
+        .execute(
+            "UPDATE decision_journal_events SET event_json='{}' WHERE sequence=1",
+            [],
+        )
+        .is_err());
+    assert!(external
+        .execute("DELETE FROM decision_journal_events WHERE sequence=1", [])
+        .is_err());
+
+    ledger.verify_integrity().unwrap();
+    drop(ledger);
+
+    let reopened = ExecutionLedger::open(&database).unwrap();
+    let persisted = journal.list_page(&reopened, 100, 10).unwrap();
+    assert_eq!(persisted.events.len(), 5);
+    assert_eq!(persisted.events[0].sequence, 101);
+    reopened.verify_integrity().unwrap();
+}
+
+#[test]
+fn ledger_v1_database_migrates_to_v2_without_losing_execution_rows() {
+    let directory = TestDirectory::new();
+    let database = directory.database();
+    {
+        let connection = Connection::open(&database).unwrap();
+        connection
+            .execute_batch(
+                "CREATE TABLE execution_operations (
+                    operation_id TEXT PRIMARY KEY,
+                    intent_json TEXT NOT NULL,
+                    intent_sha256 TEXT NOT NULL,
+                    status TEXT NOT NULL CHECK (
+                        status IN ('prepared','executing','succeeded','partial','failed','reconciliation_required')
+                    ),
+                    created_at_unix_ms INTEGER NOT NULL,
+                    started_at_unix_ms INTEGER,
+                    finished_at_unix_ms INTEGER,
+                    receipt_json TEXT,
+                    receipt_sha256 TEXT,
+                    receipt_error_code TEXT
+                );
+                CREATE INDEX idx_execution_operations_status
+                    ON execution_operations(status, created_at_unix_ms);
+                CREATE TABLE execution_ledger_events (
+                    sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+                    operation_id TEXT NOT NULL REFERENCES execution_operations(operation_id),
+                    event_json TEXT NOT NULL,
+                    previous_hash TEXT NOT NULL,
+                    event_hash TEXT NOT NULL
+                );
+                CREATE INDEX idx_execution_ledger_events_operation
+                    ON execution_ledger_events(operation_id, sequence);
+                CREATE TRIGGER execution_ledger_events_no_update
+                    BEFORE UPDATE ON execution_ledger_events
+                    BEGIN SELECT RAISE(ABORT, 'immutable'); END;
+                CREATE TRIGGER execution_ledger_events_no_delete
+                    BEFORE DELETE ON execution_ledger_events
+                    BEGIN SELECT RAISE(ABORT, 'immutable'); END;
+                INSERT INTO execution_operations(
+                    operation_id, intent_json, intent_sha256, status, created_at_unix_ms
+                ) VALUES (
+                    'legacy-operation-001',
+                    '{\"operation_id\":\"legacy-operation-001\",\"operation_kind\":\"cognitive_execution\",\"target_id\":\"kba-runtime\",\"metadata\":{}}',
+                    'legacy-fixture-digest',
+                    'prepared',
+                    1
+                );
+                PRAGMA user_version=1;",
+            )
+            .unwrap();
+    }
+
+    let mut ledger = ExecutionLedger::open(&database).unwrap();
+    let version: i64 = Connection::open(&database)
+        .unwrap()
+        .pragma_query_value(None, "user_version", |row| row.get(0))
+        .unwrap();
+    assert_eq!(version, 2);
+
+    // Migration retains the existing operation row. Its intentionally synthetic digest
+    // is detected as corrupt on read; the schema migration itself must not delete it.
+    let row_count: i64 = Connection::open(&database)
+        .unwrap()
+        .query_row(
+            "SELECT COUNT(*) FROM execution_operations WHERE operation_id='legacy-operation-001'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(row_count, 1);
+    assert!(ledger.list_journal_events_page(0, 10).unwrap().events.is_empty());
+    drop(ledger);
+}
