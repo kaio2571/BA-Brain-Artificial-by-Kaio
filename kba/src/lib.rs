@@ -8,6 +8,7 @@
 //! por implementações de ComponentExecutor.
 
 mod execution_control;
+mod execution_ledger;
 mod executor;
 mod host;
 mod ids;
@@ -22,6 +23,10 @@ pub use execution_control::{
     ExecutionLeaseSnapshot, LeaseError,
 };
 pub use executor::{ComponentExecutor, ExecutorRegistry};
+pub use execution_ledger::{
+    ExecutionIntent, ExecutionLedger, ExecutionLedgerError, ExecutionLedgerEvent,
+    ExecutionLedgerEventPayload, ExecutionReceipt, LedgerOperation, LedgerStatus, ReceiptOutcome,
+};
 pub use host::{
     HostCommand, HostError, HostRequest, HostResponse, HostState, RuntimeHost,
     HOST_PROTOCOL_VERSION, MAX_REQUEST_BYTES,
