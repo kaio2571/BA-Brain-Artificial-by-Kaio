@@ -27,7 +27,7 @@ Para cada atualização, o Bridge exige:
 3. `TemporalReference` em clock domain compatível, nanossegundos e resolução válida;
 4. política explícita por métrica via `CgroupBudgetFreshnessPolicy`;
 5. `TemporalAssessment::Fresh` nas três observações;
-6. sequence counters presentes e crescentes no `TemporalSequenceGuard`;
+6. sequence counters presentes e crescentes no guard interno do `ResourceRefreshCoordinator`;
 7. `BudgetEnforcement::AdvisoryOnly` e valores de byte exatos/qualificados no BA Core.
 
 Qualquer campo ausente, stale, futuro, regressivo, com clock domain incompatível, provider/device divergente ou sequência repetida bloqueia a atualização. O Bridge não converte unknown/unavailable em zero.
@@ -45,9 +45,9 @@ A admissão não altera o orçamento para cognição foreground; o chamador deve
 
 O K.BA passa a expor `replace_resource_state(snapshot, budget)`, que valida o par inteiro antes de alterar ambos os campos, e `resource_state()` para leitura. O Bridge constrói a atualização em valores candidatos e somente efetua a substituição após todas as verificações. A rede cognitiva, feedback aprendido, conexões e registry de executores não são substituídos.
 
-`ResourceRefreshCoordinator` mantém epoch aceito e `TemporalSequenceGuard`. Ambos são confirmados somente depois que a substituição do runtime tem sucesso. Falhas mantêm os estados anteriores. O coordenador deve ser serializado por runtime pelo chamador.
+`ResourceRefreshCoordinator` mantém epoch aceito e `TemporalSequenceGuard` internamente. Ambos são confirmados somente depois que a substituição do runtime tem sucesso. Falhas mantêm os estados anteriores. O chamador mantém uma instância do coordenador por runtime e serializa as atualizações. `ResourceRefreshInput` agrupa snapshot, budget, composição, política temporal, referência de clock, política de frescor e identidade esperada.
 
-A persistência do guard através de reinício de processo não faz parte desta etapa. Reinício exige nova identidade de epoch validada externamente; o futuro Ledger deverá persistir intenções e receipts quando essa trilha for integrada.
+A persistência do guard através de reinício de processo não faz parte desta etapa. Reinício exige confirmação externa de uma nova época de fonte e chamada explícita a `reset_after_source_restart`, que limpa os dois guards. O futuro Ledger deverá persistir intenções e receipts quando essa trilha for integrada.
 
 ## Segurança e não objetivos
 

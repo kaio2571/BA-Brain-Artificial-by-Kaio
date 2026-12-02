@@ -1,20 +1,17 @@
 // Copyright (C) 2026 K410Sh4
 // SPDX-License-Identifier: GPL-3.0-only
 
-use ba_core::cgroup_memory_budget::{
-    advisory_cgroup_memory_budget, advisory_cgroup_memory_budget_with_temporal_sequence,
-    CgroupBudgetFreshnessPolicy,
-};
+use ba_core::cgroup_memory_budget::CgroupBudgetFreshnessPolicy;
 use ba_core::hardware_telemetry::{
     MetricKind, MetricObservation, MetricScope, MetricUnit, ObservationStatus, SampleTime,
     TelemetryBatch,
 };
 use ba_core::metabolic_model::{MetabolicBudgetPolicy, SelfModelComposition};
 use ba_core::temporal_regulation::{
-    ClockDomain, FreshnessPolicy, SuspendSemantics, TemporalReference, TemporalSequenceGuard,
+    ClockDomain, FreshnessPolicy, SuspendSemantics, TemporalReference,
 };
 use ba_kba_resource_bridge::{
-    constrain_optional_evolution_admission, MemoryAdmissionError, ResourceRefreshCoordinator,
+    MemoryAdmissionError, ResourceRefreshCoordinator, ResourceRefreshInput,
     RuntimeResourceRefreshError,
 };
 use kba_cognitive_runtime::{
@@ -30,12 +27,12 @@ const CLOCK_SOURCE: &str = "bridge-test-monotonic";
 const CLOCK_EPOCH: &str = "bridge-test-epoch";
 const CLOCK_DOMAIN: &str = "bridge-test-monotonic@bridge-test-epoch";
 
-fn sample_time(tick: u128, sequence: u64, clock_domain: &str) -> SampleTime {
+fn sample_time(tick: u128, sequence: Option<u64>, clock_domain: &str) -> SampleTime {
     SampleTime {
         clock_domain: clock_domain.to_owned(),
         monotonic_ticks: tick,
         resolution_ns: Some(1),
-        sequence: Some(sequence),
+        sequence,
     }
 }
 
@@ -44,7 +41,7 @@ fn observation(
     value: Option<u64>,
     status: ObservationStatus,
     tick: u128,
-    sequence: u64,
+    sequence: Option<u64>,
     device: &str,
     clock_domain: &str,
 ) -> MetricObservation<f64> {
@@ -65,7 +62,7 @@ fn observation(
 
 fn composition_at(
     tick: u128,
-    sequence: u64,
+    sequence: Option<u64>,
     device: &str,
     clock_domain: &str,
 ) -> SelfModelComposition {
@@ -113,7 +110,7 @@ fn unbounded_soft_composition() -> SelfModelComposition {
             Some(600),
             ObservationStatus::Measured,
             10,
-            11,
+            Some(11),
             DEVICE,
             CLOCK_DOMAIN,
         ),
@@ -122,7 +119,7 @@ fn unbounded_soft_composition() -> SelfModelComposition {
             Some(1_200),
             ObservationStatus::Measured,
             10,
-            11,
+            Some(11),
             DEVICE,
             CLOCK_DOMAIN,
         ),
@@ -131,14 +128,14 @@ fn unbounded_soft_composition() -> SelfModelComposition {
             None,
             ObservationStatus::Unbounded,
             10,
-            11,
+            Some(11),
             DEVICE,
             CLOCK_DOMAIN,
         ),
     ];
     let batch = TelemetryBatch {
         provider_id: PROVIDER.to_owned(),
-        captured_at: sample_time(10, 11, CLOCK_DOMAIN),
+        captured_at: sample_time(10, Some(11), CLOCK_DOMAIN),
         observations,
     };
     SelfModelComposition::from_batches(&[batch]).unwrap()
@@ -175,22 +172,6 @@ fn temporal_reference(tick: u128, clock_source: &str, clock_epoch: &str) -> Temp
         resolution_ns: 1,
         suspend_semantics: SuspendSemantics::IncludesSuspend,
     }
-}
-
-fn qualified_budget(
-    composition: &SelfModelComposition,
-    reference: &TemporalReference,
-) -> ba_core::cgroup_memory_budget::CgroupMemoryBudget {
-    let mut guard = TemporalSequenceGuard::default();
-    advisory_cgroup_memory_budget_with_temporal_sequence(
-        composition,
-        DEVICE,
-        &metabolic_policy(),
-        reference,
-        &freshness_policy(),
-        &mut guard,
-    )
-    .unwrap()
 }
 
 fn base_snapshot() -> ResourceSnapshot {
@@ -237,6 +218,34 @@ fn runtime(snapshot: &ResourceSnapshot, budget: ResourceBudget) -> CognitiveRunt
     .unwrap()
 }
 
+fn refresh_runtime(
+    coordinator: &mut ResourceRefreshCoordinator,
+    runtime: &mut CognitiveRuntime,
+    snapshot: &ResourceSnapshot,
+    requested: &ResourceBudget,
+    composition: &SelfModelComposition,
+    reference: &TemporalReference,
+    expected_cgroup_device_id: &str,
+) -> Result<
+    ba_kba_resource_bridge::RuntimeResourceRefreshReceipt,
+    RuntimeResourceRefreshError,
+> {
+    let policy = metabolic_policy();
+    let freshness = freshness_policy();
+    coordinator.refresh_from_composition(
+        runtime,
+        ResourceRefreshInput {
+            base_snapshot: snapshot,
+            requested_budget: requested,
+            composition,
+            policy: &policy,
+            reference,
+            freshness: &freshness,
+            expected_cgroup_device_id,
+        },
+    )
+}
+
 fn request() -> CognitiveRequest {
     CognitiveRequest {
         schema_version: CONTRACT_SCHEMA_VERSION,
@@ -253,121 +262,106 @@ fn request() -> CognitiveRequest {
 fn finite_limits_reduce_only_optional_ram_and_preserve_environment_snapshot() {
     let snapshot = base_snapshot();
     let requested = requested_budget(&snapshot);
-    let composition = composition_at(10, 11, DEVICE, CLOCK_DOMAIN);
+    let mut runtime = runtime(&snapshot, requested);
+    let composition = composition_at(10, Some(11), DEVICE, CLOCK_DOMAIN);
     let reference = temporal_reference(10, CLOCK_SOURCE, CLOCK_EPOCH);
-    let cgroup = qualified_budget(&composition, &reference);
+    let mut coordinator = ResourceRefreshCoordinator::new();
+    let receipt = refresh_runtime(
+        &mut coordinator, &mut runtime, &snapshot, &requested, &composition, &reference, DEVICE,
+    ).unwrap();
 
-    let admission =
-        constrain_optional_evolution_admission(&snapshot, &requested, &cgroup, DEVICE).unwrap();
-
-    assert_eq!(admission.resource_snapshot, snapshot);
-    assert_eq!(admission.resource_budget.max.ram_bytes, 100);
-    assert_eq!(admission.evidence.hard_limit_headroom_bytes, Some(400));
-    assert_eq!(admission.evidence.soft_pressure_headroom_bytes, Some(100));
-    assert_eq!(
-        admission.evidence.applied_evolution_memory_cap_bytes,
-        Some(100)
-    );
-    assert_eq!(admission.evidence.cgroup_current_bytes, 600);
-    assert!(admission.evidence.temporal_assessment.all_fresh());
-    assert!(admission
-        .evidence
-        .temporal_assessment
-        .is_sequence_qualified());
-
-    assert_eq!(
-        admission.resource_budget.max.cpu_millis,
-        requested.max.cpu_millis
-    );
-    assert_eq!(
-        admission.resource_budget.max.gpu_millis,
-        requested.max.gpu_millis
-    );
-    assert_eq!(
-        admission.resource_budget.max.vram_bytes,
-        requested.max.vram_bytes
-    );
-    assert_eq!(
-        admission.resource_budget.max.npu_units,
-        requested.max.npu_units
-    );
-    assert_eq!(admission.resource_snapshot.available, snapshot.available);
-    assert_eq!(
-        admission.resource_snapshot.available_targets,
-        snapshot.available_targets
-    );
+    assert_eq!(runtime.resource_state().0, &snapshot);
+    assert_eq!(runtime.resource_state().1.max.ram_bytes, 100);
+    assert_eq!(receipt.evidence.hard_limit_headroom_bytes, Some(400));
+    assert_eq!(receipt.evidence.soft_pressure_headroom_bytes, Some(100));
+    assert_eq!(receipt.evidence.applied_evolution_memory_cap_bytes, Some(100));
+    assert_eq!(receipt.evidence.cgroup_current_bytes, 600);
+    assert!(receipt.evidence.temporal_assessment.all_fresh());
+    assert!(receipt.evidence.temporal_assessment.is_sequence_qualified());
+    assert_eq!(runtime.resource_state().1.max.cpu_millis, requested.max.cpu_millis);
+    assert_eq!(runtime.resource_state().1.max.gpu_millis, requested.max.gpu_millis);
+    assert_eq!(runtime.resource_state().1.max.vram_bytes, requested.max.vram_bytes);
+    assert_eq!(runtime.resource_state().1.max.npu_units, requested.max.npu_units);
+    assert_eq!(runtime.resource_state().0.available, snapshot.available);
+    assert_eq!(runtime.resource_state().0.available_targets, snapshot.available_targets);
 }
 
 #[test]
 fn explicit_unbounded_soft_threshold_does_not_become_numeric_free_memory() {
     let snapshot = base_snapshot();
     let requested = requested_budget(&snapshot);
+    let mut runtime = runtime(&snapshot, requested);
     let composition = unbounded_soft_composition();
     let reference = temporal_reference(10, CLOCK_SOURCE, CLOCK_EPOCH);
-    let cgroup = qualified_budget(&composition, &reference);
+    let mut coordinator = ResourceRefreshCoordinator::new();
+    let receipt = refresh_runtime(
+        &mut coordinator, &mut runtime, &snapshot, &requested, &composition, &reference, DEVICE,
+    ).unwrap();
 
-    let admission =
-        constrain_optional_evolution_admission(&snapshot, &requested, &cgroup, DEVICE).unwrap();
-
-    assert_eq!(admission.evidence.hard_limit_headroom_bytes, Some(400));
-    assert_eq!(admission.evidence.soft_pressure_headroom_bytes, None);
-    assert_eq!(
-        admission.evidence.applied_evolution_memory_cap_bytes,
-        Some(400)
-    );
-    assert_eq!(admission.resource_budget.max.ram_bytes, 400);
+    assert_eq!(receipt.evidence.hard_limit_headroom_bytes, Some(400));
+    assert_eq!(receipt.evidence.soft_pressure_headroom_bytes, None);
+    assert_eq!(receipt.evidence.applied_evolution_memory_cap_bytes, Some(400));
+    assert_eq!(runtime.resource_state().1.max.ram_bytes, 400);
 }
 
 #[test]
-fn legacy_unqualified_budget_is_rejected_fail_closed() {
-    let snapshot = base_snapshot();
-    let requested = requested_budget(&snapshot);
-    let composition = composition_at(10, 11, DEVICE, CLOCK_DOMAIN);
-    let legacy = advisory_cgroup_memory_budget(&composition, DEVICE, &metabolic_policy()).unwrap();
-
-    assert!(matches!(
-        constrain_optional_evolution_admission(&snapshot, &requested, &legacy, DEVICE),
-        Err(MemoryAdmissionError::TemporalEvidenceUnqualified { .. })
-    ));
-}
-
-#[test]
-fn wrong_cgroup_identity_is_rejected() {
-    let snapshot = base_snapshot();
-    let requested = requested_budget(&snapshot);
-    let composition = composition_at(10, 11, DEVICE, CLOCK_DOMAIN);
-    let reference = temporal_reference(10, CLOCK_SOURCE, CLOCK_EPOCH);
-    let cgroup = qualified_budget(&composition, &reference);
-
-    assert!(matches!(
-        constrain_optional_evolution_admission(&snapshot, &requested, &cgroup, "cgroup:other"),
-        Err(MemoryAdmissionError::CgroupIdentityMismatch { .. })
-    ));
-}
-
-#[test]
-fn stale_temporal_evidence_cannot_change_kba_budget_or_sequence_guard() {
+fn missing_sequence_is_rejected_without_advancing_coordinator_then_valid_retry_succeeds() {
     let snapshot = base_snapshot();
     let requested = requested_budget(&snapshot);
     let mut runtime = runtime(&snapshot, requested);
-    let composition = composition_at(10, 11, DEVICE, CLOCK_DOMAIN);
+    let missing_sequence = composition_at(10, None, DEVICE, CLOCK_DOMAIN);
+    let reference = temporal_reference(10, CLOCK_SOURCE, CLOCK_EPOCH);
+    let mut coordinator = ResourceRefreshCoordinator::new();
+    let rejected = refresh_runtime(
+        &mut coordinator, &mut runtime, &snapshot, &requested, &missing_sequence, &reference, DEVICE,
+    );
+    assert!(matches!(rejected, Err(RuntimeResourceRefreshError::BudgetDerivation(_))));
+    assert_eq!(runtime.resource_state().0, &snapshot);
+    assert_eq!(runtime.resource_state().1, &requested);
+    assert!(coordinator.last_epoch().is_none());
+
+    // Retry at the same tick with a valid provider sequence: rejection did not
+    // partially commit the coordinator's sequence guard.
+    let valid = composition_at(10, Some(11), DEVICE, CLOCK_DOMAIN);
+    refresh_runtime(
+        &mut coordinator, &mut runtime, &snapshot, &requested, &valid, &reference, DEVICE,
+    ).unwrap();
+    assert_eq!(runtime.resource_state().1.max.ram_bytes, 100);
+}
+
+#[test]
+fn wrong_cgroup_identity_is_rejected_before_resource_state_changes() {
+    let snapshot = base_snapshot();
+    let requested = requested_budget(&snapshot);
+    let mut runtime = runtime(&snapshot, requested);
+    let composition = composition_at(10, Some(11), "cgroup:other", CLOCK_DOMAIN);
+    let reference = temporal_reference(10, CLOCK_SOURCE, CLOCK_EPOCH);
+    let mut coordinator = ResourceRefreshCoordinator::new();
+    let result = refresh_runtime(
+        &mut coordinator, &mut runtime, &snapshot, &requested, &composition, &reference, DEVICE,
+    );
+    assert!(matches!(
+        result,
+        Err(RuntimeResourceRefreshError::EvidenceEpoch(
+            ba_kba_resource_bridge::ResourceEpochError::MissingObservation(_)
+        ))
+    ));
+    assert_eq!(runtime.resource_state().0, &snapshot);
+    assert_eq!(runtime.resource_state().1, &requested);
+    assert!(coordinator.last_epoch().is_none());
+}
+
+#[test]
+fn stale_temporal_evidence_cannot_change_kba_budget_or_coordinator_state() {
+    let snapshot = base_snapshot();
+    let requested = requested_budget(&snapshot);
+    let mut runtime = runtime(&snapshot, requested);
+    let composition = composition_at(10, Some(11), DEVICE, CLOCK_DOMAIN);
     let stale_reference = temporal_reference(2_000_000_010, CLOCK_SOURCE, CLOCK_EPOCH);
     let mut coordinator = ResourceRefreshCoordinator::new();
-    let mut sequence_guard = TemporalSequenceGuard::default();
-    let guard_before = sequence_guard.clone();
-
-    let result = coordinator.refresh_from_composition(
-        &mut runtime,
-        &snapshot,
-        &requested,
-        &composition,
-        &metabolic_policy(),
-        &stale_reference,
-        &freshness_policy(),
-        &mut sequence_guard,
-        DEVICE,
+    let result = refresh_runtime(
+        &mut coordinator, &mut runtime, &snapshot, &requested, &composition, &stale_reference, DEVICE,
     );
-
     assert!(matches!(
         result,
         Err(RuntimeResourceRefreshError::Admission(
@@ -376,7 +370,6 @@ fn stale_temporal_evidence_cannot_change_kba_budget_or_sequence_guard() {
     ));
     assert_eq!(runtime.resource_state().0, &snapshot);
     assert_eq!(runtime.resource_state().1, &requested);
-    assert_eq!(sequence_guard, guard_before);
     assert!(coordinator.last_epoch().is_none());
 }
 
@@ -386,98 +379,55 @@ fn valid_refresh_is_atomic_and_preserves_the_cognitive_network() {
     let requested = requested_budget(&snapshot);
     let mut runtime = runtime(&snapshot, requested);
     let initial_network_version = runtime.network().version();
-    let composition = composition_at(10, 11, DEVICE, CLOCK_DOMAIN);
+    let composition = composition_at(10, Some(11), DEVICE, CLOCK_DOMAIN);
     let reference = temporal_reference(10, CLOCK_SOURCE, CLOCK_EPOCH);
     let mut coordinator = ResourceRefreshCoordinator::new();
-    let mut sequence_guard = TemporalSequenceGuard::default();
-
-    let receipt = coordinator
-        .refresh_from_composition(
-            &mut runtime,
-            &snapshot,
-            &requested,
-            &composition,
-            &metabolic_policy(),
-            &reference,
-            &freshness_policy(),
-            &mut sequence_guard,
-            DEVICE,
-        )
-        .unwrap();
+    let receipt = refresh_runtime(
+        &mut coordinator, &mut runtime, &snapshot, &requested, &composition, &reference, DEVICE,
+    ).unwrap();
 
     assert_eq!(runtime.resource_state().0, &snapshot);
     assert_eq!(runtime.resource_state().1.max.ram_bytes, 100);
-    assert_eq!(
-        runtime.resource_state().1.max.cpu_millis,
-        requested.max.cpu_millis
-    );
+    assert_eq!(runtime.resource_state().1.max.cpu_millis, requested.max.cpu_millis);
     assert_eq!(runtime.network().version(), initial_network_version);
     assert_eq!(receipt.evidence.admitted_budget_ram_bytes, 100);
     assert_eq!(receipt.epoch.provider_id, PROVIDER);
     assert!(receipt.evidence.temporal_assessment.all_fresh());
     assert!(receipt.evidence.temporal_assessment.is_sequence_qualified());
-    assert_ne!(sequence_guard, TemporalSequenceGuard::default());
+    assert!(coordinator.last_epoch().is_some());
 }
 
 #[test]
-fn replayed_sequence_and_out_of_order_tick_do_not_mutate_installed_budget() {
+fn replay_and_out_of_order_samples_do_not_mutate_installed_budget() {
     let snapshot = base_snapshot();
     let requested = requested_budget(&snapshot);
     let mut runtime = runtime(&snapshot, requested);
     let mut coordinator = ResourceRefreshCoordinator::new();
-    let mut sequence_guard = TemporalSequenceGuard::default();
-
-    let first = composition_at(10, 11, DEVICE, CLOCK_DOMAIN);
+    let first = composition_at(10, Some(11), DEVICE, CLOCK_DOMAIN);
     let first_reference = temporal_reference(10, CLOCK_SOURCE, CLOCK_EPOCH);
-    coordinator
-        .refresh_from_composition(
-            &mut runtime,
-            &snapshot,
-            &requested,
-            &first,
-            &metabolic_policy(),
-            &first_reference,
-            &freshness_policy(),
-            &mut sequence_guard,
-            DEVICE,
-        )
-        .unwrap();
+    refresh_runtime(
+        &mut coordinator, &mut runtime, &snapshot, &requested, &first, &first_reference, DEVICE,
+    ).unwrap();
     assert_eq!(runtime.resource_state().1.max.ram_bytes, 100);
-    let committed_guard = sequence_guard.clone();
 
-    let replay = coordinator.refresh_from_composition(
-        &mut runtime,
-        &snapshot,
-        &requested,
-        &first,
-        &metabolic_policy(),
-        &first_reference,
-        &freshness_policy(),
-        &mut sequence_guard,
-        DEVICE,
+    let replay = refresh_runtime(
+        &mut coordinator, &mut runtime, &snapshot, &requested, &first, &first_reference, DEVICE,
     );
-    assert!(matches!(
-        replay,
-        Err(RuntimeResourceRefreshError::BudgetDerivation(_))
-            | Err(RuntimeResourceRefreshError::EvidenceEpoch(
-                ba_kba_resource_bridge::ResourceEpochError::NonMonotonicSample { .. }
-            ))
-    ));
+    assert!(matches!(replay, Err(RuntimeResourceRefreshError::BudgetDerivation(_))));
     assert_eq!(runtime.resource_state().1.max.ram_bytes, 100);
-    assert_eq!(sequence_guard, committed_guard);
 
-    let older = composition_at(9, 10, DEVICE, CLOCK_DOMAIN);
+    // The clock may have coarse resolution; a strictly newer provider sequence
+    // can still qualify another sample at the same monotonic tick.
+    let next_same_tick = composition_at(10, Some(12), DEVICE, CLOCK_DOMAIN);
+    refresh_runtime(
+        &mut coordinator, &mut runtime, &snapshot, &requested, &next_same_tick, &first_reference, DEVICE,
+    ).unwrap();
+    assert_eq!(runtime.resource_state().1.max.ram_bytes, 100);
+
+    let older = composition_at(9, Some(13), DEVICE, CLOCK_DOMAIN);
     let older_reference = temporal_reference(10, CLOCK_SOURCE, CLOCK_EPOCH);
-    let out_of_order = coordinator.refresh_from_composition(
-        &mut runtime,
-        &snapshot,
-        &requested,
-        &older,
-        &metabolic_policy(),
-        &older_reference,
-        &freshness_policy(),
-        &mut sequence_guard,
-        DEVICE,
+    let out_of_order = refresh_runtime(
+        &mut coordinator, &mut runtime, &snapshot, &requested, &older, &older_reference, DEVICE,
     );
     assert!(matches!(
         out_of_order,
@@ -486,7 +436,6 @@ fn replayed_sequence_and_out_of_order_tick_do_not_mutate_installed_budget() {
         ))
     ));
     assert_eq!(runtime.resource_state().1.max.ram_bytes, 100);
-    assert_eq!(sequence_guard, committed_guard);
 }
 
 #[test]
@@ -516,23 +465,12 @@ fn oversized_lease_manager_is_rejected_after_budget_reduction() {
     let mut runtime = runtime(&snapshot, requested);
     let oversized_leases = ExecutionLeaseManager::new(requested.max, 1, 0).unwrap();
 
-    let composition = composition_at(10, 11, DEVICE, CLOCK_DOMAIN);
+    let composition = composition_at(10, Some(11), DEVICE, CLOCK_DOMAIN);
     let reference = temporal_reference(10, CLOCK_SOURCE, CLOCK_EPOCH);
     let mut coordinator = ResourceRefreshCoordinator::new();
-    let mut sequence_guard = TemporalSequenceGuard::default();
-    coordinator
-        .refresh_from_composition(
-            &mut runtime,
-            &snapshot,
-            &requested,
-            &composition,
-            &metabolic_policy(),
-            &reference,
-            &freshness_policy(),
-            &mut sequence_guard,
-            DEVICE,
-        )
-        .unwrap();
+    refresh_runtime(
+        &mut coordinator, &mut runtime, &snapshot, &requested, &composition, &reference, DEVICE,
+    ).unwrap();
 
     assert_eq!(
         runtime.execute_with_control(

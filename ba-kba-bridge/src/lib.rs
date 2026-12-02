@@ -62,7 +62,7 @@ pub struct MemoryAdmissionEvidence {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct MemoryAdmission {
+struct MemoryAdmission {
     pub resource_snapshot: ResourceSnapshot,
     pub resource_budget: ResourceBudget,
     pub evidence: MemoryAdmissionEvidence,
@@ -130,7 +130,7 @@ fn headroom(
 /// The environmental ResourceSnapshot is validated and preserved unchanged;
 /// only ResourceBudget.max.ram_bytes is reduced. This does not create kernel
 /// quotas, change cgroup files, allocate memory, or control hardware.
-pub fn constrain_optional_evolution_admission(
+fn constrain_optional_evolution_admission(
     base_snapshot: &ResourceSnapshot,
     requested_budget: &ResourceBudget,
     cgroup: &CgroupMemoryBudget,
@@ -239,7 +239,7 @@ pub fn constrain_optional_evolution_admission(
 /// The runtime performs its own atomic snapshot/budget validation. Callers that
 /// use `execute_with_control` must also provide a lease manager compatible
 /// with the newly installed budget.
-pub fn refresh_optional_evolution_runtime(
+fn refresh_optional_evolution_runtime(
     runtime: &mut CognitiveRuntime,
     base_snapshot: &ResourceSnapshot,
     requested_budget: &ResourceBudget,
@@ -321,6 +321,21 @@ pub struct RuntimeResourceRefreshReceipt {
     pub evidence: MemoryAdmissionEvidence,
 }
 
+/// Complete, caller-owned inputs for one atomic resource refresh.
+///
+/// All references must describe one coherent collection cycle. The Bridge validates
+/// cgroup identity, temporal compatibility, freshness and per-stream sequence before
+/// changing the K.BA resource state.
+pub struct ResourceRefreshInput<'a> {
+    pub base_snapshot: &'a ResourceSnapshot,
+    pub requested_budget: &'a ResourceBudget,
+    pub composition: &'a SelfModelComposition,
+    pub policy: &'a MetabolicBudgetPolicy,
+    pub reference: &'a TemporalReference,
+    pub freshness: &'a CgroupBudgetFreshnessPolicy,
+    pub expected_cgroup_device_id: &'a str,
+}
+
 /// Stateful guard for ordered resource refreshes of one K.BA runtime/cgroup.
 ///
 /// The coordinator does not poll sensors. It derives the budget through the
@@ -337,6 +352,7 @@ pub struct RuntimeResourceRefreshReceipt {
 #[derive(Debug, Clone, Default)]
 pub struct ResourceRefreshCoordinator {
     last_epoch: Option<CgroupEvidenceEpoch>,
+    sequence_guard: TemporalSequenceGuard,
 }
 
 impl ResourceRefreshCoordinator {
@@ -350,7 +366,9 @@ impl ResourceRefreshCoordinator {
 
     /// Explicitly discard the prior monotonic baseline after a confirmed source restart.
     pub fn reset_after_source_restart(&mut self) -> Option<CgroupEvidenceEpoch> {
-        self.last_epoch.take()
+        let previous = self.last_epoch.take();
+        self.sequence_guard = TemporalSequenceGuard::default();
+        previous
     }
 
     /// Derive and install a non-regressing epoch; equal ticks require a newer provider sequence.
@@ -362,15 +380,18 @@ impl ResourceRefreshCoordinator {
     pub fn refresh_from_composition(
         &mut self,
         runtime: &mut CognitiveRuntime,
-        base_snapshot: &ResourceSnapshot,
-        requested_budget: &ResourceBudget,
-        composition: &SelfModelComposition,
-        policy: &MetabolicBudgetPolicy,
-        reference: &TemporalReference,
-        freshness: &CgroupBudgetFreshnessPolicy,
-        sequence_guard: &mut TemporalSequenceGuard,
-        expected_cgroup_device_id: &str,
+        input: ResourceRefreshInput<'_>,
     ) -> Result<RuntimeResourceRefreshReceipt, RuntimeResourceRefreshError> {
+        let ResourceRefreshInput {
+            base_snapshot,
+            requested_budget,
+            composition,
+            policy,
+            reference,
+            freshness,
+            expected_cgroup_device_id,
+        } = input;
+
         // Validate the shared provider/device/clock/sample identity before deriving
         // any budget. This also rejects missing cgroup evidence.
         let epoch = cgroup_evidence_epoch(composition, expected_cgroup_device_id)
@@ -378,9 +399,9 @@ impl ResourceRefreshCoordinator {
         self.ensure_newer_epoch(&epoch)
             .map_err(RuntimeResourceRefreshError::EvidenceEpoch)?;
 
-        // Work on a candidate guard. Stale, mixed, replayed or rejected evidence
-        // must not advance the caller's sequence state.
-        let mut candidate_sequence_guard = sequence_guard.clone();
+        // Work on a candidate copy. Stale, mixed, replayed or rejected evidence
+        // must not advance the coordinator's accepted sequence state.
+        let mut candidate_sequence_guard = self.sequence_guard.clone();
         let cgroup = advisory_cgroup_memory_budget_with_temporal_sequence(
             composition,
             expected_cgroup_device_id,
@@ -412,7 +433,7 @@ impl ResourceRefreshCoordinator {
 
         // Commit both replay baselines only after successful runtime replacement.
         self.last_epoch = Some(epoch.clone());
-        *sequence_guard = candidate_sequence_guard;
+        self.sequence_guard = candidate_sequence_guard;
         Ok(RuntimeResourceRefreshReceipt {
             epoch,
             cgroup_budget: cgroup,
