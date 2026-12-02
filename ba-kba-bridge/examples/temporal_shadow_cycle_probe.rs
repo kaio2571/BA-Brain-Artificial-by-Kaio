@@ -435,7 +435,7 @@ fn main() -> Result<(), String> {
     // Execution Ledger intent, acquires a lease, or invokes a component executor.
     ensure_private_journal_directory(&journal_directory)?;
     let ledger_path = journal_directory.join("temporal-shadow.sqlite3");
-    let mut ledger = ExecutionLedger::open(&ledger_path)
+    let mut ledger = ExecutionLedger::open(ledger_path)
         .map_err(|error| format!("open Shadow Journal: {error}"))?;
     let guardian = Guardian::new(GuardianPolicy::conservative(
         ResourceVector::default(),
