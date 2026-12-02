@@ -9,6 +9,10 @@ on:
       - integration/kba-runtime-foundation-v0.5
     paths:
       - "kba/**"
+      - "scripts/ba_validation_suite.sh"
+      - "scripts/ba_gate_c_runner.sh"
+      - "scripts/ba_gate_c_memory_probe.py"
+      - "tests/unit/test_ba_gate_c_runner.py"
       - "kba_bridge/**"
       - "tests/unit/test_kba_memory.py"
       - "tests/unit/test_kba_runtime_client.py"
@@ -18,6 +22,10 @@ on:
       - main
     paths:
       - "kba/**"
+      - "scripts/ba_validation_suite.sh"
+      - "scripts/ba_gate_c_runner.sh"
+      - "scripts/ba_gate_c_memory_probe.py"
+      - "tests/unit/test_ba_gate_c_runner.py"
       - "kba_bridge/**"
       - "tests/unit/test_kba_memory.py"
       - "tests/unit/test_kba_runtime_client.py"
