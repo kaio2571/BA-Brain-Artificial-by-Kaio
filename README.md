@@ -4,7 +4,9 @@
 
 A **Brain Artificial (BA)** é uma arquitetura computacional desenvolvimental. Ela não é definida como uma IA convencional nem como um único modelo de linguagem. O objetivo de pesquisa é construir um sistema cuja organização interna possa observar o ambiente computacional, desenvolver especializações, adaptar estratégias e evoluir de forma mensurável, segura e reversível.
 
-**Estado do repositório:** a `main` contém a base documental e de governança. A arquitetura de software, K.BA e BA Core estão sendo desenvolvidas em branches e pull requests ainda não integradas à `main`. Este README distingue explicitamente o que está implementado em desenvolvimento, o que está validado e o que é proposta.
+**Estado do repositório (baseline do fork):** este repositório é um fork de desenvolvimento independente de [K410Sh4/BA-Brain-Artificial-by-Kaio](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio), criado para reconciliar e validar a evolução da BA sem alterar a origem. O baseline inicial preserva integralmente a árvore e o commit de origem `a48c38292626304a2587ad3a1e07b7cf6b2a398c`, incluindo `LICENSE`, `NOTICE.md` e `THIRD_PARTY_NOTICES.md`. A autoria original e a licença GPL-3.0-only permanecem preservadas.
+
+**Estado de integração:** a branch `main` deste fork começa no snapshot da origem e ainda não recebeu a fila histórica de branches/PRs. PRs citadas em documentos históricos pertencem ao repositório de origem, a menos que sejam explicitamente identificadas como PRs deste fork. O trabalho de reconciliação será promovido por branches e PRs próprias, com testes e evidências associados ao SHA exato.
 
 ## 1. Princípios fundamentais
 
