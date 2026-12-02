@@ -381,29 +381,35 @@ fn wrong_cgroup_identity_is_rejected_before_journaling() {
 
 #[test]
 fn inconsistent_temporal_report_aggregates_are_rejected_in_shadow_mode() {
-    let mut report = report(1_010_000_000);
-    report.cycle.observation_count += 1;
-    let receipt = evaluate(&report, "shadow-cycle-inconsistent-count-001");
+    let mut inconsistent_count = report(1_010_000_000);
+    inconsistent_count.cycle.observation_count += 1;
+    let receipt = evaluate(&inconsistent_count, "shadow-cycle-inconsistent-count-001");
     assert!(!receipt.accepted_for_shadow_comparison);
     assert_eq!(receipt.reason, "provider_report_inconsistent");
 
-    let mut report = report(1_010_000_000);
-    report.cycle.provider_count += 1;
-    let receipt = evaluate(&report, "shadow-cycle-inconsistent-providers-001");
+    let mut inconsistent_providers = report(1_010_000_000);
+    inconsistent_providers.cycle.provider_count += 1;
+    let receipt = evaluate(
+        &inconsistent_providers,
+        "shadow-cycle-inconsistent-providers-001",
+    );
     assert!(!receipt.accepted_for_shadow_comparison);
     assert_eq!(receipt.reason, "provider_report_inconsistent");
 
-    let mut report = report(1_010_000_000);
-    report.provider_evidence.observations[0]
+    let mut unreported_provider = report(1_010_000_000);
+    unreported_provider.provider_evidence.observations[0]
         .observation
         .provider_id = "unreported-provider".to_owned();
-    let receipt = evaluate(&report, "shadow-cycle-unreported-provider-001");
+    let receipt = evaluate(
+        &unreported_provider,
+        "shadow-cycle-unreported-provider-001",
+    );
     assert!(!receipt.accepted_for_shadow_comparison);
     assert_eq!(receipt.reason, "provider_report_inconsistent");
 
-    let mut report = report(1_010_000_000);
-    report.effective_adaptation_rate_scale = 0.123;
-    let receipt = evaluate(&report, "shadow-cycle-inconsistent-rate-001");
+    let mut inconsistent_rate = report(1_010_000_000);
+    inconsistent_rate.effective_adaptation_rate_scale = 0.123;
+    let receipt = evaluate(&inconsistent_rate, "shadow-cycle-inconsistent-rate-001");
     assert!(!receipt.accepted_for_shadow_comparison);
     assert_eq!(receipt.reason, "cycle_rate_mismatch");
 }
