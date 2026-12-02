@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use crate::{
-    ActionProposal, ActionRisk, AdaptiveCognitiveNetwork, CognitiveRequest, DecisionJournal, ExecutionControl,
-    ExecutionControlError, ExecutionIntent, ExecutionLeaseManager, ExecutionLedger,
-    ExecutionLedgerError, ExecutionReceipt, ExecutorRegistry, Guardian, GuardianOutcome,
-    GuardianReason, HumanApprovalAuthority, HumanApprovalReceipt, JournalEventInput,
-    JournalEventKind, LeaseError, PlannedComponent,
-    ReceiptOutcome, ResourceBudget, ResourceSnapshot,
+    ActionProposal, ActionRisk, AdaptiveCognitiveNetwork, CognitiveRequest, DecisionJournal,
+    ExecutionControl, ExecutionControlError, ExecutionIntent, ExecutionLeaseManager,
+    ExecutionLedger, ExecutionLedgerError, ExecutionReceipt, ExecutorRegistry, Guardian,
+    GuardianOutcome, GuardianReason, HumanApprovalAuthority, HumanApprovalReceipt,
+    JournalEventInput, JournalEventKind, LeaseError, PlannedComponent, ReceiptOutcome,
+    ResourceBudget, ResourceSnapshot,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -360,7 +360,10 @@ impl CognitiveRuntime {
                 details: BTreeMap::from([
                     ("approval_id".to_owned(), approval_id.clone()),
                     ("policy_id".to_owned(), decision.policy_id.clone()),
-                    ("policy_version".to_owned(), decision.policy_version.to_string()),
+                    (
+                        "policy_version".to_owned(),
+                        decision.policy_version.to_string(),
+                    ),
                 ]),
             });
         } else if approval.is_some()
@@ -406,7 +409,10 @@ impl CognitiveRuntime {
             Ok(report) => {
                 let mut result_details = BTreeMap::new();
                 result_details.insert("outcome".to_owned(), "execution_reported".to_owned());
-                result_details.insert("journal_warning_count".to_owned(), report.journal_warnings.len().to_string());
+                result_details.insert(
+                    "journal_warning_count".to_owned(),
+                    report.journal_warnings.len().to_string(),
+                );
                 match journal.append(
                     ledger,
                     JournalEventInput {

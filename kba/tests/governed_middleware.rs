@@ -4,14 +4,13 @@
 use kba_cognitive_runtime::{
     ActionEvidence, ActionProposal, ActionRisk, AdaptiveCognitiveNetwork, CognitiveCapability,
     CognitiveConnection, CognitiveRequest, CognitiveRuntime, ComponentExecutor, ComponentId,
-    ConnectionKind, DecisionJournal, EvidenceAuthority, EvidenceFreshness, EvidenceVerificationError,
-    ExecutionControl,
-    ExecutionLeaseManager, ExecutionLedger, ExecutionStatus, ExecutionTarget, ExecutorRegistry,
-    GovernedExecutionContext, Guardian, GuardianPolicy, GuardianReason, JournalEventInput,
-    JournalEventKind, LedgerStatus, NetworkNode, NeuralComponent, NeuralComponentKind,
-    HumanApprovalAuthority, HumanApprovalReceipt, HumanApprovalVerificationError, VerifiedEvidence,
-    VerifiedHumanApproval,
-    ResourceBudget, ResourceSnapshot, ResourceVector, RuntimeError, CONTRACT_SCHEMA_VERSION,
+    ConnectionKind, DecisionJournal, EvidenceAuthority, EvidenceFreshness,
+    EvidenceVerificationError, ExecutionControl, ExecutionLeaseManager, ExecutionLedger,
+    ExecutionStatus, ExecutionTarget, ExecutorRegistry, GovernedExecutionContext, Guardian,
+    GuardianPolicy, GuardianReason, HumanApprovalAuthority, HumanApprovalReceipt,
+    HumanApprovalVerificationError, JournalEventInput, JournalEventKind, LedgerStatus, NetworkNode,
+    NeuralComponent, NeuralComponentKind, ResourceBudget, ResourceSnapshot, ResourceVector,
+    RuntimeError, VerifiedEvidence, VerifiedHumanApproval, CONTRACT_SCHEMA_VERSION,
 };
 use rusqlite::Connection;
 use serde_json::{json, Value};
@@ -225,7 +224,10 @@ fn proposal(id: &str, risk: ActionRisk) -> ActionProposal {
 struct TestEvidenceAuthority;
 
 impl EvidenceAuthority for TestEvidenceAuthority {
-    fn verify(&self, proposal: &ActionProposal) -> Result<VerifiedEvidence, EvidenceVerificationError> {
+    fn verify(
+        &self,
+        proposal: &ActionProposal,
+    ) -> Result<VerifiedEvidence, EvidenceVerificationError> {
         if proposal.evidence.freshness != EvidenceFreshness::Fresh {
             return Err(EvidenceVerificationError::Malformed);
         }
@@ -234,12 +236,20 @@ impl EvidenceAuthority for TestEvidenceAuthority {
             .map_err(|_| EvidenceVerificationError::Unavailable)?
             .as_millis() as i64;
         Ok(VerifiedEvidence {
-            evidence_id: proposal.evidence.verifier_ref.clone().ok_or(EvidenceVerificationError::Malformed)?,
+            evidence_id: proposal
+                .evidence
+                .verifier_ref
+                .clone()
+                .ok_or(EvidenceVerificationError::Malformed)?,
             issuer_id: "test-evidence-authority".to_owned(),
             subject_id: proposal.action_id.clone(),
             action_kind: proposal.action_kind.clone(),
             target_id: proposal.target_id.clone(),
-            snapshot_ref: proposal.evidence.snapshot_ref.clone().ok_or(EvidenceVerificationError::Malformed)?,
+            snapshot_ref: proposal
+                .evidence
+                .snapshot_ref
+                .clone()
+                .ok_or(EvidenceVerificationError::Malformed)?,
             issued_at_unix_ms: now.saturating_sub(1),
             expires_at_unix_ms: now.saturating_add(60_000),
         })
@@ -360,7 +370,12 @@ impl HumanApprovalAuthority for TestHumanApprovalAuthority {
         if approval.action_id != proposal.action_id
             || approval.action_kind != proposal.action_kind
             || approval.target_id != proposal.target_id
-            || approval.snapshot_ref != proposal.evidence.snapshot_ref.as_deref().unwrap_or_default()
+            || approval.snapshot_ref
+                != proposal
+                    .evidence
+                    .snapshot_ref
+                    .as_deref()
+                    .unwrap_or_default()
             || approval.policy_id != policy.policy_id
             || approval.policy_version != policy.version
         {
@@ -393,7 +408,8 @@ fn selected_component_risk_overrides_caller_observational_claim() {
     policy
         .component_risk_floors
         .insert("deterministic-tool".to_owned(), ActionRisk::Privileged);
-    let guardian = Guardian::with_evidence_authority(policy, Arc::new(TestEvidenceAuthority)).unwrap();
+    let guardian =
+        Guardian::with_evidence_authority(policy, Arc::new(TestEvidenceAuthority)).unwrap();
 
     let result = runtime.execute_governed_with_ledger(
         &request("risk-floor-operation-001"),
@@ -408,11 +424,21 @@ fn selected_component_risk_overrides_caller_observational_claim() {
         },
     );
 
-    assert!(matches!(result, Err(RuntimeError::HumanApprovalRequired(_))));
+    assert!(matches!(
+        result,
+        Err(RuntimeError::HumanApprovalRequired(_))
+    ));
     assert_eq!(calls.load(Ordering::SeqCst), 0);
     let events = journal.list_page(&ledger, 0, 10).unwrap().events;
     assert_eq!(events.len(), 2);
-    assert_eq!(events[0].payload.details.get("effective_risk").map(String::as_str), Some("privileged"));
+    assert_eq!(
+        events[0]
+            .payload
+            .details
+            .get("effective_risk")
+            .map(String::as_str),
+        Some("privileged")
+    );
 }
 
 #[test]
@@ -425,7 +451,10 @@ fn privileged_runtime_executes_only_with_scoped_human_approval() {
     let control = ExecutionControl::unbounded();
     let guardian = guardian(budget);
     let action = proposal("approved-operation-001", ActionRisk::Privileged);
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() as i64;
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as i64;
     let approval = HumanApprovalReceipt {
         approval_id: "approval-001".to_owned(),
         approver_id: "operator-001".to_owned(),
@@ -439,26 +468,37 @@ fn privileged_runtime_executes_only_with_scoped_human_approval() {
         expires_at_unix_ms: now.saturating_add(60_000),
     };
 
-    let report = runtime.execute_governed_with_approval(
-        &request("approved-operation-001"),
-        &action,
-        Some(&approval),
-        Some(&TestHumanApprovalAuthority),
-        GovernedExecutionContext {
-            guardian: &guardian,
-            control: &control,
-            leases: &leases,
-            ledger: &mut ledger,
-            journal: &journal,
-            lease_ttl: Duration::from_secs(2),
-        },
-    ).unwrap();
+    let report = runtime
+        .execute_governed_with_approval(
+            &request("approved-operation-001"),
+            &action,
+            Some(&approval),
+            Some(&TestHumanApprovalAuthority),
+            GovernedExecutionContext {
+                guardian: &guardian,
+                control: &control,
+                leases: &leases,
+                ledger: &mut ledger,
+                journal: &journal,
+                lease_ttl: Duration::from_secs(2),
+            },
+        )
+        .unwrap();
 
     assert!(report.complete);
     assert_eq!(calls.load(Ordering::SeqCst), 1);
     let events = journal.list_page(&ledger, 0, 20).unwrap().events;
-    assert!(events.iter().any(|event| event.payload.kind == JournalEventKind::HumanApprovalVerified));
-    assert_eq!(ledger.get_operation(&action.action_id).unwrap().unwrap().status, LedgerStatus::Succeeded);
+    assert!(events
+        .iter()
+        .any(|event| event.payload.kind == JournalEventKind::HumanApprovalVerified));
+    assert_eq!(
+        ledger
+            .get_operation(&action.action_id)
+            .unwrap()
+            .unwrap()
+            .status,
+        LedgerStatus::Succeeded
+    );
 }
 
 #[test]
@@ -466,12 +506,14 @@ fn governed_runtime_preserves_report_when_final_journal_append_fails() {
     let directory = TestDirectory::new();
     let mut ledger = ExecutionLedger::open(directory.database()).unwrap();
     let external = Connection::open(directory.database()).unwrap();
-    external.execute_batch(
-        "CREATE TRIGGER reject_execution_observed
+    external
+        .execute_batch(
+            "CREATE TRIGGER reject_execution_observed
          BEFORE INSERT ON decision_journal_events
          WHEN instr(NEW.event_json, 'execution_observed') > 0
-         BEGIN SELECT RAISE(ABORT, 'injected final journal failure'); END;"
-    ).unwrap();
+         BEGIN SELECT RAISE(ABORT, 'injected final journal failure'); END;",
+        )
+        .unwrap();
 
     let journal = DecisionJournal;
     let (runtime, budget, calls) = runtime();
@@ -492,7 +534,10 @@ fn governed_runtime_preserves_report_when_final_journal_append_fails() {
     );
 
     match result {
-        Err(RuntimeError::GovernanceJournalAfterExecution { report, journal_error }) => {
+        Err(RuntimeError::GovernanceJournalAfterExecution {
+            report,
+            journal_error,
+        }) => {
             assert!(report.complete);
             assert!(journal_error.contains("injected final journal failure"));
             assert_eq!(report.events.len(), 1);
@@ -500,7 +545,14 @@ fn governed_runtime_preserves_report_when_final_journal_append_fails() {
         other => panic!("expected recoverable post-execution journal error, got {other:?}"),
     }
     assert_eq!(calls.load(Ordering::SeqCst), 1);
-    assert_eq!(ledger.get_operation("journal-failure-operation-001").unwrap().unwrap().status, LedgerStatus::Succeeded);
+    assert_eq!(
+        ledger
+            .get_operation("journal-failure-operation-001")
+            .unwrap()
+            .unwrap()
+            .status,
+        LedgerStatus::Succeeded
+    );
     assert!(ledger.verify_integrity().is_ok());
 }
 
@@ -526,10 +578,25 @@ fn journal_batch_is_atomic_when_a_later_event_is_invalid() {
     assert!(journal.append_batch(&mut ledger, batch).is_err());
     assert!(journal.list_page(&ledger, 0, 10).unwrap().events.is_empty());
 
-    let valid = journal.append_batch(&mut ledger, vec![
-        JournalEventInput { subject_id: "batch-one".to_owned(), correlation_id: None, kind: JournalEventKind::ActionProposed, details: BTreeMap::new() },
-        JournalEventInput { subject_id: "batch-one".to_owned(), correlation_id: None, kind: JournalEventKind::ActionDenied, details: BTreeMap::new() },
-    ]).unwrap();
+    let valid = journal
+        .append_batch(
+            &mut ledger,
+            vec![
+                JournalEventInput {
+                    subject_id: "batch-one".to_owned(),
+                    correlation_id: None,
+                    kind: JournalEventKind::ActionProposed,
+                    details: BTreeMap::new(),
+                },
+                JournalEventInput {
+                    subject_id: "batch-one".to_owned(),
+                    correlation_id: None,
+                    kind: JournalEventKind::ActionDenied,
+                    details: BTreeMap::new(),
+                },
+            ],
+        )
+        .unwrap();
     assert_eq!(valid.len(), 2);
     assert_eq!(valid[1].sequence, valid[0].sequence + 1);
     ledger.verify_integrity().unwrap();

@@ -33,9 +33,8 @@ pub use executor::{ComponentExecutor, ExecutorRegistry};
 pub use guardian::{
     ActionEvidence, ActionProposal, ActionRisk, EvidenceAuthority, EvidenceFreshness,
     EvidenceVerificationError, Guardian, GuardianConfigurationError, GuardianDecision,
-    GuardianOutcome, GuardianPolicy, GuardianReason, HumanApprovalAuthority,
-    HumanApprovalReceipt, HumanApprovalVerificationError, VerifiedEvidence,
-    VerifiedHumanApproval,
+    GuardianOutcome, GuardianPolicy, GuardianReason, HumanApprovalAuthority, HumanApprovalReceipt,
+    HumanApprovalVerificationError, VerifiedEvidence, VerifiedHumanApproval,
 };
 pub use host::{
     HostCommand, HostError, HostRequest, HostResponse, HostState, RuntimeHost,
