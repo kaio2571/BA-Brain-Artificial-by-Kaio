@@ -68,7 +68,6 @@ fn sample_receipt() -> ExecutionReceipt {
     }
 }
 
-
 #[test]
 fn ledger_lock_rejects_a_second_live_owner() {
     let directory = TestDirectory::new();
@@ -135,9 +134,10 @@ fn ledger_rejects_conflicting_operation_ids_and_sensitive_metadata() {
     assert!(ledger.prepare(&sensitive).is_err());
 
     let mut free_text = sample_intent("op-004");
-    free_text
-        .metadata
-        .insert("component_label".to_owned(), "a phrase with spaces".to_owned());
+    free_text.metadata.insert(
+        "component_label".to_owned(),
+        "a phrase with spaces".to_owned(),
+    );
     assert!(ledger.prepare(&free_text).is_err());
 }
 
@@ -167,7 +167,9 @@ fn crash_child_process_helper() {
         return;
     };
     let mut ledger = ExecutionLedger::open(database).unwrap();
-    ledger.prepare(&sample_intent("crash-operation-001")).unwrap();
+    ledger
+        .prepare(&sample_intent("crash-operation-001"))
+        .unwrap();
     ledger.start("crash-operation-001").unwrap();
 
     // Deliberate test-only process crash after durable intent/start commits.
@@ -315,7 +317,12 @@ fn runtime_commits_intent_before_adapter_and_blocks_duplicate_execution() {
     .unwrap();
 
     let report = runtime
-        .execute_with_ledger(&request, &ExecutionControl::unbounded(), &leases, &mut ledger)
+        .execute_with_ledger(
+            &request,
+            &ExecutionControl::unbounded(),
+            &leases,
+            &mut ledger,
+        )
         .unwrap();
     assert!(report.complete);
     assert_eq!(invocations.load(Ordering::SeqCst), 1);
