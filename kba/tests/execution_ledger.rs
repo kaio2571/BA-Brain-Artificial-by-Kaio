@@ -143,6 +143,49 @@ fn ledger_rejects_conflicting_operation_ids_and_sensitive_metadata() {
 }
 
 #[test]
+fn ledger_rejects_receipts_with_inconsistent_outcome_counts() {
+    let directory = TestDirectory::new();
+    let mut ledger = ExecutionLedger::open(directory.database()).unwrap();
+    ledger.prepare(&sample_intent("op-invalid-receipt")).unwrap();
+    ledger.start("op-invalid-receipt").unwrap();
+
+    let mut invalid = sample_receipt();
+    invalid.succeeded_count = 0;
+    assert!(ledger.complete("op-invalid-receipt", &invalid).is_err());
+
+    let operation = ledger
+        .get_operation("op-invalid-receipt")
+        .unwrap()
+        .unwrap();
+    assert_eq!(operation.status, LedgerStatus::Executing);
+    assert!(operation.receipt.is_none());
+}
+
+#[test]
+fn ledger_event_rows_reject_update_and_delete() {
+    let directory = TestDirectory::new();
+    let database = directory.database();
+    let mut ledger = ExecutionLedger::open(&database).unwrap();
+    ledger.prepare(&sample_intent("op-immutable-events")).unwrap();
+
+    let external_connection = rusqlite::Connection::open(&database).unwrap();
+    assert!(external_connection
+        .execute(
+            "UPDATE execution_ledger_events SET event_json='{}' WHERE sequence=1",
+            [],
+        )
+        .is_err());
+    assert!(external_connection
+        .execute(
+            "DELETE FROM execution_ledger_events WHERE sequence=1",
+            [],
+        )
+        .is_err());
+
+    ledger.verify_integrity().unwrap();
+}
+
+#[test]
 fn ledger_requires_authoritative_reconciliation_after_uncertain_execution() {
     let directory = TestDirectory::new();
     let mut ledger = ExecutionLedger::open(directory.database()).unwrap();
