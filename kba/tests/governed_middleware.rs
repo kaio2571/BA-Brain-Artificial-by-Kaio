@@ -5,8 +5,9 @@ use kba_cognitive_runtime::{
     ActionEvidence, ActionProposal, ActionRisk, AdaptiveCognitiveNetwork, CognitiveCapability,
     CognitiveConnection, CognitiveRequest, CognitiveRuntime, ComponentExecutor, ComponentId,
     ConnectionKind, DecisionJournal, EvidenceFreshness, ExecutionControl, ExecutionLeaseManager,
-    ExecutionLedger, ExecutionTarget, ExecutorRegistry, GovernedExecutionContext, Guardian,
-    GuardianPolicy, GuardianReason, JournalEventInput, JournalEventKind, LedgerStatus, NetworkNode,
+    ExecutionLedger, ExecutionTarget, EvidenceAuthority, ExecutorRegistry,
+    GovernedExecutionContext, Guardian, GuardianPolicy, GuardianReason, JournalEventInput,
+    JournalEventKind, LedgerStatus, NetworkNode,
     NeuralComponent, NeuralComponentKind, ResourceBudget, ResourceSnapshot, ResourceVector,
     RuntimeError, CONTRACT_SCHEMA_VERSION,
 };
@@ -193,8 +194,23 @@ fn proposal(id: &str, risk: ActionRisk) -> ActionProposal {
     }
 }
 
+#[derive(Debug)]
+struct TestEvidenceAuthority;
+
+impl EvidenceAuthority for TestEvidenceAuthority {
+    fn verify(&self, proposal: &ActionProposal) -> bool {
+        proposal.evidence.freshness == EvidenceFreshness::Fresh
+            && proposal.evidence.verifier_ref.as_deref() == Some("verifier-run-001")
+            && proposal.evidence.snapshot_ref.as_deref() == Some("snapshot-001")
+    }
+}
+
 fn guardian(budget: ResourceBudget) -> Guardian {
-    Guardian::new(GuardianPolicy::conservative(budget.max, 30_000)).unwrap()
+    Guardian::with_evidence_authority(
+        GuardianPolicy::conservative(budget.max, 30_000),
+        Arc::new(TestEvidenceAuthority),
+    )
+    .unwrap()
 }
 
 #[test]
