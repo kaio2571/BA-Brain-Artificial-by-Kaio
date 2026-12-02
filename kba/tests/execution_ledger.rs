@@ -530,7 +530,7 @@ fn ledger_creates_a_missing_final_directory_with_private_permissions() {
     let private_directory = root.0.join("new-private-ledger");
     let database = private_directory.join("execution-ledger.sqlite3");
 
-    let ledger = ExecutionLedger::open(&database).unwrap();
+    let ledger = ExecutionLedger::open(database).unwrap();
     let mode = fs::metadata(&private_directory)
         .unwrap()
         .permissions()
