@@ -414,10 +414,6 @@ fn ledger_v1_database_migrates_to_v2_without_losing_execution_rows() {
         )
         .unwrap();
     assert_eq!(row_count, 1);
-    assert!(ledger
-        .list_journal_events_page(0, 10)
-        .unwrap()
-        .events
-        .is_empty());
+    assert!(journal.list_page(&ledger, 0, 10).unwrap().events.is_empty());
     drop(ledger);
 }
