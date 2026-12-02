@@ -8,7 +8,11 @@
 //! NeuralDNA/NeuralStem and the K.BA runtime.
 
 use crate::allostatic_resource_feedback::{AllostaticResourceFeedback, AllostaticResourceState};
+use crate::cgroup_memory_budget::CgroupBudgetTemporalAssessment;
 use crate::metabolic_model::BudgetEnforcement;
+use crate::temporal_regulation::{
+    TemporalError, TemporalReference, TemporalStepClock, TemporalStepPolicy,
+};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub type AllostasisRegionId = u32;
@@ -66,8 +70,21 @@ pub struct AllostasisStepReport {
 }
 
 #[derive(Clone, Debug, PartialEq)]
+pub struct AllostasisTemporalReport {
+    pub clock_domain: crate::temporal_regulation::ClockDomain,
+    pub clock_ticks_ns: u128,
+    pub clock_resolution_ns: u64,
+    pub dt_ns: u128,
+    pub suspend_semantics: crate::temporal_regulation::SuspendSemantics,
+    pub resource_state: AllostaticResourceState,
+    pub adaptation_rate_scale: f64,
+    pub resource_temporal_evidence: CgroupBudgetTemporalAssessment,
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub struct AllostasisSystemReport {
     pub regions: Vec<AllostasisStepReport>,
+    pub temporal: Option<AllostasisTemporalReport>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -78,6 +95,7 @@ pub enum AllostasisError {
     DuplicateDesiredTarget(AllostasisRegionId),
     MissingRegion(AllostasisRegionId),
     NumericOverflow(AllostasisRegionId),
+    Temporal(TemporalError),
 }
 
 impl AllostaticRegion {
@@ -328,6 +346,41 @@ impl AllostasisSystem {
         self.step_with_rate_scale(dt, desired_targets, rate_scale)
     }
 
+    /// Advance from a validated active-clock interval and commit clock state atomically.
+    ///
+    /// The candidate clock is committed only after the allostatic state transition
+    /// succeeds. A rejected target update therefore cannot consume elapsed time.
+    pub fn step_with_temporal_resource_feedback(
+        &mut self,
+        clock: &mut TemporalStepClock,
+        reference: &TemporalReference,
+        step_policy: TemporalStepPolicy,
+        desired_targets: &[(AllostasisRegionId, f64)],
+        feedback: &AllostaticResourceFeedback,
+    ) -> Result<AllostasisSystemReport, AllostasisError> {
+        let mut candidate_clock = clock.clone();
+        let previous_ticks_ns = candidate_clock
+            .last_ticks_ns()
+            .ok_or(AllostasisError::Temporal(TemporalError::InvalidClockDomain))?;
+        let dt = candidate_clock
+            .advance(reference, step_policy)
+            .map_err(AllostasisError::Temporal)?;
+        let dt_ns = reference.ticks_ns - previous_ticks_ns;
+        let mut report = self.step_with_resource_feedback(dt, desired_targets, feedback)?;
+        report.temporal = Some(AllostasisTemporalReport {
+            clock_domain: reference.domain.clone(),
+            clock_ticks_ns: reference.ticks_ns,
+            clock_resolution_ns: reference.resolution_ns,
+            dt_ns,
+            suspend_semantics: reference.suspend_semantics,
+            resource_state: feedback.state(),
+            adaptation_rate_scale: feedback.adaptation_rate_scale(),
+            resource_temporal_evidence: feedback.temporal_evidence(),
+        });
+        *clock = candidate_clock;
+        Ok(report)
+    }
+
     fn step_with_rate_scale(
         &mut self,
         dt: f64,
@@ -363,7 +416,10 @@ impl AllostasisSystem {
             reports.push(region.step_with_rate_scale(dt, desired_target, adaptation_rate_scale)?);
         }
         self.regions = candidate;
-        Ok(AllostasisSystemReport { regions: reports })
+        Ok(AllostasisSystemReport {
+            regions: reports,
+            temporal: None,
+        })
     }
 }
 
@@ -422,6 +478,14 @@ mod tests {
             hard_headroom_bytes: Some(2_048),
             soft_headroom_bytes: Some(1_024),
             enforcement: BudgetEnforcement::AdvisoryOnly,
+            temporal_evidence: CgroupBudgetTemporalAssessment {
+                current: crate::temporal_regulation::TemporalAssessment::Fresh { age_ns: 0 },
+                hard_limit: crate::temporal_regulation::TemporalAssessment::Fresh { age_ns: 0 },
+                soft_pressure_threshold: crate::temporal_regulation::TemporalAssessment::Fresh {
+                    age_ns: 0,
+                },
+                sequence_qualified: true,
+            },
         }
     }
 
@@ -430,6 +494,89 @@ mod tests {
         r.persistence_memory = 1.0;
         r.adaptation_active = true;
         AllostasisSystem { regions: vec![r] }
+    }
+
+    fn control_reference(ticks_ns: u128) -> TemporalReference {
+        TemporalReference {
+            domain: crate::temporal_regulation::ClockDomain {
+                source: "linux-monotonic-test".to_owned(),
+                epoch: "boot-test:process-test".to_owned(),
+            },
+            ticks_ns,
+            resolution_ns: 1,
+            suspend_semantics: crate::temporal_regulation::SuspendSemantics::ExcludesSuspend,
+        }
+    }
+
+    fn control_step_policy() -> TemporalStepPolicy {
+        TemporalStepPolicy {
+            max_step_ns: 1_000_000_000,
+        }
+    }
+
+    #[test]
+    fn temporal_allostasis_commits_clock_only_after_successful_state_transition() {
+        let mut system = adapting_system();
+        let mut clock = TemporalStepClock::default();
+        clock.reset(&control_reference(1_000)).unwrap();
+        let next = control_reference(100_001_000);
+        let feedback = resource_feedback(AllostaticResourceState::Available, 1.0);
+
+        assert_eq!(
+            system.step_with_temporal_resource_feedback(
+                &mut clock,
+                &next,
+                control_step_policy(),
+                &[(999, 1.0)],
+                &feedback,
+            ),
+            Err(AllostasisError::MissingRegion(999))
+        );
+
+        let report = system
+            .step_with_temporal_resource_feedback(
+                &mut clock,
+                &next,
+                control_step_policy(),
+                &[(1, 1.0)],
+                &feedback,
+            )
+            .unwrap();
+        let temporal = report.temporal.as_ref().unwrap();
+        assert_eq!(temporal.clock_domain, next.domain);
+        assert_eq!(temporal.clock_ticks_ns, next.ticks_ns);
+        assert_eq!(temporal.dt_ns, 100_000_000);
+        assert_eq!(temporal.resource_state, feedback.state());
+        assert_eq!(
+            temporal.resource_temporal_evidence,
+            feedback.temporal_evidence()
+        );
+        assert!(temporal.resource_temporal_evidence.is_sequence_qualified());
+        assert_eq!(
+            clock.advance(&next, control_step_policy()),
+            Err(TemporalError::ZeroStep)
+        );
+    }
+
+    #[test]
+    fn temporal_allostasis_rejects_suspend_inclusive_control_clock() {
+        let mut system = adapting_system();
+        let mut clock = TemporalStepClock::default();
+        clock.reset(&control_reference(1_000)).unwrap();
+        let mut resumed = control_reference(2_000);
+        resumed.suspend_semantics = crate::temporal_regulation::SuspendSemantics::IncludesSuspend;
+        assert_eq!(
+            system.step_with_temporal_resource_feedback(
+                &mut clock,
+                &resumed,
+                control_step_policy(),
+                &[(1, 1.0)],
+                &resource_feedback(AllostaticResourceState::Available, 1.0)
+            ),
+            Err(AllostasisError::Temporal(
+                TemporalError::SuspendIncludedInControlClock
+            ))
+        );
     }
 
     #[test]

@@ -14,8 +14,6 @@ use crate::hardware_telemetry::{
 use std::fs;
 use std::io::ErrorKind;
 use std::path::PathBuf;
-use std::sync::OnceLock;
-use std::time::Instant;
 
 const PROVIDER_ID: &str = "linux-hwmon-readonly-v1";
 
@@ -82,7 +80,8 @@ impl BodyTelemetryProvider for LinuxHwmonTelemetryProvider {
             ErrorKind::NotFound => ProviderError::UnsupportedRequest,
             _ => ProviderError::TemporarilyUnavailable,
         })?;
-        let captured_at = monotonic_sample_time();
+        let captured_at = crate::linux_clock::boottime_sample_time()
+            .map_err(|_| ProviderError::TemporarilyUnavailable)?;
         let mut observations = Vec::new();
 
         for entry in entries {
@@ -239,16 +238,6 @@ fn unavailable(
         confidence: None,
         freshness_limit_ms: None,
         estimation_method: None,
-    }
-}
-
-fn monotonic_sample_time() -> SampleTime {
-    static ORIGIN: OnceLock<Instant> = OnceLock::new();
-    let origin = ORIGIN.get_or_init(Instant::now);
-    SampleTime {
-        clock_domain: "linux-hwmon-provider-monotonic".to_owned(),
-        monotonic_ticks: origin.elapsed().as_nanos(),
-        resolution_ns: None,
     }
 }
 

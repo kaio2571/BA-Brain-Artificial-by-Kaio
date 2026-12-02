@@ -12,6 +12,10 @@ use crate::hardware_telemetry::{MetricKind, MetricObservation, MetricScope, Obse
 use crate::metabolic_model::{
     BudgetEnforcement, EvidenceQuality, MetabolicBudgetPolicy, SelfModelComposition, SelfModelError,
 };
+use crate::temporal_regulation::{
+    assess_observation_with_policy, FreshnessPolicy, TemporalAssessment, TemporalError,
+    TemporalReference, TemporalSequenceGuard,
+};
 
 /// Why a cgroup budget component could not be derived from the available evidence.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,6 +54,48 @@ pub enum CgroupCurrentState {
     Unavailable(CgroupBudgetUnavailableReason),
 }
 
+/// Temporal validity of the three observations required by the budget.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CgroupBudgetTemporalAssessment {
+    pub current: TemporalAssessment,
+    pub hard_limit: TemporalAssessment,
+    pub soft_pressure_threshold: TemporalAssessment,
+    pub sequence_qualified: bool,
+}
+
+impl CgroupBudgetTemporalAssessment {
+    /// Usage and hard-limit evidence are required to evaluate hard scarcity.
+    pub fn hard_evidence_fresh(&self) -> bool {
+        self.current.is_usable() && self.hard_limit.is_usable()
+    }
+
+    /// All components must be fresh before the budget may influence adaptation.
+    pub fn all_fresh(&self) -> bool {
+        self.hard_evidence_fresh() && self.soft_pressure_threshold.is_usable()
+    }
+
+    pub fn is_sequence_qualified(&self) -> bool {
+        self.sequence_qualified
+    }
+
+    pub const fn unknown() -> Self {
+        Self {
+            current: TemporalAssessment::Unknown,
+            hard_limit: TemporalAssessment::Unknown,
+            soft_pressure_threshold: TemporalAssessment::Unknown,
+            sequence_qualified: false,
+        }
+    }
+}
+
+/// Independent freshness windows for the cgroup usage and limit observations.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CgroupBudgetFreshnessPolicy {
+    pub current: FreshnessPolicy,
+    pub hard_limit: FreshnessPolicy,
+    pub soft_pressure_threshold: FreshnessPolicy,
+}
+
 /// Separate hard-limit and soft-pressure views for one cgroup.
 ///
 /// Both values are advisory only. `memory.high` is a pressure threshold, not a
@@ -63,6 +109,7 @@ pub struct CgroupMemoryBudget {
     pub(crate) hard_limit: CgroupLimitHeadroom,
     pub(crate) soft_pressure_threshold: CgroupLimitHeadroom,
     pub(crate) enforcement: BudgetEnforcement,
+    pub(crate) temporal: CgroupBudgetTemporalAssessment,
 }
 
 impl CgroupMemoryBudget {
@@ -84,6 +131,10 @@ impl CgroupMemoryBudget {
 
     pub fn enforcement(&self) -> BudgetEnforcement {
         self.enforcement
+    }
+
+    pub fn temporal_assessment(&self) -> CgroupBudgetTemporalAssessment {
+        self.temporal
     }
 }
 
@@ -141,7 +192,109 @@ pub fn advisory_cgroup_memory_budget(
             policy.max_evolution_memory_bytes,
         ),
         enforcement: BudgetEnforcement::AdvisoryOnly,
+        temporal: CgroupBudgetTemporalAssessment::unknown(),
     })
+}
+
+/// Derive a cgroup budget and qualify every contributing observation in one
+/// shared temporal domain. The legacy builder intentionally leaves temporal
+/// qualification Unknown and therefore cannot authorize adaptive feedback.
+pub fn advisory_cgroup_memory_budget_with_temporal(
+    composition: &SelfModelComposition,
+    device_id: &str,
+    policy: &MetabolicBudgetPolicy,
+    reference: &TemporalReference,
+    freshness: &CgroupBudgetFreshnessPolicy,
+) -> Result<CgroupMemoryBudget, SelfModelError> {
+    let mut budget = advisory_cgroup_memory_budget(composition, device_id, policy)?;
+
+    let current = composition.find(
+        MetricKind::CgroupMemoryCurrent,
+        MetricScope::Cgroup,
+        Some(device_id),
+    );
+    let hard_limit = composition.find(
+        MetricKind::CgroupMemoryLimit,
+        MetricScope::Cgroup,
+        Some(device_id),
+    );
+    let soft_threshold = composition.find(
+        MetricKind::CgroupMemoryHigh,
+        MetricScope::Cgroup,
+        Some(device_id),
+    );
+
+    budget.temporal = CgroupBudgetTemporalAssessment {
+        current: current.map_or(TemporalAssessment::Unknown, |observation| {
+            assess_observation_with_policy(observation, reference, Some(freshness.current))
+        }),
+        hard_limit: hard_limit.map_or(TemporalAssessment::Unknown, |observation| {
+            assess_observation_with_policy(observation, reference, Some(freshness.hard_limit))
+        }),
+        soft_pressure_threshold: soft_threshold.map_or(
+            TemporalAssessment::Unknown,
+            |observation| {
+                assess_observation_with_policy(
+                    observation,
+                    reference,
+                    Some(freshness.soft_pressure_threshold),
+                )
+            },
+        ),
+        sequence_qualified: false,
+    };
+    Ok(budget)
+}
+
+/// Temporal cgroup builder with replay protection for sequenced providers.
+///
+/// Sequence updates are transactional: the caller's guard is only advanced if
+/// every fresh contributing observation passes its sequence check.
+pub fn advisory_cgroup_memory_budget_with_temporal_sequence(
+    composition: &SelfModelComposition,
+    device_id: &str,
+    policy: &MetabolicBudgetPolicy,
+    reference: &TemporalReference,
+    freshness: &CgroupBudgetFreshnessPolicy,
+    sequence_guard: &mut TemporalSequenceGuard,
+) -> Result<CgroupMemoryBudget, SelfModelError> {
+    let mut budget = advisory_cgroup_memory_budget_with_temporal(
+        composition,
+        device_id,
+        policy,
+        reference,
+        freshness,
+    )?;
+    let temporal = budget.temporal_assessment();
+    let mut candidate_guard = sequence_guard.clone();
+
+    for (metric, assessment) in [
+        (MetricKind::CgroupMemoryCurrent, temporal.current),
+        (MetricKind::CgroupMemoryLimit, temporal.hard_limit),
+        (
+            MetricKind::CgroupMemoryHigh,
+            temporal.soft_pressure_threshold,
+        ),
+    ] {
+        if !assessment.is_usable() {
+            continue;
+        }
+        let observation = composition
+            .find(metric, MetricScope::Cgroup, Some(device_id))
+            .ok_or(SelfModelError::Temporal(TemporalError::SequenceUnavailable))?;
+        let sample = observation
+            .sampled_at
+            .as_ref()
+            .ok_or(SelfModelError::Temporal(TemporalError::SequenceUnavailable))?;
+        let stream_key = format!("{}|{:?}|{}", observation.provider_id, metric, device_id);
+        candidate_guard
+            .observe_sample(&stream_key, &reference.domain, sample)
+            .map_err(SelfModelError::Temporal)?;
+    }
+
+    *sequence_guard = candidate_guard;
+    budget.temporal.sequence_qualified = true;
+    Ok(budget)
 }
 
 fn current_state(
@@ -273,6 +426,9 @@ mod tests {
     use super::*;
     use crate::hardware_telemetry::{MetricUnit, SampleTime, TelemetryBatch};
     use crate::metabolic_model::SelfModelSnapshot;
+    use crate::temporal_regulation::{
+        ClockDomain, FreshnessPolicy, SuspendSemantics, TemporalReference,
+    };
 
     const DEVICE: &str = "cgroup:self";
 
@@ -288,9 +444,10 @@ mod tests {
 
     fn sample_time(tick: u128) -> SampleTime {
         SampleTime {
-            clock_domain: "cgroup-test-clock".to_owned(),
+            clock_domain: "cgroup-test-clock@test-epoch".to_owned(),
             monotonic_ticks: tick,
             resolution_ns: Some(1),
+            sequence: Some((tick as u64).saturating_add(1)),
         }
     }
 
@@ -328,6 +485,32 @@ mod tests {
         SelfModelComposition::from_snapshots([snapshot]).unwrap()
     }
 
+    fn temporal_reference(ticks_ns: u128) -> TemporalReference {
+        TemporalReference {
+            domain: ClockDomain {
+                source: "cgroup-test-clock".to_owned(),
+                epoch: "test-epoch".to_owned(),
+            },
+            ticks_ns,
+            resolution_ns: 1,
+            suspend_semantics: SuspendSemantics::IncludesSuspend,
+        }
+    }
+
+    fn freshness_policy() -> CgroupBudgetFreshnessPolicy {
+        CgroupBudgetFreshnessPolicy {
+            current: FreshnessPolicy {
+                max_age_ns: 1_000_000_000,
+            },
+            hard_limit: FreshnessPolicy {
+                max_age_ns: 1_000_000_000,
+            },
+            soft_pressure_threshold: FreshnessPolicy {
+                max_age_ns: 1_000_000_000,
+            },
+        }
+    }
+
     fn measured(metric: MetricKind, value: u64) -> MetricObservation<f64> {
         observation(
             metric,
@@ -337,6 +520,83 @@ mod tests {
             10,
             None,
         )
+    }
+
+    #[test]
+    fn sequenced_temporal_budget_rejects_replay_without_partial_guard_commit() {
+        let model = composition(vec![
+            measured(MetricKind::CgroupMemoryCurrent, 600),
+            measured(MetricKind::CgroupMemoryLimit, 1_200),
+            measured(MetricKind::CgroupMemoryHigh, 800),
+        ]);
+        let mut guard = TemporalSequenceGuard::default();
+        let freshness = freshness_policy();
+        let reference = temporal_reference(10);
+        let first = advisory_cgroup_memory_budget_with_temporal_sequence(
+            &model,
+            DEVICE,
+            &policy(),
+            &reference,
+            &freshness,
+            &mut guard,
+        )
+        .unwrap();
+        assert!(first.temporal_assessment().all_fresh());
+        assert!(first.temporal_assessment().is_sequence_qualified());
+        let committed_guard = guard.clone();
+
+        assert_eq!(
+            advisory_cgroup_memory_budget_with_temporal_sequence(
+                &model,
+                DEVICE,
+                &policy(),
+                &reference,
+                &freshness,
+                &mut guard,
+            ),
+            Err(SelfModelError::Temporal(TemporalError::SequenceRegression))
+        );
+        assert_eq!(guard, committed_guard);
+    }
+
+    #[test]
+    fn temporal_budget_builder_qualifies_all_three_observations() {
+        let model = composition(vec![
+            measured(MetricKind::CgroupMemoryCurrent, 600),
+            measured(MetricKind::CgroupMemoryLimit, 1_200),
+            measured(MetricKind::CgroupMemoryHigh, 800),
+        ]);
+        let budget = advisory_cgroup_memory_budget_with_temporal(
+            &model,
+            DEVICE,
+            &policy(),
+            &temporal_reference(10),
+            &freshness_policy(),
+        )
+        .unwrap();
+        assert!(budget.temporal_assessment().all_fresh());
+    }
+
+    #[test]
+    fn temporal_budget_builder_marks_expired_observations_stale() {
+        let model = composition(vec![
+            measured(MetricKind::CgroupMemoryCurrent, 600),
+            measured(MetricKind::CgroupMemoryLimit, 1_200),
+            measured(MetricKind::CgroupMemoryHigh, 800),
+        ]);
+        let budget = advisory_cgroup_memory_budget_with_temporal(
+            &model,
+            DEVICE,
+            &policy(),
+            &temporal_reference(2_000_000_010),
+            &freshness_policy(),
+        )
+        .unwrap();
+        assert!(!budget.temporal_assessment().all_fresh());
+        assert!(matches!(
+            budget.temporal_assessment().current,
+            TemporalAssessment::Stale { .. }
+        ));
     }
 
     #[test]

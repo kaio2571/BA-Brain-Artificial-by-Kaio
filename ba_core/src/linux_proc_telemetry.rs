@@ -12,11 +12,11 @@ use crate::hardware_telemetry::{
     ObservationStatus, ProviderCapabilities, ProviderError, SampleTime, TelemetryBatch,
     TelemetryError,
 };
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::ErrorKind;
 use std::path::PathBuf;
-use std::sync::{Mutex, OnceLock};
+use std::sync::Mutex;
 use std::time::Instant;
 
 const PROVIDER_ID: &str = "linux-procfs-v1";
@@ -26,6 +26,15 @@ const SECTOR_BYTES: f64 = 512.0;
 struct CpuCounters {
     total: u64,
     idle: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct MemoryCounters {
+    total_bytes: u64,
+    available_bytes: Option<u64>,
+    free_bytes: Option<u64>,
+    /// Deterministic non-free footprint: MemTotal - MemFree, including reclaimable cache.
+    used_bytes: Option<u64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,6 +75,7 @@ impl LinuxProcTelemetryProvider {
                 provider_id: PROVIDER_ID.to_owned(),
                 supported_metrics: vec![
                     MetricKind::CpuUtilization,
+                    MetricKind::MemoryUsed,
                     MetricKind::MemoryCapacity,
                     MetricKind::MemoryAvailable,
                     MetricKind::MemoryFree,
@@ -126,7 +136,8 @@ impl BodyTelemetryProvider for LinuxProcTelemetryProvider {
             .as_ref()
             .ok()
             .and_then(|contents| parse_disk_counters(contents).ok());
-        let captured_at = monotonic_sample_time();
+        let captured_at = crate::linux_clock::boottime_sample_time()
+            .map_err(|_| ProviderError::TemporarilyUnavailable)?;
 
         let mut state = self.state.lock().map_err(|_| ProviderError::Faulted)?;
         let now = Instant::now();
@@ -166,17 +177,37 @@ impl BodyTelemetryProvider for LinuxProcTelemetryProvider {
         };
 
         let ram_id = Some("memory:ram".to_owned());
-        let (memory_capacity, memory_available, memory_free) = match memory_now {
-            Some((memory_total, memory_available, memory_free)) => {
+        let (memory_capacity, memory_used, memory_available, memory_free) = match memory_now {
+            Some(memory) => {
                 let capacity = measured(
                     MetricKind::MemoryCapacity,
-                    memory_total as f64,
+                    memory.total_bytes as f64,
                     MetricUnit::Bytes,
                     ram_id.clone(),
                     MetricScope::MemoryDomain,
                     &captured_at,
                 );
-                let available = match memory_available {
+                // MemTotal - MemFree is a conservative non-free footprint. It deliberately
+                // counts reclaimable cache as occupied instead of treating MemAvailable's
+                // kernel estimate as a measured usage counter.
+                let used = match memory.used_bytes {
+                    Some(value) => measured(
+                        MetricKind::MemoryUsed,
+                        value as f64,
+                        MetricUnit::Bytes,
+                        ram_id.clone(),
+                        MetricScope::MemoryDomain,
+                        &captured_at,
+                    ),
+                    None => unavailable(
+                        MetricKind::MemoryUsed,
+                        MetricUnit::Bytes,
+                        ram_id.clone(),
+                        MetricScope::MemoryDomain,
+                        &captured_at,
+                    ),
+                };
+                let available = match memory.available_bytes {
                     Some(value) => estimated(
                         MetricKind::MemoryAvailable,
                         value as f64,
@@ -197,7 +228,7 @@ impl BodyTelemetryProvider for LinuxProcTelemetryProvider {
                         &captured_at,
                     ),
                 };
-                let free = match memory_free {
+                let free = match memory.free_bytes {
                     Some(value) => measured(
                         MetricKind::MemoryFree,
                         value as f64,
@@ -214,11 +245,19 @@ impl BodyTelemetryProvider for LinuxProcTelemetryProvider {
                         &captured_at,
                     ),
                 };
-                (capacity, available, free)
+                (capacity, used, available, free)
             }
             None => (
                 unavailable_with_status(
                     MetricKind::MemoryCapacity,
+                    MetricUnit::Bytes,
+                    ram_id.clone(),
+                    MetricScope::MemoryDomain,
+                    &captured_at,
+                    read_or_parse_status(&meminfo_result, true),
+                ),
+                unavailable_with_status(
+                    MetricKind::MemoryUsed,
                     MetricUnit::Bytes,
                     ram_id.clone(),
                     MetricScope::MemoryDomain,
@@ -247,6 +286,7 @@ impl BodyTelemetryProvider for LinuxProcTelemetryProvider {
         let mut observations = vec![
             cpu_observation,
             memory_capacity,
+            memory_used,
             memory_available,
             memory_free,
         ];
@@ -449,16 +489,6 @@ fn unavailable(
     }
 }
 
-fn monotonic_sample_time() -> SampleTime {
-    static ORIGIN: OnceLock<Instant> = OnceLock::new();
-    let origin = ORIGIN.get_or_init(Instant::now);
-    SampleTime {
-        clock_domain: "linux-proc-provider-monotonic".to_owned(),
-        monotonic_ticks: origin.elapsed().as_nanos(),
-        resolution_ns: Some(1),
-    }
-}
-
 fn parse_cpu_counters(contents: &str) -> Result<CpuCounters, ProviderError> {
     let line = contents
         .lines()
@@ -493,10 +523,11 @@ fn cpu_utilization(previous: CpuCounters, current: CpuCounters) -> Option<f64> {
     Some((total_delta - idle_delta) as f64 / total_delta as f64)
 }
 
-fn parse_memory(contents: &str) -> Result<(u64, Option<u64>, Option<u64>), ProviderError> {
+fn parse_memory(contents: &str) -> Result<MemoryCounters, ProviderError> {
     let mut total_kib = None;
     let mut available_kib = None;
     let mut free_kib = None;
+    let mut seen_fields = BTreeSet::new();
     for line in contents.lines() {
         let (key, value) = match line.split_once(':') {
             Some(parts) => parts,
@@ -505,15 +536,22 @@ fn parse_memory(contents: &str) -> Result<(u64, Option<u64>, Option<u64>), Provi
         if !matches!(key, "MemTotal" | "MemAvailable" | "MemFree") {
             continue;
         }
+        if !seen_fields.insert(key) {
+            return Err(invalid("duplicate_meminfo_field"));
+        }
         let fields = value.split_whitespace().collect::<Vec<_>>();
-        if fields.get(1) != Some(&"kB") {
+        if fields.len() != 2 || fields.get(1) != Some(&"kB") {
             return Err(invalid("meminfo_unit"));
         }
-        let parsed = fields.first().and_then(|number| number.parse::<u64>().ok());
+        // Missing optional keys remain explicit absence; a present but malformed
+        // value is a fault, never silently downgraded to TemporarilyUnavailable.
+        let parsed = fields[0]
+            .parse::<u64>()
+            .map_err(|_| invalid("meminfo_value"))?;
         match key {
-            "MemTotal" => total_kib = parsed,
-            "MemAvailable" => available_kib = parsed,
-            "MemFree" => free_kib = parsed,
+            "MemTotal" => total_kib = Some(parsed),
+            "MemAvailable" => available_kib = Some(parsed),
+            "MemFree" => free_kib = Some(parsed),
             _ => unreachable!("filtered memory field"),
         }
     }
@@ -527,7 +565,13 @@ fn parse_memory(contents: &str) -> Result<(u64, Option<u64>, Option<u64>), Provi
     let free = free_kib
         .and_then(|value| value.checked_mul(1024))
         .filter(|value| *value <= total);
-    Ok((total, available, free))
+    let used = free.map(|free_bytes| total - free_bytes);
+    Ok(MemoryCounters {
+        total_bytes: total,
+        available_bytes: available,
+        free_bytes: free,
+        used_bytes: used,
+    })
 }
 
 fn parse_disk_counters(contents: &str) -> Result<BTreeMap<String, DiskCounters>, ProviderError> {
@@ -650,10 +694,21 @@ mod tests {
             .unwrap();
         assert_eq!(free.status, ObservationStatus::Measured);
         assert_eq!(free.value, Some(1000.0 * 1024.0));
+        let used = batch
+            .observations
+            .iter()
+            .find(|item| item.metric == MetricKind::MemoryUsed)
+            .unwrap();
+        assert_eq!(used.status, ObservationStatus::Measured);
+        assert_eq!(used.scope, MetricScope::MemoryDomain);
+        assert_eq!(used.device_id.as_deref(), Some("memory:ram"));
+        assert_eq!(used.value, Some((8_000_000.0 - 1_000.0) * 1024.0));
+        assert_eq!(used.confidence, None);
+        assert_eq!(used.sampled_at, capacity.sampled_at);
     }
 
     #[test]
-    fn missing_memavailable_does_not_hide_ram_capacity() {
+    fn missing_memfree_does_not_fabricate_memory_used() {
         let fixture = Fixture::new();
         fixture.write("stat", &stat(100, 50, 800, 50));
         fixture.write("meminfo", "MemTotal: 8000000 kB\n");
@@ -675,11 +730,123 @@ mod tests {
             .iter()
             .find(|item| item.metric == MetricKind::MemoryFree)
             .unwrap();
+        let used = batch
+            .observations
+            .iter()
+            .find(|item| item.metric == MetricKind::MemoryUsed)
+            .unwrap();
         assert_eq!(capacity.status, ObservationStatus::Measured);
         assert_eq!(available.status, ObservationStatus::TemporarilyUnavailable);
         assert_eq!(available.value, None);
         assert_eq!(free.status, ObservationStatus::TemporarilyUnavailable);
         assert_eq!(free.value, None);
+        assert_eq!(used.status, ObservationStatus::TemporarilyUnavailable);
+        assert_eq!(used.value, None);
+    }
+
+    #[test]
+    fn missing_memavailable_keeps_measured_non_free_memory() {
+        let fixture = Fixture::new();
+        fixture.write("stat", &stat(100, 50, 800, 50));
+        fixture.write("meminfo", "MemTotal: 8000000 kB\nMemFree: 1000 kB\n");
+        fixture.write("diskstats", "");
+        let provider = LinuxProcTelemetryProvider::with_root(&fixture.root);
+        let batch = provider.snapshot().unwrap();
+
+        let used = batch
+            .observations
+            .iter()
+            .find(|item| item.metric == MetricKind::MemoryUsed)
+            .unwrap();
+        let available = batch
+            .observations
+            .iter()
+            .find(|item| item.metric == MetricKind::MemoryAvailable)
+            .unwrap();
+
+        assert_eq!(used.status, ObservationStatus::Measured);
+        assert_eq!(used.value, Some((8_000_000.0 - 1_000.0) * 1024.0));
+        assert_eq!(available.status, ObservationStatus::TemporarilyUnavailable);
+        assert_eq!(available.value, None);
+    }
+
+    #[test]
+    fn procfs_non_free_memory_qualifies_end_to_end_self_model_budget() {
+        use crate::body_survey::BodySurvey;
+        use crate::metabolic_model::{
+            MetabolicBudgetPolicy, SelfModelComposition, TemporalBudgetInputAvailability,
+        };
+        use crate::temporal_evidence::{
+            assess_body_snapshot, ProviderClockReference, ProviderMetricFreshnessPolicy,
+            TemporalEvidenceConfiguration,
+        };
+        use crate::temporal_regulation::{FreshnessPolicy, TemporalSequenceGuard};
+
+        let fixture = Fixture::new();
+        fixture.write("stat", &stat(100, 50, 800, 50));
+        fixture.write("meminfo", &meminfo(8_000_000, 3_000_000));
+        fixture.write("diskstats", "");
+        let provider = LinuxProcTelemetryProvider::with_root(&fixture.root);
+
+        // Establish the CPU counter baseline before BodySurvey takes its sample.
+        provider.snapshot().unwrap();
+        let survey = BodySurvey::collect(&[&provider]);
+        let composition = SelfModelComposition::from_body_snapshot(&survey).unwrap();
+        let reference = crate::linux_clock::boottime_reference().unwrap();
+        let freshness = FreshnessPolicy::from_millis(10_000).unwrap();
+        let configuration = TemporalEvidenceConfiguration::new(
+            [ProviderClockReference {
+                provider_id: PROVIDER_ID.to_owned(),
+                reference,
+            }],
+            [
+                ProviderMetricFreshnessPolicy {
+                    provider_id: PROVIDER_ID.to_owned(),
+                    metric: MetricKind::MemoryUsed,
+                    policy: freshness,
+                },
+                ProviderMetricFreshnessPolicy {
+                    provider_id: PROVIDER_ID.to_owned(),
+                    metric: MetricKind::MemoryCapacity,
+                    policy: freshness,
+                },
+            ],
+        )
+        .unwrap();
+        let mut sequence_guard = TemporalSequenceGuard::default();
+        let evidence = assess_body_snapshot(&survey, &configuration, &mut sequence_guard).unwrap();
+        let policy = MetabolicBudgetPolicy {
+            cpu_reserve_fraction: 0.10,
+            max_evolution_cpu_fraction: 0.20,
+            memory_reserve_bytes: 100 * 1024,
+            max_evolution_memory_bytes: 2 * 1024 * 1024,
+            minimum_estimate_confidence: 0.70,
+        };
+
+        let result = composition
+            .advisory_evolution_budget_with_temporal_evidence(&evidence, &policy)
+            .unwrap();
+
+        assert_eq!(result.memory_domains.len(), 1);
+        assert_eq!(
+            result.memory_domains[0].used_input.availability,
+            TemporalBudgetInputAvailability::Qualified {
+                quality: crate::metabolic_model::EvidenceQuality::Measured
+            }
+        );
+        assert_eq!(
+            result.memory_domains[0].capacity_input.availability,
+            TemporalBudgetInputAvailability::Qualified {
+                quality: crate::metabolic_model::EvidenceQuality::Measured
+            }
+        );
+        assert_eq!(result.memory_domains[0].memory_bytes, Some(900 * 1024));
+        assert_eq!(result.budget.memory_bytes, Some(900 * 1024));
+        assert_eq!(result.budget.cpu_fraction_of_system, None);
+        assert_eq!(
+            result.budget.enforcement,
+            crate::metabolic_model::BudgetEnforcement::AdvisoryOnly
+        );
     }
 
     #[test]
@@ -747,13 +914,75 @@ mod tests {
     fn missing_available_memory_is_preserved_and_cpu_counters_are_validated() {
         assert_eq!(
             parse_memory("MemTotal: 10 kB\n").unwrap(),
-            (10 * 1024, None, None)
+            MemoryCounters {
+                total_bytes: 10 * 1024,
+                available_bytes: None,
+                free_bytes: None,
+                used_bytes: None,
+            }
         );
         assert!(parse_cpu_counters("cpu 1 2 3\n").is_err());
         assert_eq!(
             parse_memory(&meminfo(10, 20)).unwrap(),
-            (10 * 1024, None, None)
+            MemoryCounters {
+                total_bytes: 10 * 1024,
+                available_bytes: None,
+                free_bytes: None,
+                used_bytes: None,
+            }
         );
+    }
+
+    #[test]
+    fn malformed_recognized_meminfo_values_are_rejected() {
+        for contents in [
+            "MemTotal: 8000000 kB\nMemFree: invalid kB\n",
+            "MemTotal: 8000000 kB\nMemAvailable: invalid kB\n",
+            "MemTotal: 8000000 kB trailing\nMemFree: 1000 kB\n",
+        ] {
+            assert!(
+                parse_memory(contents).is_err(),
+                "malformed meminfo must be rejected: {contents:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn duplicate_recognized_meminfo_fields_are_rejected() {
+        let contents = concat!(
+            "MemTotal: 8000000 kB\n",
+            "MemFree: 1000 kB\n",
+            "MemFree: 2000 kB\n"
+        );
+        assert!(parse_memory(contents).is_err());
+    }
+
+    #[test]
+    fn malformed_optional_memory_value_is_reported_as_faulted() {
+        let fixture = Fixture::new();
+        fixture.write("stat", &stat(100, 50, 800, 50));
+        fixture.write(
+            "meminfo",
+            "MemTotal: 8000000 kB\nMemAvailable: 3000000 kB\nMemFree: invalid kB\n",
+        );
+        fixture.write("diskstats", "");
+        let provider = LinuxProcTelemetryProvider::with_root(&fixture.root);
+        let batch = provider.snapshot().unwrap();
+
+        for metric in [
+            MetricKind::MemoryCapacity,
+            MetricKind::MemoryAvailable,
+            MetricKind::MemoryFree,
+            MetricKind::MemoryUsed,
+        ] {
+            let observation = batch
+                .observations
+                .iter()
+                .find(|item| item.metric == metric)
+                .unwrap();
+            assert_eq!(observation.status, ObservationStatus::Faulted);
+            assert_eq!(observation.value, None);
+        }
     }
 
     #[test]

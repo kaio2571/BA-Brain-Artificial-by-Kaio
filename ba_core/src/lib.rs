@@ -19,6 +19,8 @@ pub mod execution_cost_shadow;
 pub mod hardware_telemetry;
 pub mod homeostasis;
 #[cfg(target_os = "linux")]
+pub mod linux_clock;
+#[cfg(target_os = "linux")]
 pub mod linux_hwmon_telemetry;
 #[cfg(target_os = "linux")]
 pub mod linux_proc_telemetry;
@@ -26,6 +28,9 @@ pub mod linux_proc_telemetry;
 pub mod linux_process_memory_telemetry;
 pub mod metabolic_model;
 pub mod signal_ecology;
+pub mod temporal_adaptive_cycle;
+pub mod temporal_evidence;
+pub mod temporal_regulation;
 pub mod topology;
 
 use std::collections::{BTreeMap, BTreeSet};
