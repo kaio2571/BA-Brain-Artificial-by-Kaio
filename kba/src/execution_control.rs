@@ -34,7 +34,8 @@ pub struct ExecutionControl {
 
 struct ExecutionControlState {
     cancelled: AtomicBool,
-    deadline: Option<Instant>,
+    deadline: Option<Arc<Mutex<Instant>>>,
+    parent: Option<ExecutionControl>,
 }
 
 impl ExecutionControl {
@@ -44,7 +45,10 @@ impl ExecutionControl {
         Self {
             inner: Arc::new(ExecutionControlState {
                 cancelled: AtomicBool::new(false),
-                deadline: Some(now.checked_add(timeout).unwrap_or(now)),
+                deadline: Some(Arc::new(Mutex::new(
+                    now.checked_add(timeout).unwrap_or(now),
+                ))),
+                parent: None,
             }),
         }
     }
@@ -55,8 +59,42 @@ impl ExecutionControl {
             inner: Arc::new(ExecutionControlState {
                 cancelled: AtomicBool::new(false),
                 deadline: None,
+                parent: None,
             }),
         }
+    }
+
+    fn with_deadline_from(parent: &ExecutionControl, deadline: Instant) -> Self {
+        Self {
+            inner: Arc::new(ExecutionControlState {
+                cancelled: AtomicBool::new(false),
+                deadline: Some(Arc::new(Mutex::new(deadline))),
+                parent: Some(parent.clone()),
+            }),
+        }
+    }
+
+    fn update_deadline(&self, deadline: Instant) -> Result<(), LeaseError> {
+        let shared_deadline = self
+            .inner
+            .deadline
+            .as_ref()
+            .ok_or(LeaseError::LeaseNotRenewable)?;
+        *shared_deadline.lock().map_err(|_| LeaseError::Poisoned)? = deadline;
+        Ok(())
+    }
+
+    fn local_is_timed_out(&self) -> bool {
+        self.inner
+            .deadline
+            .as_ref()
+            .map(|deadline| {
+                deadline
+                    .lock()
+                    .map(|value| Instant::now() >= *value)
+                    .unwrap_or(true)
+            })
+            .unwrap_or(false)
     }
 
     pub fn cancel(&self) {
@@ -65,25 +103,49 @@ impl ExecutionControl {
 
     pub fn is_cancelled(&self) -> bool {
         self.inner.cancelled.load(Ordering::Acquire)
+            || self
+                .inner
+                .parent
+                .as_ref()
+                .map(|parent| parent.is_cancelled())
+                .unwrap_or(false)
     }
 
     pub fn is_timed_out(&self) -> bool {
-        self.inner
-            .deadline
-            .is_some_and(|deadline| Instant::now() >= deadline)
+        self.local_is_timed_out()
+            || self
+                .inner
+                .parent
+                .as_ref()
+                .map(|parent| parent.is_timed_out())
+                .unwrap_or(false)
     }
 
     pub fn remaining(&self) -> Option<Duration> {
-        self.inner
-            .deadline
-            .map(|deadline| deadline.saturating_duration_since(Instant::now()))
+        let now = Instant::now();
+        let local = self.inner.deadline.as_ref().map(|deadline| {
+            deadline
+                .lock()
+                .map(|value| value.saturating_duration_since(now))
+                .unwrap_or(Duration::ZERO)
+        });
+        let parent = self.inner.parent.as_ref().and_then(|value| value.remaining());
+        match (local, parent) {
+            (Some(local), Some(parent)) => Some(local.min(parent)),
+            (Some(local), None) => Some(local),
+            (None, Some(parent)) => Some(parent),
+            (None, None) => None,
+        }
     }
 
     pub fn check(&self) -> Result<(), ExecutionControlError> {
-        if self.is_cancelled() {
+        if self.inner.cancelled.load(Ordering::Acquire) {
             return Err(ExecutionControlError::Cancelled);
         }
-        if self.is_timed_out() {
+        if let Some(parent) = &self.inner.parent {
+            parent.check()?;
+        }
+        if self.local_is_timed_out() {
             return Err(ExecutionControlError::DeadlineExceeded);
         }
         Ok(())
@@ -319,13 +381,17 @@ impl ExecutionLeaseManager {
             ),
             None => None,
         };
+        let lease_control = match expires_at {
+            Some(deadline) => ExecutionControl::with_deadline_from(&control_for_lease, deadline),
+            None => control_for_lease,
+        };
         reserve(state, cost)?;
         state.leases.insert(
             lease_id,
             LeaseRecord {
                 cost,
                 expires_at,
-                control: control_for_lease,
+                control: lease_control.clone(),
                 expired: false,
                 cancelled: false,
             },
@@ -334,6 +400,7 @@ impl ExecutionLeaseManager {
             manager: self.clone(),
             cost,
             lease_id,
+            control: lease_control,
             released: false,
         })
     }
@@ -373,6 +440,7 @@ impl ExecutionLeaseManager {
         if record.expires_at.is_none() {
             return Err(LeaseError::LeaseNotRenewable);
         }
+        record.control.update_deadline(expires_at)?;
         record.expires_at = Some(expires_at);
         self.inner.changed.notify_all();
         Ok(())
@@ -459,6 +527,7 @@ pub struct ExecutionLease {
     manager: ExecutionLeaseManager,
     cost: ResourceVector,
     lease_id: u64,
+    control: ExecutionControl,
     released: bool,
 }
 
@@ -469,6 +538,11 @@ impl ExecutionLease {
 
     pub fn cost(&self) -> ResourceVector {
         self.cost
+    }
+
+    /// Deadline- and cancellation-aware control passed to the cooperative adapter.
+    pub fn control(&self) -> &ExecutionControl {
+        &self.control
     }
 
     pub fn is_active(&self) -> Result<bool, LeaseError> {
@@ -527,12 +601,17 @@ mod tests {
             .unwrap();
         assert!(lease.is_active().unwrap());
         std::thread::sleep(Duration::from_millis(5));
+        assert_eq!(
+            lease.control().check(),
+            Err(ExecutionControlError::DeadlineExceeded)
+        );
+        assert!(control.check().is_ok());
+
         let snapshot = manager.snapshot().unwrap();
         assert_eq!(snapshot.active, 1);
         assert_eq!(snapshot.expired, 1);
         assert_eq!(snapshot.reserved, cost());
         assert!(!lease.is_active().unwrap());
-        assert_eq!(control.check(), Err(ExecutionControlError::Cancelled));
         drop(lease);
         assert_eq!(manager.snapshot().unwrap().active, 0);
     }
@@ -545,10 +624,16 @@ mod tests {
             .acquire_with_ttl(cost(), Duration::from_millis(50), &control)
             .unwrap();
         lease.renew(Duration::from_secs(1)).unwrap();
+        std::thread::sleep(Duration::from_millis(75));
         assert!(lease.is_active().unwrap());
+        assert!(lease.control().check().is_ok());
         lease.cancel().unwrap();
         assert!(!lease.is_active().unwrap());
-        assert_eq!(control.check(), Err(ExecutionControlError::Cancelled));
+        assert_eq!(
+            lease.control().check(),
+            Err(ExecutionControlError::Cancelled)
+        );
+        assert!(control.check().is_ok());
         assert_eq!(manager.snapshot().unwrap().active, 1);
         drop(lease);
         assert_eq!(manager.snapshot().unwrap().active, 0);
@@ -567,6 +652,7 @@ mod tests {
             Err(LeaseError::LeaseExpired)
         );
         assert_eq!(manager.snapshot().unwrap().active, 1);
+        assert!(control.check().is_ok());
         drop(expired);
         let next = manager.acquire(cost(), &control).unwrap();
         assert_eq!(manager.snapshot().unwrap().active, 1);

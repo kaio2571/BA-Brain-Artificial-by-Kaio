@@ -58,7 +58,9 @@ Compartilhar arquivo/lock não funde os domínios semânticos: cada trilha tem t
 - `Drop`: libera a reserva quando o proprietário encerra o handle.
 
 ### Semântica de expiração
-A expiração é lazy: o próximo acesso ao manager identifica o TTL vencido e sinaliza `ExecutionControl`. A reserva permanece contabilizada até que o owner descarte o handle. Isso é deliberado: liberar capacidade enquanto um adapter não cooperativo ainda pode executar permitiria sobrealocação lógica.
+O deadline da lease é incorporado ao `ExecutionControl` específico entregue ao adapter. Adaptadores cooperativos detectam o vencimento ao chamar `check()`, mesmo sem acesso simultâneo ao manager. Cancelamento do chamador continua propagado ao controle da lease. A renovação atualiza tanto o TTL gerenciado quanto o deadline compartilhado do controle.
+
+A transição observável do manager continua lazy: o próximo acesso identifica e marca a lease expirada. A reserva permanece contabilizada até que o owner descarte o handle. Isso é deliberado: liberar capacidade enquanto um adapter não cooperativo ainda pode executar permitiria sobrealocação lógica. Um adapter não cooperativo não pode ser interrompido por esta API e continua ocupando a reserva até liberar o handle.
 
 Não há thread de expiração, leases persistentes, restauração automática após restart ou enforcement físico. Após restart, nenhuma execução é retomada; o Execution Ledger continua sendo a fonte para identificar operações interrompidas e exigir reconciliação autoritativa.
 

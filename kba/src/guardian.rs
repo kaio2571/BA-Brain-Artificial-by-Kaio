@@ -454,7 +454,7 @@ mod tests {
     #[test]
     fn resource_and_duration_limits_are_enforced() {
         let mut proposal = proposal(ActionRisk::Reversible);
-        proposal.resources.ram_bytes += 1;
+        proposal.resources.ram_bytes = resources().ram_bytes + 1;
         assert_eq!(
             guardian().evaluate(&proposal).reason,
             GuardianReason::ResourceBudgetExceeded

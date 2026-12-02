@@ -5,7 +5,7 @@ use kba_cognitive_runtime::{
     ActionEvidence, ActionProposal, ActionRisk, AdaptiveCognitiveNetwork, CognitiveCapability,
     CognitiveConnection, CognitiveRequest, CognitiveRuntime, ComponentExecutor, ComponentId,
     ConnectionKind, DecisionJournal, EvidenceAuthority, EvidenceFreshness, ExecutionControl,
-    ExecutionLeaseManager, ExecutionLedger, ExecutionTarget, ExecutorRegistry,
+    ExecutionLeaseManager, ExecutionLedger, ExecutionStatus, ExecutionTarget, ExecutorRegistry,
     GovernedExecutionContext, Guardian, GuardianPolicy, GuardianReason, JournalEventInput,
     JournalEventKind, LedgerStatus, NetworkNode, NeuralComponent, NeuralComponentKind,
     ResourceBudget, ResourceSnapshot, ResourceVector, RuntimeError, CONTRACT_SCHEMA_VERSION,
@@ -51,7 +51,10 @@ impl Drop for TestDirectory {
     }
 }
 
-struct CountingExecutor(Arc<AtomicUsize>);
+struct CountingExecutor {
+    calls: Arc<AtomicUsize>,
+    delay: Duration,
+}
 
 impl ComponentExecutor for CountingExecutor {
     fn execute(
@@ -59,12 +62,31 @@ impl ComponentExecutor for CountingExecutor {
         _request: &CognitiveRequest,
         _component: &NeuralComponent,
     ) -> Result<Value, String> {
-        self.0.fetch_add(1, Ordering::SeqCst);
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        Ok(json!({"result": "ok"}))
+    }
+
+    fn execute_controlled(
+        &self,
+        _request: &CognitiveRequest,
+        _component: &NeuralComponent,
+        control: &ExecutionControl,
+    ) -> Result<Value, String> {
+        control.check().map_err(|error| error.to_string())?;
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        if !self.delay.is_zero() {
+            std::thread::sleep(self.delay);
+        }
+        control.check().map_err(|error| error.to_string())?;
         Ok(json!({"result": "ok"}))
     }
 }
 
 fn runtime() -> (CognitiveRuntime, ResourceBudget, Arc<AtomicUsize>) {
+    runtime_with_delay(Duration::ZERO)
+}
+
+fn runtime_with_delay(delay: Duration) -> (CognitiveRuntime, ResourceBudget, Arc<AtomicUsize>) {
     let available = ResourceVector {
         cpu_millis: 8_000,
         ram_bytes: 12_000_000_000,
@@ -136,7 +158,10 @@ fn runtime() -> (CognitiveRuntime, ResourceBudget, Arc<AtomicUsize>) {
     let mut executors = ExecutorRegistry::default();
     executors.register(
         ComponentId::from("deterministic-tool"),
-        CountingExecutor(calls.clone()),
+        CountingExecutor {
+            calls: calls.clone(),
+            delay,
+        },
     );
     (
         CognitiveRuntime::new(network, snapshot, budget, executors).unwrap(),
@@ -302,6 +327,46 @@ fn governed_runtime_journals_decision_and_executes_only_after_permit() {
     let journal_events = serde_json::to_string(&events).unwrap();
     assert!(!ledger_events.contains("never persist"));
     assert!(!journal_events.contains("never persist"));
+    ledger.verify_integrity().unwrap();
+}
+
+#[test]
+fn governed_runtime_observes_lease_deadline_in_cooperative_executor() {
+    let directory = TestDirectory::new();
+    let mut ledger = ExecutionLedger::open(directory.database()).unwrap();
+    let journal = DecisionJournal;
+    let (runtime, budget, calls) = runtime_with_delay(Duration::from_millis(200));
+    let leases = ExecutionLeaseManager::new(budget.max, 1, 0).unwrap();
+    let control = ExecutionControl::unbounded();
+    let guardian = guardian(budget);
+
+    let report = runtime
+        .execute_governed_with_ledger(
+            &request("lease-timeout-operation-001"),
+            &proposal("lease-timeout-operation-001", ActionRisk::Reversible),
+            GovernedExecutionContext {
+                guardian: &guardian,
+                control: &control,
+                leases: &leases,
+                ledger: &mut ledger,
+                journal: &journal,
+                lease_ttl: Duration::from_millis(100),
+            },
+        )
+        .unwrap();
+
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    assert!(!report.complete);
+    assert_eq!(report.events[0].status, ExecutionStatus::TimedOut);
+    assert_eq!(
+        ledger
+            .get_operation("lease-timeout-operation-001")
+            .unwrap()
+            .unwrap()
+            .status,
+        LedgerStatus::Failed
+    );
+    assert!(control.check().is_ok());
     ledger.verify_integrity().unwrap();
 }
 

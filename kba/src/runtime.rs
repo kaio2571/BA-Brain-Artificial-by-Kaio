@@ -536,8 +536,9 @@ impl CognitiveRuntime {
                     .map_err(|error| RuntimeError::GovernanceJournal(error.to_string()))?;
             }
 
-            let result = executor.execute_controlled(request, component, control);
-            let control_error = control.check().err();
+            let execution_control = lease.control();
+            let result = executor.execute_controlled(request, component, execution_control);
+            let control_error = execution_control.check().err();
             drop(lease);
 
             if let Some((journal, ledger)) = journal_context.as_mut() {
