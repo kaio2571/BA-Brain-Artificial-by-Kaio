@@ -17,7 +17,7 @@ use std::fs::{self, OpenOptions};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-const SCHEMA_VERSION: i64 = 1;
+const SCHEMA_VERSION: i64 = 2;
 const ZERO_HASH: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 const MAX_METADATA_ENTRIES: usize = 32;
 const MAX_JSON_BYTES: usize = 16 * 1024;
@@ -311,6 +311,12 @@ impl ExecutionLedger {
             );
             CREATE INDEX IF NOT EXISTS idx_execution_ledger_events_operation
                 ON execution_ledger_events(operation_id, sequence);
+            CREATE TABLE IF NOT EXISTS decision_journal_events (
+                sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+                event_json TEXT NOT NULL,
+                previous_hash TEXT NOT NULL,
+                event_hash TEXT NOT NULL
+            );
             CREATE TRIGGER IF NOT EXISTS execution_ledger_events_no_update
                 BEFORE UPDATE ON execution_ledger_events
                 BEGIN
@@ -338,6 +344,16 @@ impl ExecutionLedger {
                 BEFORE DELETE ON execution_ledger_events
                 BEGIN
                     SELECT RAISE(ABORT, 'execution ledger events are immutable');
+                END;
+            CREATE TRIGGER IF NOT EXISTS decision_journal_events_no_update
+                BEFORE UPDATE ON decision_journal_events
+                BEGIN
+                    SELECT RAISE(ABORT, 'decision journal events are immutable');
+                END;
+            CREATE TRIGGER IF NOT EXISTS decision_journal_events_no_delete
+                BEFORE DELETE ON decision_journal_events
+                BEGIN
+                    SELECT RAISE(ABORT, 'decision journal events are immutable');
                 END;",
         )?;
         Ok(())
@@ -904,7 +920,112 @@ impl ExecutionLedger {
         Ok(events)
     }
 
-    /// Check SQLite structure, intent/receipt digests and the append-only event hash chain.
+    pub(crate) fn append_journal_event(
+        &mut self,
+        input: crate::journal::JournalEventInput,
+    ) -> Result<crate::journal::JournalEvent, ExecutionLedgerError> {
+        validate_identifier(&input.subject_id, "journal.subject_id", 128)?;
+        if let Some(correlation_id) = &input.correlation_id {
+            validate_identifier(correlation_id, "journal.correlation_id", 128)?;
+        }
+        validate_metadata(&input.details, "journal.details")?;
+
+        let payload = crate::journal::JournalEventPayload {
+            subject_id: input.subject_id,
+            correlation_id: input.correlation_id,
+            kind: input.kind,
+            occurred_at_unix_ms: now_ms()?,
+            details: input.details,
+        };
+        let event_json = serde_json::to_string(&payload)
+            .map_err(|error| ExecutionLedgerError::Serialization(error.to_string()))?;
+        if event_json.len() > MAX_JSON_BYTES {
+            return Err(ExecutionLedgerError::InvalidField("journal.event_size"));
+        }
+
+        let tx = self
+            .connection
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let previous_hash: String = tx
+            .query_row(
+                "SELECT event_hash FROM decision_journal_events ORDER BY sequence DESC LIMIT 1",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?
+            .unwrap_or_else(|| ZERO_HASH.to_owned());
+        let event_hash = chained_hash(&previous_hash, &event_json);
+        tx.execute(
+            "INSERT INTO decision_journal_events(event_json, previous_hash, event_hash)
+             VALUES (?1, ?2, ?3)",
+            params![event_json, previous_hash, event_hash],
+        )?;
+        let sequence = tx.last_insert_rowid();
+        tx.commit()?;
+
+        Ok(crate::journal::JournalEvent {
+            sequence,
+            payload,
+            previous_hash,
+            event_hash,
+        })
+    }
+
+    pub(crate) fn list_journal_events_page(
+        &self,
+        after_sequence: i64,
+        limit: usize,
+    ) -> Result<crate::journal::JournalEventsPage, ExecutionLedgerError> {
+        validate_page_limit(limit)?;
+        if after_sequence < 0 {
+            return Err(ExecutionLedgerError::InvalidField("journal.after_sequence"));
+        }
+
+        let rows = {
+            let mut statement = self.connection.prepare(
+                "SELECT sequence, event_json, previous_hash, event_hash
+                 FROM decision_journal_events
+                 WHERE sequence > ?1
+                 ORDER BY sequence
+                 LIMIT ?2",
+            )?;
+            let rows = statement.query_map(params![after_sequence, (limit + 1) as i64], |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, String>(3)?,
+                ))
+            })?;
+            rows.collect::<Result<Vec<_>, _>>()?
+        };
+
+        let has_more = rows.len() > limit;
+        let mut events = Vec::with_capacity(limit.min(rows.len()));
+        for (sequence, event_json, previous_hash, event_hash) in rows.into_iter().take(limit) {
+            let payload: crate::journal::JournalEventPayload =
+                serde_json::from_str(&event_json)
+                    .map_err(|error| ExecutionLedgerError::Corrupt(error.to_string()))?;
+            events.push(crate::journal::JournalEvent {
+                sequence,
+                payload,
+                previous_hash,
+                event_hash,
+            });
+        }
+        let next_after_sequence = if has_more {
+            events.last().map(|event| event.sequence)
+        } else {
+            None
+        };
+
+        Ok(crate::journal::JournalEventsPage {
+            events,
+            next_after_sequence,
+        })
+    }
+
+    /// Check SQLite structure, intent/receipt digests and both append-only event hash chains.
     pub fn verify_integrity(&self) -> Result<(), ExecutionLedgerError> {
         let quick_check: String =
             self.connection
@@ -946,6 +1067,35 @@ impl ExecutionLedger {
                 )));
             }
             previous = event.event_hash;
+        }
+
+        let mut journal_previous = ZERO_HASH.to_owned();
+        let mut journal_cursor = 0_i64;
+        loop {
+            let page = self.list_journal_events_page(journal_cursor, MAX_LEDGER_PAGE_SIZE)?;
+            for event in page.events {
+                if event.previous_hash != journal_previous {
+                    return Err(ExecutionLedgerError::Corrupt(format!(
+                        "Encadeamento do Journal interrompido na sequência {}.",
+                        event.sequence
+                    )));
+                }
+                let event_json = serde_json::to_string(&event.payload)
+                    .map_err(|error| ExecutionLedgerError::Serialization(error.to_string()))?;
+                let expected = chained_hash(&journal_previous, &event_json);
+                if expected != event.event_hash {
+                    return Err(ExecutionLedgerError::Corrupt(format!(
+                        "Hash do Journal diverge na sequência {}.",
+                        event.sequence
+                    )));
+                }
+                journal_previous = event.event_hash;
+                journal_cursor = event.sequence;
+            }
+            match page.next_after_sequence {
+                Some(next) => journal_cursor = next,
+                None => break,
+            }
         }
         Ok(())
     }
