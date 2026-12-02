@@ -47,7 +47,7 @@ bash scripts/ba_validation_suite.sh --with-gate-c
 O Gate C usa systemd do usuário por padrão. Se o user manager não tiver delegação de memória, não tente escrever diretamente em cgroupfs. A alternativa com system manager exige autorização explícita:
 
 ```bash
-sudo bash scripts/ba_validation_suite.sh --with-gate-c --manager system
+bash scripts/ba_validation_suite.sh --with-gate-c --manager system
 ```
 
 A suíte não eleva privilégios automaticamente. O runner verifica os limites efetivamente aplicados antes de alocar memória. A prova de mmap continua limitada a 16 MiB e confirma cobrança, liberação e contadores OOM.
