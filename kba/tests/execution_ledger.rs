@@ -30,6 +30,12 @@ impl TestDirectory {
             std::process::id()
         ));
         fs::create_dir_all(&path).expect("create test directory");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o700))
+                .expect("restrict test directory permissions");
+        }
         Self(path)
     }
 
@@ -494,4 +500,44 @@ fn ledger_event_pages_advance_without_duplicates_and_reject_invalid_cursors() {
     assert!(ledger
         .list_events_page(0, kba_cognitive_runtime::MAX_LEDGER_PAGE_SIZE + 1)
         .is_err());
+}
+
+
+#[cfg(unix)]
+#[test]
+fn ledger_rejects_shared_parent_without_changing_its_permissions() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let directory = TestDirectory::new();
+    fs::set_permissions(&directory.0, fs::Permissions::from_mode(0o755)).unwrap();
+    let before = fs::metadata(&directory.0).unwrap().permissions().mode() & 0o777;
+
+    let error = ExecutionLedger::open(directory.database())
+        .err()
+        .expect("shared directory must be rejected");
+
+    let after = fs::metadata(&directory.0).unwrap().permissions().mode() & 0o777;
+    assert_eq!(before, 0o755);
+    assert_eq!(after, before);
+    assert!(error.to_string().contains("permissões Unix 0700"));
+}
+
+#[cfg(unix)]
+#[test]
+fn ledger_creates_a_missing_final_directory_with_private_permissions() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let root = TestDirectory::new();
+    let private_directory = root.0.join("new-private-ledger");
+    let database = private_directory.join("execution-ledger.sqlite3");
+
+    let ledger = ExecutionLedger::open(&database).unwrap();
+    let mode = fs::metadata(&private_directory)
+        .unwrap()
+        .permissions()
+        .mode()
+        & 0o777;
+
+    assert_eq!(mode, 0o700);
+    ledger.verify_integrity().unwrap();
 }
