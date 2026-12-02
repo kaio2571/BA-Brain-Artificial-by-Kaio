@@ -5,45 +5,46 @@
 **Regra:** branches e PRs não equivalem a código integrado na `main`. Resultados de CI não substituem validação física no hardware-alvo.
 
 
-## Atualização verificável — fork Kaio e fila de integração (2026-12-02)
+## Snapshot atual e evidências do fork Kaio (2026-12-02)
 
-Esta seção é a referência operacional atual do fork `kaio2571/BA-Brain-Artificial-by-Kaio`. As seções históricas abaixo preservam a fotografia do repositório de origem em 2026-11-22; não devem ser interpretadas como o estado atual do fork.
+Esta seção é a fonte operacional do estado integrado. As seções numeradas seguintes preservam o histórico da origem e do desenvolvimento anterior; não substituem o estado atual da `main`.
 
-### Linha principal e merges confirmados
+### Linha principal e integrações confirmadas
 
-- HEAD atual da `main`: `941b837fa5a6859c9f1a171c4edf451e459d568d`.
-- PR #2 — Phase 5.3 / regulação temporal do BA Core: merge commit `8d25a5946f09c4cb55f043ace7e3d157d6ac7c2b`.
-- PR #3 — K.BA Runtime 0.5: merge commit `ffc2a66c4af48fb29129be7b899b60de9b7eafac`.
-- PR #4 — Bridge tipado BA Core ↔ K.BA: merge commit `941b837fa5a6859c9f1a171c4edf451e459d568d`.
-- CI pós-merge executada no HEAD exato: BA Core/K.BA Bridge [run 46792110501](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/46792110501), K.BA Runtime [run 46792110391](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/46792110391) e License Policy [run 46792110397](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/46792110397) — todos success.
-- Os checks anteriores ao merge da PR #4 também passaram no HEAD `99719d0d8a513cd759ec05c1151a5e6f35237e93`.
+- Base da `main` após o merge da PR #9: `2429018c3d221a15ad28798b180ecd94d1fa48cc`.
+- PR #2 — BA Core / Phase 5.3: merged.
+- PR #3 — K.BA Runtime 0.5: merged.
+- PR #4 — Bridge tipado BA Core ↔ K.BA: merged.
+- PR #5 — Gate C Runner 0.1 e suíte de validação: merged, merge commit `9668040d5440e56af63c35c06161fe7676fb2cda`.
+- PR #6 — K.BA Execution Ledger 0.1: merged, merge commit `489311318032904a9a9150bd7ff2b41206e2e154`.
+- PR #9 — K.BA Execution Ledger 0.2: merged, merge commit `2429018c3d221a15ad28798b180ecd94d1fa48cc`.
+- PR #7 contém esta consolidação documental; PR #8 foi fechada sem merge.
 
-### Estado por subsistema
+### K.BA Execution Ledger 0.2 — Host JSONL e cliente Python
 
-- **BA Core:** substrato, telemetria Linux read-only, Self-Model, orçamento metabólico consultivo, regulação temporal e alostase. No commit da branch Gate C, a suíte e a validação Linux read-only passaram no Zyphon; isso não equivale a enforcement físico geral.
-- **K.BA Runtime 0.5:** rede operacional, planner, execução por adaptadores registrados, leases lógicos, host JSONL v2, cliente Python e memória SQLite inicial.
-- **Bridge:** exige identidade cgroup, provider, clock domain, tick, frescor e sequência coerentes; troca snapshot/orçamento lógico atomicamente e preserva a rede cognitiva. Não cria providers nem executa enforcement físico.
-- **NeuralDNA, NeuralStem e BACKBONE:** permanecem pilares da arquitetura maior; não são substituídos pela memória SQLite inicial.
-- **Execution Ledger:** ainda não está integrado à `main`. A implementação 0.1 está na branch `phase/execution-ledger-v0.1`; contém intenção antes do adaptador, receipt agregado, hash de integridade, lock exclusivo e recuperação conservadora após crash. CI e revisão ainda pendentes.
+- O Host passa a possuir uma instância/lock exclusivo do Ledger quando configurado por `KBA_EXECUTION_LEDGER_PATH`; sem configuração, continua funcional e as consultas retornam `ledger_not_configured`.
+- O startup marca operações que ficaram em `executing` como `reconciliation_required`; não repete operações, não tenta inferir efeitos externos e não faz replay.
+- O Host expõe apenas `ledger_get_operation`, `ledger_recovery_queue`, `ledger_list_events` e `ledger_verify_integrity`; a paginação é limitada a 100 itens.
+- O cliente Python oferece métodos tipados correspondentes e configura o caminho apenas no processo Host filho, quando fornecido.
+- Não há comando Host para executar adaptadores, iniciar/encerrar operações, ou reconciliar efeitos externos. A autoridade de reconciliação permanece no componente que verifica o sistema externo.
+- Segurança de arquivos: o diretório final do banco, se ausente, é criado com modo Unix `0700`; diretórios existentes precisam já ser privados e nunca têm permissões alteradas automaticamente. Caminhos de banco/lock que apontem a symlinks ou hard links são recusados.
+- A CI da PR #9 passou no HEAD `55dbe18f3937ddbec06cf782cf7e62ca20288709`: Rust 1.75, Rust stable, Python, Bridge e GPL-3.0-only. A CI cobre contratos automatizados; não substitui validação física no Zyphon, que não era parte deste escopo read-only.
 
-### Gate C Runner 0.1 — validação física delimitada aprovada
+### Gate C Runner 0.1 — software integrado; prova física delimitada
 
-- Branch: `phase/gate-c-runner-v0.1`.
-- Implementação proposta: runner systemd com `MemoryHigh=3G`, `MemoryMax=4G`, `MemorySwapMax=0`, alocação anônima mmap de 16 MiB, confirmação da cobrança em `memory.current`, liberação e verificação dos contadores OOM.
-- O runner não escreve diretamente em cgroupfs; pede ao systemd um escopo transitório e verifica os limites efetivos antes do teste.
-- Helpers de parsing, identidade do escopo e validação de limites têm testes de software dedicados.
-- A suíte `scripts/ba_validation_suite.sh` padroniza Rust 1.75/stable, Clippy, testes Rust/Python, política de licença e probe Linux read-only; `--with-gate-c` opta explicitamente pelo ensaio físico.
-- Workflows GitHub Actions foram ampliados para disparar também quando scripts/testes do runner ou da suíte mudarem.
-- **Estado físico:** aprovado no Zyphon em 2026-12-02, no commit `e7145e6ba65e3a0ee7d2ff98376cc5b48cf2afd4`. Preflight PASS; unidade `ba-gate-c-20261202-071934.scope`; limites efetivos 3 GiB / 4 GiB / swap 0; alocação 16 MiB refletida integralmente em `memory.current`; uso retornou ao baseline de 10.674.176 bytes; contadores `oom`, `oom_kill` e `oom_group_kill` permaneceram em zero. Logs: `~/Downloads/ba-gate-c-20261202-071926.log` e `~/Downloads/ba-gate-c-20261202-071934.log`.
+- O runner e a suíte de validação foram incorporados à `main` pela PR #5.
+- A prova física reportada no Zyphon foi executada no commit `e7145e6ba65e3a0ee7d2ff98376cc5b48cf2afd4`, no escopo systemd `ba-gate-c-20261202-071934.scope`.
+- Limites confirmados nesse ensaio: `MemoryHigh=3 GiB`, `MemoryMax=4 GiB`, `MemorySwapMax=0`.
+- A alocação mmap de 16 MiB foi contabilizada integralmente; após liberação, `memory.current` retornou ao baseline; contadores OOM não aumentaram.
+- A evidência valida somente esse ensaio/commit e cenário cgroup v2. Não demonstra enforcement geral do Bridge, controle de CPU/GPU, leases físicos ou validação física de todo o HEAD atual.
 
-### Limites conhecidos e próximos gates
+### Estado arquitetural e próximos limites
 
-- Os orçamentos e leases do K.BA/Bridge são controles lógicos de admissão; não aplicam quotas no kernel nem controlam CPU/GPU/NPU.
-- O Bridge não coleta telemetria e não é executor físico.
-- O host JSONL planeja e sincroniza estado; execução real requer adaptadores registrados no processo consumidor.
-- A memória SQLite inicial do K.BA persiste snapshots de rede e metadados; não é o Execution Ledger, NeuralDNA, NeuralStem ou BACKBONE.
-- Os guards de epoch/sequência do Bridge são de memória de processo e exigem política explícita de restart; durabilidade ainda deve ser resolvida pelo Ledger.
-- Ordem de dependências: runner e prova Gate C no Zyphon → Ledger durável/recuperação → Guardian/Journal/leases integrados → ciclo adaptativo controlado.
+- BA Core continua responsável pelo substrato, sinais, topologia, observações, metabolismo, homeostase e alostase.
+- K.BA continua sendo runtime operacional separado; Bridge tipado não duplica providers, relógios ou controladores.
+- NeuralDNA, NeuralStem e BACKBONE permanecem pilares independentes: não são substituídos por `KbaMemoryStore` ou Execution Ledger.
+- Guardian/Journal/leases integrados e o primeiro ciclo adaptativo controlado ainda são etapas posteriores.
+- Permanecem fora do escopo do Ledger 0.2 a execução de adaptadores pelo Host, reconciliação remota de efeitos externos e enforcement físico.
 
 ## 1. Histórico do snapshot de origem (não representa o estado atual do fork)
 
@@ -138,7 +139,7 @@ Uma execução real em cgroup delegado com limites finitos continua pendente. N�
 
 ## 5. Licença, autoria e avisos
 
-A linha atual deste fork utiliza GPL-3.0-only para materiais originais sob controle do titular, preservando a atribuição e os avisos do projeto. Dependências, modelos, pesos, datasets, ferramentas e demais conteúdos de terceiros continuam regidos pelos seus próprios termos. A CI pós-merge da política de licença passou no commit `941b837fa5a6859c9f1a171c4edf451e459d568d`.
+A linha atual deste fork utiliza GPL-3.0-only para materiais originais sob controle do titular, preservando a atribuição e os avisos do projeto. Dependências, modelos, pesos, datasets, ferramentas e demais conteúdos de terceiros continuam regidos pelos seus próprios termos. A CI pós-merge da política de licença passou no HEAD `489311318032904a9a9150bd7ff2b41206e2e154` (run `46869063564`).
 
 ## 6. Limites funcionais e achados de auditoria
 
@@ -156,44 +157,42 @@ A integração atual ainda não demonstra:
 Os limites técnicos ativos são:
 
 1. **Gate C:** a PR #4 integrou admissão lógica, não executor físico. O runner 0.1 foi testado fisicamente em escopo systemd delimitado no Zyphon. O resultado não demonstra enforcement geral do Bridge nem controle de CPU/GPU.
-2. **Ledger:** K.BA tem memória SQLite para snapshots de rede e metadados, mas ainda precisa de ledger de intenção/receipt com transação durável e recuperação após crash.
+2. **Ledger:** Execution Ledger 0.1 e Host/Python 0.2 estão integrados. A API Host permanece read-only, exceto pela recuperação conservadora no startup; a transação SQLite não torna efeitos externos atômicos e operações incertas continuam exigindo reconciliação autoritativa.
 3. **Restart:** os guards de epoch/sequência do Bridge não sobrevivem por si próprios ao restart; a nova época da fonte deve ser confirmada externamente.
 4. **Relatório alostático:** o relatório preserva avaliação temporal do feedback, mas ainda precisamos demonstrar proveniência ponta a ponta no ciclo integrado e no histórico durável.
 5. **Ciclo operacional:** percepção, Self-Model, orçamento, alostase, planejamento, execução e feedback ainda precisam ser exercitados como uma única trajetória controlada.
 
 A existência de CI verde comprova os contratos testados no commit indicado; não comprova comportamento físico no Zyphon nem autonomia operacional.
 
-## 7. Próximo trabalho técnico
+## 7. Próximo trabalho técnico — Guardian, Journal e leases
 
-A próxima etapa ativa é concluir a revisão e integração do **Gate C Runner 0.1**, preservando a evidência física obtida no Zyphon para o SHA testado.
+O Ledger 0.2 fechou a lacuna de consulta Host JSONL/Python. A próxima fase deve integrar Guardian, Journal e leases como contratos distintos, sem fundir memória cognitiva, registro operacional e desenvolvimento/hereditariedade.
 
-1. Revisar o diff do runner e a CI dos helpers de segurança.
-2. Integrar o runner após a revisão da PR.
-3. Executar primeiro o preflight read-only no Zyphon.
-4. Criar um escopo systemd transitório com MemoryHigh=3 GiB, MemoryMax=4 GiB e MemorySwapMax=0.
-5. Tocar 16 MiB de páginas anônimas, confirmar aumento de `memory.current`, liberar via `munmap` e verificar recuperação sem incremento de OOM.
-6. Registrar log, boot ID, kernel, cgroup, limites efetivos e SHA exato.
-7. Somente depois promover a etapa seguinte: Execution Ledger durável, intenção antes da mutação, receipt, migração de esquema e testes de recuperação após encerramento abrupto.
-8. Integrar Guardian/Journal/leases e, então, validar o primeiro ciclo adaptativo controlado.
+1. **Guardian:** formalizar autoridade, políticas, pré-condições, risco, orçamento, negação e necessidade de aprovação humana. O Host JSONL não deve herdar autoridade de execução por existir uma API de consulta.
+2. **Journal:** definir eventos operacionais append-only e proveniência ponta a ponta, sem duplicar o hash-chain e os receipts do Execution Ledger. O Journal deve registrar decisões e evidências em seu domínio; o Ledger continua registrando intenção/resultado de execução.
+3. **Leases:** integrar admissão lógica e ciclo de vida com Guardian/Runtime; provar expiração, concorrência, cancelamento, restart e recuperação. Não promover leases lógicos a cgroups/quota física sem executor separado, gate de segurança e validação no host.
+4. **Reconciliação:** definir autoridade externa que verifica o efeito real, produz receipt e autoriza resolução; referência de evidência isolada não é prova. Não expor mutações de reconciliação genéricas pelo Host.
+5. **Ciclo adaptativo:** somente após contratos anteriores, exercitar percepção → Self-Model → metabolismo → decisão autorizada → execução controlada → avaliação → feedback, com checkpoints, budget, rollback e verificador independente.
+6. **Desenvolvimento em paralelo:** NeuralDNA, NeuralStem e BACKBONE continuam trilhas independentes, com contratos, proveniência, versionamento, validação e critérios de promoção próprios.
 
-Em paralelo, contratos e documentação de NeuralDNA, NeuralStem e BACKBONE podem avançar sem alegar implementação ou validação física. Não criar providers, relógios ou memórias duplicadas.
+Critérios de saída: testes de contrato positivos/negativos, CI no SHA exato, revisão do diff, política de recuperação após crash, evidência de que nenhuma operação de risco ultrapassa Guardian e demonstração de rollback/reversibilidade. Validação física é exigida somente para mudanças que efetivamente alterem contratos de enforcement físico.
 
 ## 8. Regra de atualização
 
-Após cada entrega, registrar branch e SHA exatos, arquivos alterados, testes realmente executados, workflows, resultados, limitações, estado das PRs e próximo passo. A PR #61 está merged; o próximo passo é concluir a CI pós-merge e iniciar Phase 5.3 — Temporal Resource Regulation sobre a base consolidada. Distinguir sempre CI, teste sintético, replay, experimento no host e capacidade operacional integrada.
+Após cada entrega, registrar branch e SHA exatos, arquivos alterados, testes realmente executados, workflows, resultados, limitações, estado das PRs e próximo passo. A base de código da `main` após a PR #9 é `2429018c3d221a15ad28798b180ecd94d1fa48cc`; a PR #7 consolida esta documentação. PRs #2–#6 e #9 estão merged. A próxima etapa arquitetural é Guardian/Journal/leases, seguida do primeiro ciclo adaptativo controlado. Distinguir sempre CI, teste sintético, replay, experimento no host e capacidade operacional integrada.
 
 
-## Atualização de continuidade — Gate C Runner 0.1 e Execution Ledger 0.1 (2026-12-02)
+## Atualização de continuidade — Gate C e Ledger 0.1/0.2 integrados (2026-12-02)
 
-A Bridge BA Core ↔ K.BA está integrada na `main` pelo PR #4, commit `941b837fa5a6859c9f1a171c4edf451e459d568d`. A CI pós-merge do Bridge, K.BA Runtime e License Policy passou 3/3 nesse SHA.
+O Gate C Runner 0.1 foi integrado pela PR #5 (merge commit `9668040d5440e56af63c35c06161fe7676fb2cda`). A evidência física no Zyphon pertence ao SHA `e7145e6ba65e3a0ee7d2ff98376cc5b48cf2afd4` e ao ensaio delimitado de 16 MiB; não deve ser generalizada.
 
-A branch `phase/gate-c-runner-v0.1`, commit `e7145e6ba65e3a0ee7d2ff98376cc5b48cf2afd4`, contém o runner limitado de cgroup v2. Em 2026-12-02, o preflight e a prova física foram executados no Zyphon e aprovados. O escopo systemd confirmou `MemoryHigh=3 GiB`, `MemoryMax=4 GiB`, `MemorySwapMax=0`, contabilização exata de 16 MiB, liberação até o baseline e nenhum incremento de OOM. Os logs estão em `~/Downloads/ba-gate-c-20261202-071926.log` e `~/Downloads/ba-gate-c-20261202-071934.log`.
+O K.BA Execution Ledger 0.1 foi integrado pela PR #6 (merge commit `489311318032904a9a9150bd7ff2b41206e2e154`). O caminho Rust `execute_with_ledger` persiste intenção/receipt, hash encadeado, lock exclusivo e recuperação conservadora após crash.
 
-
+O K.BA Execution Ledger 0.2 foi integrado pela PR #9 (merge commit/base de código `2429018c3d221a15ad28798b180ecd94d1fa48cc`). O Host JSONL e o cliente Python oferecem consultas read-only e verificação de integridade; o Host mantém o lock e marca operações interrompidas como `reconciliation_required` no startup, sem replay. A política de diretórios privados evita chmod de diretórios existentes e recusa symlinks/hard links nos caminhos do banco/lock.
 
 ## Continuidade — padrão transversal de erros (2026-12-02)
 
-Na PR #5, os entrypoints Bash do Gate C e da suíte foram refatorados para retornar status pela função principal e imprimir erros padronizados, sem chamadas diretas a `exit`. O CLI Python do probe centraliza os erros no limite de comando e não chama diretamente `sys.exit`/SystemExit; exceções tipadas permanecem disponíveis aos consumidores da biblioteca. A CI preserva status não zero quando os comandos falham.
+Na PR #5 (merged), os entrypoints Bash do Gate C e da suíte foram refatorados para retornar status pela função principal e imprimir erros padronizados, sem chamadas diretas a `exit`. O CLI Python do probe centraliza os erros no limite de comando e não chama diretamente `sys.exit`/SystemExit; exceções tipadas permanecem disponíveis aos consumidores da biblioteca. A CI preserva status não zero quando os comandos falham.
 
 Os testes adicionais verificam:
 - ausência de encerramento direto nos scripts;
@@ -202,4 +201,4 @@ Os testes adicionais verificam:
 - ausência de traceback rotineiro no CLI Python;
 - ajuda sem classificar a execução como falha.
 
-Padrão para todas as fases futuras: [BA_ERROR_HANDLING_STANDARD.md](BA_ERROR_HANDLING_STANDARD.md). A CI desta revisão ainda deve ser confirmada no HEAD final da PR #5.
+Padrão para todas as fases futuras: [BA_ERROR_HANDLING_STANDARD.md](BA_ERROR_HANDLING_STANDARD.md). A PR #5 foi integrada; os checks pós-merge do HEAD `4893113` também passaram.
