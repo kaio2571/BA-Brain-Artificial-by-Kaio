@@ -380,6 +380,42 @@ fn wrong_cgroup_identity_is_rejected_before_journaling() {
 }
 
 #[test]
+fn inconsistent_temporal_report_aggregates_are_rejected_in_shadow_mode() {
+    let mut report = report(1_010_000_000);
+    report.cycle.observation_count += 1;
+    let receipt = evaluate(&report, "shadow-cycle-inconsistent-count-001");
+    assert!(!receipt.accepted_for_shadow_comparison);
+    assert_eq!(receipt.reason, "provider_report_inconsistent");
+
+    let mut report = report(1_010_000_000);
+    report.effective_adaptation_rate_scale = 0.123;
+    let receipt = evaluate(&report, "shadow-cycle-inconsistent-rate-001");
+    assert!(!receipt.accepted_for_shadow_comparison);
+    assert_eq!(receipt.reason, "cycle_rate_mismatch");
+}
+
+#[test]
+fn cycle_id_uses_the_journal_identifier_contract() {
+    let report = report(1_010_000_000);
+    let directory = TestDirectory::new();
+    let mut ledger = ExecutionLedger::open(directory.database()).unwrap();
+    let journal = DecisionJournal;
+    let result = record_shadow_adaptive_cycle(
+        &guardian(),
+        &mut ledger,
+        &journal,
+        "invalid/cycle/id",
+        DEVICE,
+        &report,
+    );
+    assert!(matches!(
+        result,
+        Err(ba_kba_resource_bridge::ShadowAdaptiveCycleError::InvalidCycleId)
+    ));
+    assert!(journal.list_page(&ledger, 0, 10).unwrap().events.is_empty());
+}
+
+#[test]
 fn stale_provider_and_cgroup_evidence_is_rejected_in_shadow_mode() {
     let report = report(3_000_000_000);
     let receipt = evaluate(&report, "shadow-cycle-stale-001");

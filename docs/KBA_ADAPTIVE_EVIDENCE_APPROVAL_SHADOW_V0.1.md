@@ -65,6 +65,8 @@ A função `record_shadow_adaptive_cycle` consome um `TemporalAdaptiveCycleProvi
 O candidato só é aceito para comparação em Shadow Mode quando:
 - todas as observações presentes no relatório estão Fresh e com sequência qualificada;
 - o identificador do cgroup corresponde ao esperado pelo coordenador;
+- contadores agregados de providers/observações/sequências correspondem ao vetor de evidências;
+- a taxa de adaptação no relatório corresponde exatamente à taxa efetiva do ciclo;
 - os três elementos do orçamento cgroup (uso atual, limite hard e threshold soft) estão Fresh e sequenciados;
 - o Self-Model atende aos requisitos de CPU e RAM definidos pela política do ciclo;
 - o estado efetivo de recursos é Available ou Pressure;

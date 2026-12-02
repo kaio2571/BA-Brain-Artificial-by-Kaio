@@ -322,9 +322,9 @@ pub fn record_shadow_adaptive_cycle(
 ) -> Result<ShadowAdaptiveCycleReceipt, ShadowAdaptiveCycleError> {
     if cycle_id.is_empty()
         || cycle_id.len() > 128
-        || !cycle_id.chars().all(|character| {
-            character.is_ascii_alphanumeric() || matches!(character, '-' | '_' | '.' | ':' | '/')
-        })
+        || !cycle_id
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '_' | '.' | ':'))
     {
         return Err(ShadowAdaptiveCycleError::InvalidCycleId);
     }
@@ -356,8 +356,16 @@ pub fn record_shadow_adaptive_cycle(
                 && item.sequence_assessment == TemporalSequenceAssessment::Qualified
         })
         .count();
-    let provider_evidence_qualified =
-        observation_count > 0 && qualified_observation_count == observation_count;
+    let provider_report_consistent = report.cycle.provider_count > 0
+        && report.cycle.observation_count == observation_count
+        && report.cycle.sequenced_observation_count >= qualified_observation_count
+        && report.cycle.sequenced_observation_count <= observation_count;
+    let reported_cycle_rate = report.cycle.resource_feedback.adaptation_rate_scale();
+    let cycle_rate_consistent = reported_cycle_rate.is_finite()
+        && reported_cycle_rate.to_bits() == scale.to_bits();
+    let provider_evidence_qualified = provider_report_consistent
+        && observation_count > 0
+        && qualified_observation_count == observation_count;
     let cgroup_temporal = report.cycle.cgroup_budget.temporal_assessment();
     let cgroup_evidence_qualified =
         cgroup_temporal.all_fresh() && cgroup_temporal.is_sequence_qualified();
@@ -396,6 +404,7 @@ pub fn record_shadow_adaptive_cycle(
     let decision = guardian.evaluate(&proposal);
     let accepted = decision.outcome == GuardianOutcome::Permit
         && provider_evidence_qualified
+        && cycle_rate_consistent
         && cgroup_evidence_qualified
         && metabolic_eligible
         && resource_state_eligible
@@ -403,8 +412,12 @@ pub fn record_shadow_adaptive_cycle(
 
     let reason = if decision.outcome != GuardianOutcome::Permit {
         format!("guardian_{:?}", decision.reason).to_lowercase()
+    } else if !provider_report_consistent {
+        "provider_report_inconsistent".to_owned()
     } else if !provider_evidence_qualified {
         "provider_evidence_unqualified".to_owned()
+    } else if !cycle_rate_consistent {
+        "cycle_rate_mismatch".to_owned()
     } else if !cgroup_evidence_qualified {
         "cgroup_evidence_unqualified".to_owned()
     } else if !metabolic_eligible {
@@ -468,6 +481,14 @@ pub fn record_shadow_adaptive_cycle(
     evaluation_details.insert(
         "cgroup_sequence_qualified".to_owned(),
         cgroup_temporal.is_sequence_qualified().to_string(),
+    );
+    evaluation_details.insert(
+        "provider_report_consistent".to_owned(),
+        provider_report_consistent.to_string(),
+    );
+    evaluation_details.insert(
+        "cycle_rate_consistent".to_owned(),
+        cycle_rate_consistent.to_string(),
     );
     evaluation_details.insert("provider_count".to_owned(), provider_count.to_string());
     evaluation_details.insert(
