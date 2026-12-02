@@ -9,6 +9,8 @@
 
 mod execution_control;
 mod execution_ledger;
+mod guardian;
+mod journal;
 mod executor;
 mod host;
 mod ids;
@@ -28,6 +30,15 @@ pub use execution_ledger::{
     ReceiptOutcome, RecoveryQueueCursor, RecoveryQueuePage, MAX_LEDGER_PAGE_SIZE,
 };
 pub use executor::{ComponentExecutor, ExecutorRegistry};
+pub use guardian::{
+    ActionEvidence, ActionProposal, ActionRisk, EvidenceFreshness, Guardian,
+    GuardianConfigurationError, GuardianDecision, GuardianOutcome, GuardianPolicy,
+    GuardianReason,
+};
+pub use journal::{
+    DecisionJournal, JournalEvent, JournalEventInput, JournalEventKind, JournalEventPayload,
+    JournalEventsPage,
+};
 pub use host::{
     HostCommand, HostError, HostRequest, HostResponse, HostState, RuntimeHost,
     HOST_PROTOCOL_VERSION, MAX_REQUEST_BYTES,
