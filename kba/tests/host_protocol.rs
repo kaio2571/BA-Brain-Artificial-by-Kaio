@@ -3,11 +3,13 @@
 
 use kba_cognitive_runtime::{
     AdaptiveCognitiveNetwork, CognitiveCapability, CognitiveConnection, ComponentId,
-    ConnectionKind, ExecutionTarget, HostState, NetworkNode, NeuralComponent, NeuralComponentKind,
-    ResourceBudget, ResourceSnapshot, ResourceVector,
+    ConnectionKind, ExecutionIntent, ExecutionLedger, ExecutionTarget, HostState, NetworkNode,
+    NeuralComponent, NeuralComponentKind, ResourceBudget, ResourceSnapshot, ResourceVector,
 };
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::time::{SystemTime, UNIX_EPOCH};
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Command, Stdio};
 
@@ -452,4 +454,234 @@ fn host_restores_persisted_learning_before_fresh_resource_state_and_exports_it()
     let _ = read(&mut output);
     drop(input);
     assert!(child.wait().unwrap().success());
+}
+
+
+#[test]
+fn host_reports_ledger_not_configured_without_creating_an_implicit_database() {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_kba-runtime-host"))
+        .env_remove("KBA_EXECUTION_LEDGER_PATH")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut input = child.stdin.take().unwrap();
+    let mut output = BufReader::new(child.stdout.take().unwrap());
+
+    send(
+        &mut input,
+        json!({
+            "protocol_version": 2,
+            "request_id": "ledger-unconfigured",
+            "command": {"type": "ledger_verify_integrity"}
+        }),
+    );
+    let response = read(&mut output);
+    assert_eq!(response["ok"], false);
+    assert_eq!(response["error"]["code"], "ledger_not_configured");
+
+    send(
+        &mut input,
+        json!({
+            "protocol_version": 2,
+            "request_id": "ledger-unconfigured-shutdown",
+            "command": {"type": "shutdown"}
+        }),
+    );
+    let _ = read(&mut output);
+    drop(input);
+    assert!(child.wait().unwrap().success());
+}
+
+#[test]
+fn host_owns_configured_ledger_recovers_interrupted_work_and_exposes_read_only_pages() {
+    let nonce = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let directory = std::env::temp_dir().join(format!(
+        "kba-host-ledger-{}-{nonce}",
+        std::process::id()
+    ));
+    fs::create_dir_all(&directory).unwrap();
+    let database = directory.join("execution-ledger.sqlite3");
+
+    {
+        let mut ledger = ExecutionLedger::open(&database).unwrap();
+        ledger
+            .prepare(&ExecutionIntent {
+                operation_id: "host-prepared".to_owned(),
+                operation_kind: "host_test".to_owned(),
+                target_id: None,
+                metadata: BTreeMap::new(),
+            })
+            .unwrap();
+        ledger
+            .prepare(&ExecutionIntent {
+                operation_id: "host-interrupted".to_owned(),
+                operation_kind: "host_test".to_owned(),
+                target_id: None,
+                metadata: BTreeMap::new(),
+            })
+            .unwrap();
+        ledger.start("host-interrupted").unwrap();
+    }
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_kba-runtime-host"))
+        .env("KBA_EXECUTION_LEDGER_PATH", &database)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut input = child.stdin.take().unwrap();
+    let mut output = BufReader::new(child.stdout.take().unwrap());
+
+    send(
+        &mut input,
+        json!({
+            "protocol_version": 2,
+            "request_id": "ledger-health",
+            "command": {"type": "health"}
+        }),
+    );
+    let health = read(&mut output);
+    assert_eq!(health["ok"], true);
+    assert_eq!(health["result"]["execution_ledger_configured"], true);
+    assert_eq!(health["result"]["recovered_interrupted_on_startup"], 1);
+    assert!(health["result"].get("execution_ledger_path").is_none());
+
+    send(
+        &mut input,
+        json!({
+            "protocol_version": 2,
+            "request_id": "ledger-get",
+            "command": {
+                "type": "ledger_get_operation",
+                "payload": {"operation_id": "host-interrupted"}
+            }
+        }),
+    );
+    let operation = read(&mut output);
+    assert_eq!(operation["ok"], true);
+    assert_eq!(
+        operation["result"]["operation"]["status"],
+        "reconciliation_required"
+    );
+
+    send(
+        &mut input,
+        json!({
+            "protocol_version": 2,
+            "request_id": "ledger-recovery-page-1",
+            "command": {
+                "type": "ledger_recovery_queue",
+                "payload": {"limit": 1}
+            }
+        }),
+    );
+    let first_page = read(&mut output);
+    assert_eq!(first_page["ok"], true);
+    assert_eq!(first_page["result"]["operations"].as_array().unwrap().len(), 1);
+    let cursor = first_page["result"]["next_cursor"].clone();
+    assert!(cursor.is_object());
+
+    send(
+        &mut input,
+        json!({
+            "protocol_version": 2,
+            "request_id": "ledger-recovery-page-2",
+            "command": {
+                "type": "ledger_recovery_queue",
+                "payload": {"after": cursor, "limit": 1}
+            }
+        }),
+    );
+    let second_page = read(&mut output);
+    assert_eq!(second_page["ok"], true);
+    assert_eq!(second_page["result"]["operations"].as_array().unwrap().len(), 1);
+    assert!(second_page["result"]["next_cursor"].is_null());
+
+    send(
+        &mut input,
+        json!({
+            "protocol_version": 2,
+            "request_id": "ledger-events-page-1",
+            "command": {
+                "type": "ledger_list_events",
+                "payload": {"after_sequence": 0, "limit": 2}
+            }
+        }),
+    );
+    let events_page = read(&mut output);
+    assert_eq!(events_page["ok"], true);
+    assert_eq!(events_page["result"]["events"].as_array().unwrap().len(), 2);
+    let next_sequence = events_page["result"]["next_after_sequence"]
+        .as_i64()
+        .unwrap();
+
+    send(
+        &mut input,
+        json!({
+            "protocol_version": 2,
+            "request_id": "ledger-events-page-2",
+            "command": {
+                "type": "ledger_list_events",
+                "payload": {"after_sequence": next_sequence, "limit": 2}
+            }
+        }),
+    );
+    let remaining_events = read(&mut output);
+    assert_eq!(remaining_events["ok"], true);
+    assert_eq!(remaining_events["result"]["events"].as_array().unwrap().len(), 2);
+    assert!(remaining_events["result"]["next_after_sequence"].is_null());
+
+    send(
+        &mut input,
+        json!({
+            "protocol_version": 2,
+            "request_id": "ledger-integrity",
+            "command": {"type": "ledger_verify_integrity"}
+        }),
+    );
+    let integrity = read(&mut output);
+    assert_eq!(integrity["ok"], true);
+    assert_eq!(integrity["result"]["integrity"], "verified");
+
+    send(
+        &mut input,
+        json!({
+            "protocol_version": 2,
+            "request_id": "ledger-invalid-page",
+            "command": {
+                "type": "ledger_list_events",
+                "payload": {"after_sequence": 0, "limit": 101}
+            }
+        }),
+    );
+    let invalid_page = read(&mut output);
+    assert_eq!(invalid_page["ok"], false);
+    assert_eq!(invalid_page["error"]["code"], "ledger_invalid_query");
+
+    send(
+        &mut input,
+        json!({
+            "protocol_version": 2,
+            "request_id": "ledger-shutdown",
+            "command": {"type": "shutdown"}
+        }),
+    );
+    let _ = read(&mut output);
+    drop(input);
+    assert!(child.wait().unwrap().success());
+
+    let ledger = ExecutionLedger::open(&database).unwrap();
+    assert_eq!(
+        ledger.get_operation("host-interrupted").unwrap().unwrap().status,
+        kba_cognitive_runtime::LedgerStatus::ReconciliationRequired
+    );
+    ledger.verify_integrity().unwrap();
+    drop(ledger);
+    fs::remove_dir_all(&directory).unwrap();
 }
