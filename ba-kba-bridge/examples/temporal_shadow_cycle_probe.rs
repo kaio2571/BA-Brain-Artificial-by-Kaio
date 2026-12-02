@@ -4,7 +4,7 @@
 //! Read-only Linux probe that records a BA Core temporal cycle in the K.BA Shadow Journal.
 //!
 //! Run from the repository root with an explicit policy:
-//! cargo run --manifest-path ba_core/Cargo.toml --release --example temporal_provider_cycle_probe -- \
+//! cargo run --manifest-path ba_core/Cargo.toml --release --example temporal_shadow_cycle_probe -- \
 //!   <freshness-ms> <cpu-reserve> <max-evolution-cpu> <ram-reserve-bytes> \
 //!   <max-evolution-ram-bytes> <minimum-confidence> <minimum-cpu-headroom> \
 //!   <minimum-ram-headroom-bytes> <cgroup-hard-threshold-bytes> \
@@ -65,13 +65,19 @@ fn main() -> Result<(), String> {
         let metadata = match fs::symlink_metadata(path) {
             Ok(metadata) => metadata,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::DirBuilderExt;
+                    let mut builder = fs::DirBuilder::new();
+                    builder.mode(0o700);
+                    builder.create(path).map_err(|error| {
+                        format!("cannot create private journal directory {}: {error}", path.display())
+                    })?;
+                }
+                #[cfg(not(unix))]
                 fs::create_dir(path).map_err(|error| {
                     format!("cannot create journal directory {}: {error}", path.display())
                 })?;
-                #[cfg(unix)]
-                fs::set_permissions(path, fs::Permissions::from_mode(0o700)).map_err(
-                    |error| format!("cannot secure journal directory {}: {error}", path.display()),
-                )?;
                 fs::symlink_metadata(path).map_err(|error| error.to_string())?
             }
             Err(error) => return Err(format!("cannot inspect journal directory: {error}")),
@@ -93,7 +99,7 @@ fn main() -> Result<(), String> {
 
     fn usage() {
         println!(
-            "usage: temporal_provider_cycle_probe \\\n             <freshness-ms> <cpu-reserve> <max-evolution-cpu> <ram-reserve-bytes> \\\n             <max-evolution-ram-bytes> <minimum-confidence> <minimum-cpu-headroom> \\\n             <minimum-ram-headroom-bytes> <cgroup-hard-threshold-bytes> \\\n             <cgroup-soft-threshold-bytes> <pressure-scale-bps> \\\n             <enter-pressure-samples> <enter-scarcity-samples> <exit-pressure-samples> \\\n             <exit-scarcity-samples> <max-hysteresis-gap-ms> <max-step-ms> \\\n             <cpu-sample-interval-ms> <private-journal-directory>"
+            "usage: temporal_shadow_cycle_probe \\\n             <freshness-ms> <cpu-reserve> <max-evolution-cpu> <ram-reserve-bytes> \\\n             <max-evolution-ram-bytes> <minimum-confidence> <minimum-cpu-headroom> \\\n             <minimum-ram-headroom-bytes> <cgroup-hard-threshold-bytes> \\\n             <cgroup-soft-threshold-bytes> <pressure-scale-bps> \\\n             <enter-pressure-samples> <enter-scarcity-samples> <exit-pressure-samples> \\\n             <exit-scarcity-samples> <max-hysteresis-gap-ms> <max-step-ms> \\\n             <cpu-sample-interval-ms> <private-journal-directory>"
         );
         println!(
             "All policy values are required. No resource limits or freshness windows are inferred."
@@ -483,5 +489,5 @@ fn main() -> Result<(), String> {
 
 #[cfg(not(target_os = "linux"))]
 fn main() {
-    eprintln!("temporal_provider_cycle_probe requires Linux procfs and cgroup-v2 providers");
+    eprintln!("temporal_shadow_cycle_probe requires Linux procfs and cgroup-v2 providers");
 }
