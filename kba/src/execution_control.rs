@@ -298,13 +298,21 @@ impl ExecutionLeaseManager {
         ttl: Option<Duration>,
         control_for_lease: ExecutionControl,
     ) -> Result<ExecutionLease, LeaseError> {
-        let lease_id = self
-            .inner
-            .next_lease_id
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |current| {
-                current.checked_add(1)
-            })
-            .map_err(|_| LeaseError::ResourceOverflow)?;
+        let lease_id = loop {
+            let current = self.inner.next_lease_id.load(Ordering::Relaxed);
+            let next = current
+                .checked_add(1)
+                .ok_or(LeaseError::ResourceOverflow)?;
+            match self.inner.next_lease_id.compare_exchange_weak(
+                current,
+                next,
+                Ordering::Relaxed,
+                Ordering::Relaxed,
+            ) {
+                Ok(_) => break current,
+                Err(_) => continue,
+            }
+        };
         let expires_at = match ttl {
             Some(value) => Some(
                 Instant::now()
