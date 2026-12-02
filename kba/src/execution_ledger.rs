@@ -641,7 +641,7 @@ impl ExecutionLedger {
                 .as_deref()
                 .ok_or_else(|| ExecutionLedgerError::Corrupt("Status ausente.".to_owned()))?,
         )?;
-        let receipt = match (receipt_json, receipt_digest) {
+        let receipt: Option<ExecutionReceipt> = match (receipt_json, receipt_digest) {
             (Some(json), Some(expected)) => {
                 if sha256(&json) != expected {
                     return Err(ExecutionLedgerError::Corrupt(format!(
