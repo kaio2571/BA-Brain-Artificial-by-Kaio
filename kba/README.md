@@ -1,0 +1,83 @@
+# K.BA Runtime 0.5 — standalone operational foundation
+
+Copyright (C) 2026 K410Sh4  
+SPDX-License-Identifier: GPL-3.0-only
+
+This directory contains the independently buildable Rust operational runtime
+and bounded local JSONL host used by the Brain Artificial (BA) project.
+
+## Build and validate
+
+```bash
+cd kba
+cargo fmt --all -- --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-targets
+cargo build --release --bin kba-runtime-host
+```
+
+The host speaks protocol v2 over stdin/stdout. Each request is one bounded JSONL
+record; stdout is reserved for protocol responses. Python callers may use
+`kba_bridge.KbaRuntimeClient` to supervise the local process and correlate
+requests and responses.
+
+## Python persistence boundary
+
+`kba_bridge.KbaMemoryStore` stores versioned cognitive-network snapshots and
+metadata-only event records in a local SQLite database. Writes use transactions,
+snapshot/event payload hashes are checked on read, and the default local path
+uses private directory/file permissions on POSIX systems. Free-text feedback
+notes and conversational/document payload fields are rejected or removed before
+persistence.
+
+This store persists the K.BA cognitive network and validated feedback metadata.
+It is **not** the NeuralDNA execution-reliability ledger, a BA Core telemetry
+database, or a synchronized multi-device memory system. Its per-record hashes
+are integrity checks, not signatures or a cryptographically chained event log.
+
+### Feedback idempotency and recovery
+
+The stable feedback identity is the tuple
+`(validation_ref, capability_id, component_id)`. The caller/orchestrator must
+reuse the same `validation_ref` when retrying one evaluation. Repeating the
+same outcome is a no-op and returns `already_applied=true`; reusing that identity
+for a different outcome is rejected. The idempotency window is bounded by the
+recent 4096 feedback records retained in the cognitive network. References must
+be unique for each evaluation of a given capability/component route.
+
+If the Rust host applies feedback but the subsequent SQLite write fails, the
+Python client retains the pending identity, rejects other feedback/state
+mutations, and permits a retry of that same evaluation. The host then reports
+the prior application without changing weights or counters, and the client
+persists the current snapshot with a `feedback_reconciled` event. The snapshot
+and event are committed in one SQLite transaction. A process restart before a
+successful commit loses the unpersisted in-memory mutation; the caller can
+safely retry the same reference against the last committed snapshot.
+
+A failed `network_synced` snapshot write has a parallel recovery rule. The client
+retains a digest of the exact serialized state, blocks different state updates
+and feedback, and allows only that same state to be retried. The retry writes a
+`network_reconciled` event and clears the pending state marker only after the
+SQLite transaction commits.
+
+### Semantic identity for learning carry-over
+
+Learning is carried across a fresh state only when the complete definitions of
+the connection's endpoint capabilities and components are unchanged, not merely
+when their IDs match. A changed component/capability definition invalidates
+feedback history and learned weights/counters for routes touching that node.
+Unchanged routes continue to retain their learned state. Reusing an ID for a
+different semantic implementation therefore does not inherit prior route evidence.
+
+## Deliberate integration boundary
+
+This extraction includes only the standalone Rust runtime, local host, Python
+process client and cognitive-memory store. It excludes adapters and ACCA/NAPA
+flow modules that depend on the larger application packages not present in the
+current `main`. It also does not yet consume BA Core `SelfModelSnapshot`
+objects, import physical telemetry, control hardware, or demonstrate the
+complete Evidence-Driven Adaptation cycle.
+
+Those connections require a separate typed integration and host-level
+validation. Resource budgets in this runtime remain logical reservations, not
+kernel quotas or hardware enforcement.

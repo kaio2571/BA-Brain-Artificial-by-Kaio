@@ -1,8 +1,38 @@
 # BA — Estado de Implementação e Evidências
 
-**Atualizado em:** 2026-11-22  
+**Atualizado em:** 2026-12-02  
 **Finalidade:** registrar o estado verificável do projeto, separando arquitetura-alvo, implementação, validação e integração.  
 **Regra:** branches e PRs não equivalem a código integrado na `main`. Resultados de CI não substituem validação física no hardware-alvo.
+
+
+## Atualização verificável — fork Kaio e fila de integração (2026-12-02)
+
+Esta seção é a referência operacional atual do fork `kaio2571/BA-Brain-Artificial-by-Kaio`. As seções históricas abaixo preservam a fotografia do repositório de origem em 2026-11-22; não devem ser interpretadas como o estado atual do fork.
+
+### Linha principal e Phase 5.3
+
+- `main`: `8d25a5946f09c4cb55f043ace7e3d157d6ac7c2b` — integração da Phase 5.3 por squash do PR #2.
+- A importação incluiu 23 caminhos da cadeia upstream #70 + #138; os conteúdos foram conferidos por Git blob SHA na origem e no destino.
+- A CI do fork após o merge passou em Rust 1.75, Rust stable, formatação, Clippy, testes BA Core e License Policy.
+- O passo de probe Linux desse workflow foi pulado por ter sido um evento `push`; nenhuma nova execução física de validação temporal no Zyphon foi realizada neste fork.
+- O Gate C histórico de memória física é evidência da revisão de origem e precisa ser reexecutado no SHA composto do fork quando Bridge e executor físico forem integrados.
+
+### K.BA Runtime 0.5 — integração em andamento
+
+- Fonte: [PR #123 do repositório de origem](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/123), HEAD exato `940ea45fbd71855a01c37fb2a75aa910b7ee93d2`.
+- A CI na origem passou no HEAD exato: [K.BA Runtime run 45822091236](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/actions/runs/45822091236) — Rust stable, Rust 1.75 e testes Python 3.11; [License Policy run 45822091118](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/actions/runs/45822091118) — sucesso.
+- Os arquivos de runtime, host JSONL, cliente Python, memória SQLite e testes são importados em uma branch específica do fork. A integração continua Draft até a CI exata do fork e a revisão independente.
+- O workflow K.BA é separado do workflow BA Core. A ausência de dependência cruzada nesta etapa é intencional.
+
+### Limites conhecidos e próximos gates
+
+- O K.BA não coleta recursos físicos: recebe snapshots do chamador. A validação de origem, frescor, relógio, sequência e identidade de cgroup depende do Bridge.
+- O orçamento K.BA e os leases limitam admissão lógica; não aplicam quotas no kernel nem controlam CPU/GPU/NPU.
+- O host JSONL planeja e sincroniza estado; a execução de componentes requer adaptadores registrados no processo consumidor.
+- O armazenamento SQLite inicial guarda snapshots da rede cognitiva e metadados. Não é NeuralDNA, BACKBONE ou ledger durável de execução.
+- A janela de crash entre a mutação do host e o commit SQLite permanece pendente para o Ledger durável; idempotência limitada aos últimos 4096 feedbacks e `validation_ref` ainda não autenticado devem continuar explícitos.
+- Ordem: K.BA Runtime → Bridge → executor físico/Gate C no fork → Ledger durável e testes de restart → consolidação da evidência. Não importar a branch histórica completa nem criar um segundo provedor/relógio/memória.
+
 
 ## 1. Estado da linha principal
 

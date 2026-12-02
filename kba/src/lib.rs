@@ -1,0 +1,43 @@
+// Copyright (C) 2026 K410Sh4
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! K.BA Cognitive Runtime — núcleo operacional inicial da Artificial Brain.
+//!
+//! Esta crate oferece contratos serializáveis, rede de capacidades, seleção seletiva,
+//! orçamento lógico de recursos e feedback avaliado. Motores externos são conectados
+//! por implementações de ComponentExecutor.
+
+mod execution_control;
+mod executor;
+mod host;
+mod ids;
+mod network;
+mod planner;
+mod resources;
+mod runtime;
+mod types;
+
+pub use execution_control::{
+    ExecutionControl, ExecutionControlError, ExecutionLease, ExecutionLeaseManager,
+    ExecutionLeaseSnapshot, LeaseError,
+};
+pub use executor::{ComponentExecutor, ExecutorRegistry};
+pub use host::{
+    HostCommand, HostError, HostRequest, HostResponse, HostState, RuntimeHost,
+    HOST_PROTOCOL_VERSION, MAX_REQUEST_BYTES,
+};
+pub use ids::{CapabilityId, ComponentId};
+pub use network::{AdaptiveCognitiveNetwork, NetworkError, PlasticityUpdate};
+pub use planner::{plan_with_executor_ids, ExecutionPlan, PlannedComponent};
+pub use resources::{
+    ExecutionTarget, ProcessingProfile, ResourceBudget, ResourceError, ResourceSnapshot,
+    ResourceVector,
+};
+pub use runtime::{
+    CognitiveRuntime, ComponentFailure, ComponentOutput, ExecutionEvent, ExecutionReport,
+    ExecutionStatus, RuntimeError,
+};
+pub use types::{
+    CognitiveCapability, CognitiveConnection, CognitiveFeedback, CognitiveRequest, ConnectionKind,
+    FeedbackOutcome, NetworkNode, NeuralComponent, NeuralComponentKind, CONTRACT_SCHEMA_VERSION,
+};
