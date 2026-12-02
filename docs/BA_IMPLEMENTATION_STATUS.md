@@ -20,13 +20,13 @@ Esta seção é a referência operacional atual do fork `kaio2571/BA-Brain-Artif
 
 ### Estado por subsistema
 
-- **BA Core:** substrato, telemetria Linux read-only, Self-Model, orçamento metabólico consultivo, regulação temporal e alostase. A validação física temporal no Zyphon ainda precisa ser repetida no snapshot composto.
+- **BA Core:** substrato, telemetria Linux read-only, Self-Model, orçamento metabólico consultivo, regulação temporal e alostase. No commit da branch Gate C, a suíte e a validação Linux read-only passaram no Zyphon; isso não equivale a enforcement físico geral.
 - **K.BA Runtime 0.5:** rede operacional, planner, execução por adaptadores registrados, leases lógicos, host JSONL v2, cliente Python e memória SQLite inicial.
 - **Bridge:** exige identidade cgroup, provider, clock domain, tick, frescor e sequência coerentes; troca snapshot/orçamento lógico atomicamente e preserva a rede cognitiva. Não cria providers nem executa enforcement físico.
 - **NeuralDNA, NeuralStem e BACKBONE:** permanecem pilares da arquitetura maior; não são substituídos pela memória SQLite inicial.
 - **Execution Ledger:** ainda não está integrado à `main`; deve persistir intenção/receipt e demonstrar recuperação após encerramento abrupto.
 
-### Gate C Runner 0.1 — em desenvolvimento
+### Gate C Runner 0.1 — validação física delimitada aprovada
 
 - Branch: `phase/gate-c-runner-v0.1`.
 - Implementação proposta: runner systemd com `MemoryHigh=3G`, `MemoryMax=4G`, `MemorySwapMax=0`, alocação anônima mmap de 16 MiB, confirmação da cobrança em `memory.current`, liberação e verificação dos contadores OOM.
@@ -34,7 +34,7 @@ Esta seção é a referência operacional atual do fork `kaio2571/BA-Brain-Artif
 - Helpers de parsing, identidade do escopo e validação de limites têm testes de software dedicados.
 - A suíte `scripts/ba_validation_suite.sh` padroniza Rust 1.75/stable, Clippy, testes Rust/Python, política de licença e probe Linux read-only; `--with-gate-c` opta explicitamente pelo ensaio físico.
 - Workflows GitHub Actions foram ampliados para disparar também quando scripts/testes do runner ou da suíte mudarem.
-- **Estado físico:** pendente. Nenhuma execução do novo runner no Zyphon foi realizada nesta entrega.
+- **Estado físico:** aprovado no Zyphon em 2026-12-02, no commit `e7145e6ba65e3a0ee7d2ff98376cc5b48cf2afd4`. Preflight PASS; unidade `ba-gate-c-20261202-071934.scope`; limites efetivos 3 GiB / 4 GiB / swap 0; alocação 16 MiB refletida integralmente em `memory.current`; uso retornou ao baseline de 10.674.176 bytes; contadores `oom`, `oom_kill` e `oom_group_kill` permaneceram em zero. Logs: `~/Downloads/ba-gate-c-20261202-071926.log` e `~/Downloads/ba-gate-c-20261202-071934.log`.
 
 ### Limites conhecidos e próximos gates
 
@@ -155,7 +155,7 @@ A integração atual ainda não demonstra:
 
 Os limites técnicos ativos são:
 
-1. **Gate C:** a PR #4 integrou admissão lógica, não executor físico. O runner 0.1 está sendo preparado, mas a prova física no Zyphon permanece pendente.
+1. **Gate C:** a PR #4 integrou admissão lógica, não executor físico. O runner 0.1 foi testado fisicamente em escopo systemd delimitado no Zyphon. O resultado não demonstra enforcement geral do Bridge nem controle de CPU/GPU.
 2. **Ledger:** K.BA tem memória SQLite para snapshots de rede e metadados, mas ainda precisa de ledger de intenção/receipt com transação durável e recuperação após crash.
 3. **Restart:** os guards de epoch/sequência do Bridge não sobrevivem por si próprios ao restart; a nova época da fonte deve ser confirmada externamente.
 4. **Relatório alostático:** o relatório preserva avaliação temporal do feedback, mas ainda precisamos demonstrar proveniência ponta a ponta no ciclo integrado e no histórico durável.
@@ -165,7 +165,7 @@ A existência de CI verde comprova os contratos testados no commit indicado; nã
 
 ## 7. Próximo trabalho técnico
 
-A próxima etapa ativa é concluir o **Gate C Runner 0.1** e obter evidência física no Zyphon.
+A próxima etapa ativa é concluir a revisão e integração do **Gate C Runner 0.1**, preservando a evidência física obtida no Zyphon para o SHA testado.
 
 1. Revisar o diff do runner e a CI dos helpers de segurança.
 2. Integrar o runner após a revisão da PR.
@@ -187,7 +187,7 @@ Após cada entrega, registrar branch e SHA exatos, arquivos alterados, testes re
 
 A Bridge BA Core ↔ K.BA está integrada na `main` pelo PR #4, commit `941b837fa5a6859c9f1a171c4edf451e459d568d`. A CI pós-merge do Bridge, K.BA Runtime e License Policy passou 3/3 nesse SHA.
 
-A branch `phase/gate-c-runner-v0.1` desenvolve um runner limitado de cgroup v2. A implementação de software não será tratada como aprovação do Gate C: execução no Zyphon e inspeção do log permanecem pendentes.
+A branch `phase/gate-c-runner-v0.1`, commit `e7145e6ba65e3a0ee7d2ff98376cc5b48cf2afd4`, contém o runner limitado de cgroup v2. Em 2026-12-02, o preflight e a prova física foram executados no Zyphon e aprovados. O escopo systemd confirmou `MemoryHigh=3 GiB`, `MemoryMax=4 GiB`, `MemorySwapMax=0`, contabilização exata de 16 MiB, liberação até o baseline e nenhum incremento de OOM. Os logs estão em `~/Downloads/ba-gate-c-20261202-071926.log` e `~/Downloads/ba-gate-c-20261202-071934.log`.
 
 
 
