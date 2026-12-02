@@ -20,6 +20,17 @@ Esta seção é a fonte operacional do estado integrado. As seções numeradas s
 - PR #9 — K.BA Execution Ledger 0.2: merged, merge commit `2429018c3d221a15ad28798b180ecd94d1fa48cc`.
 - PR #7 contém esta consolidação documental; PR #8 foi fechada sem merge.
 
+### Candidata de middleware adaptativo — PR #10 (não integrada)
+
+- PR #10: [feat(kba): integrate governed adaptive middleware v0.1](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/10), Draft, base `main` SHA `291f22d68148bc0a096ca3907da2a63af3957e7f`.
+- Branch: `feat/adaptive-middleware-governed-v0.1`. Este trabalho não está disponível na `main` até revisão e merge autorizados.
+- Guardian v0.1: avaliação determinística Permit/Deny/RequireHuman; limites de recursos/duração; allow/deny rules; mutações exigem referências Fresh de verificador/snapshot; irreversíveis são negadas e privilegiadas exigem aprovação humana.
+- Journal v0.1: domínio append-only separado do Execution Ledger no mesmo SQLite privado/lock; sequência e hash-chain próprias; paginação e verificação de integridade; migração de schema v1→v2.
+- Lease Lifecycle v0.1: IDs, TTL, renovação, cancelamento cooperativo e expiração lazy. Expiração/cancelamento sinaliza ExecutionControl, mas a reserva só é liberada quando o handle é descartado; isto evita sobrealocação se um adapter não cooperar.
+- Integração: `CognitiveRuntime::execute_governed_with_ledger` registra proposta/decisão, bloqueia deny/require-human antes do adapter, executa com leases TTL, registra concessão/liberação e persiste receipt no Ledger.
+- Limites: Guardian não autentica identidade/assinatura do verificador; aprovação humana ainda não tem fluxo de UI; leases são process-local e lógicas, sem enforcement físico; Host JSONL continua read-only; nenhuma coleta de sensor ou escrita em cgroup/kernel/firmware/hardware.
+- Validação automatizada: pendente de conclusão no HEAD final da PR #10; consultar checks associados ao SHA atual da PR. Validação física no Zyphon: NOT RUN / não aplicável ao escopo.
+
 ### K.BA Execution Ledger 0.2 — Host JSONL e cliente Python
 
 - O Host passa a possuir uma instância/lock exclusivo do Ledger quando configurado por `KBA_EXECUTION_LEDGER_PATH`; sem configuração, continua funcional e as consultas retornam `ledger_not_configured`.
