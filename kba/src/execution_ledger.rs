@@ -164,7 +164,6 @@ pub struct LedgerEventsPage {
     pub next_after_sequence: Option<i64>,
 }
 
-
 #[derive(Debug)]
 pub enum ExecutionLedgerError {
     Sqlite(String),
@@ -788,12 +787,12 @@ impl ExecutionLedger {
         }
 
         let next_cursor = if has_more {
-            selected.last().map(|(operation_id, created_at_unix_ms)| {
-                RecoveryQueueCursor {
+            selected
+                .last()
+                .map(|(operation_id, created_at_unix_ms)| RecoveryQueueCursor {
                     created_at_unix_ms: *created_at_unix_ms,
                     operation_id: operation_id.clone(),
-                }
-            })
+                })
         } else {
             None
         };
@@ -841,17 +840,14 @@ impl ExecutionLedger {
                  ORDER BY sequence
                  LIMIT ?2",
             )?;
-            let rows = statement.query_map(
-                params![after_sequence, (limit + 1) as i64],
-                |row| {
-                    Ok((
-                        row.get::<_, i64>(0)?,
-                        row.get::<_, String>(1)?,
-                        row.get::<_, String>(2)?,
-                        row.get::<_, String>(3)?,
-                    ))
-                },
-            )?;
+            let rows = statement.query_map(params![after_sequence, (limit + 1) as i64], |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, String>(3)?,
+                ))
+            })?;
             rows.collect::<Result<Vec<_>, _>>()?
         };
 
