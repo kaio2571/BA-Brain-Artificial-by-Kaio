@@ -17,6 +17,8 @@ bash scripts/ba_validation_suite.sh
 
 A execução registra branch, SHA, estado do working tree, kernel, toolchain e resultados de cada etapa. O log completo é salvo em `~/Downloads/ba-validation-suite-<timestamp>.log`; o terminal mostra o progresso e o resumo.
 
+O interpretador Python é selecionado por `BA_PYTHON`; por padrão, reutiliza `.venv/bin/python` quando existe na raiz do projeto e, caso contrário, usa `python3`. Assim, o teste utiliza as dependências do ambiente virtual já configurado.
+
 A suíte executa:
 
 1. rustfmt, Clippy e testes K.BA, BA Core e Bridge com Rust 1.75;
@@ -62,7 +64,7 @@ A suíte não eleva privilégios automaticamente. O runner verifica os limites e
 Instalar pytest no ambiente Python escolhido:
 
 ```bash
-python3 -m pip install pytest
+./.venv/bin/python -m pip install pytest
 ```
 
 ## Automação GitHub
