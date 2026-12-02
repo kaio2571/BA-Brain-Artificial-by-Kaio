@@ -73,6 +73,12 @@ Os workflows de Bridge/K.BA e K.BA Runtime são acionados em push e pull request
 
 GitHub-hosted runners não validam o hardware do Zyphon. Não foi configurado um self-hosted runner permanente nem um timer que execute alocação física sem supervisão. A execução Gate C é uma opção local explícita.
 
+## Evidência física registrada — Zyphon, 2026-12-02
+
+No commit `e7145e6ba65e3a0ee7d2ff98376cc5b48cf2afd4`, a suíte automatizada terminou com `SUMMARY: BA VALIDATION SUITE PASS`. K.BA (Rust 1.75 e stable), BA Core (282 testes), exemplos BA Core (4), Bridge (9), testes Python (16), contratos de segurança Gate C (13), sintaxe Bash, Clippy, formatação, GPL-3.0-only e probe Linux read-only passaram.
+
+O Gate C físico foi executado separadamente com `bash scripts/ba_gate_c_runner.sh --preflight` e `bash scripts/ba_gate_c_runner.sh --run --manager user`. Resultado: `GATE C PASS`; escopo systemd limitado, mmap 16 MiB totalmente contabilizado e liberado, sem incremento dos contadores OOM. Logs locais: `~/Downloads/ba-validation-suite-20261202-071756.log`, `~/Downloads/ba-gate-c-20261202-071926.log` e `~/Downloads/ba-gate-c-20261202-071934.log`.
+
 ## Critérios de resultado
 
 - `PASS`: todos os passos selecionados terminaram com exit code zero.
