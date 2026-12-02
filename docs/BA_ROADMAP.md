@@ -212,6 +212,19 @@ NeuralDNA, NeuralStem e BACKBONE permanecem partes centrais da arquitetura maior
 - documentação e status sincronizados;
 - commit e revisão identificáveis.
 
+## Regra transversal — automação, simplicidade e tratamento de erros
+
+Toda fase da BA deve nascer com testes automatizados e fluxos operacionais simples. Erros devem ser impressos com componente/etapa e causa, registrados no log e retornados ao chamador; componentes reutilizáveis não podem encerrar abruptamente o processo. Operações recuperáveis devem liberar recursos, marcar a tarefa como falha e permitir continuidade segura. A fronteira de CLI/CI preserva status não zero para que testes com falha nunca sejam classificados como sucesso.
+
+Critérios obrigatórios:
+- testes automatizados de sucesso, falha, regressão, mensagem e recuperação;
+- reporter de erro consistente, sem duplicação ou stack trace por padrão;
+- retorno de erro tipado em vez de encerramento interno do processo;
+- status de falha propagado à automação no limite do comando;
+- logs com SHA, etapa e evidência, sem conteúdo sensível.
+
+Padrão detalhado: [BA_ERROR_HANDLING_STANDARD.md](BA_ERROR_HANDLING_STANDARD.md).
+
 ## Não objetivos implícitos
 
 O roadmap não autoriza:
