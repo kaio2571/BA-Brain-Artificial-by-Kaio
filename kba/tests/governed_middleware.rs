@@ -5,7 +5,7 @@ use kba_cognitive_runtime::{
     ActionEvidence, ActionProposal, ActionRisk, AdaptiveCognitiveNetwork, CognitiveCapability,
     CognitiveConnection, CognitiveRequest, CognitiveRuntime, ComponentExecutor, ComponentId,
     ConnectionKind, DecisionJournal, EvidenceFreshness, ExecutionControl, ExecutionLeaseManager,
-    ExecutionLedger, ExecutionTarget, ExecutorRegistry, Guardian, GuardianPolicy, GuardianReason,
+    ExecutionLedger, ExecutionTarget, ExecutorRegistry, Guardian, GuardianPolicy, GuardianReason, GovernedExecutionContext,
     JournalEventInput, JournalEventKind, LedgerStatus, NetworkNode, NeuralComponent,
     NeuralComponentKind, ResourceBudget, ResourceSnapshot, ResourceVector, RuntimeError,
     CONTRACT_SCHEMA_VERSION,
@@ -210,12 +210,14 @@ fn governed_runtime_denies_irreversible_action_before_adapter_invocation() {
     let result = runtime.execute_governed_with_ledger(
         &request("deny-operation-001"),
         &proposal("deny-operation-001", ActionRisk::Irreversible),
-        &guardian,
-        &control,
-        &leases,
-        &mut ledger,
-        &journal,
-        Duration::from_secs(2),
+        GovernedExecutionContext {
+            guardian: &guardian,
+            control: &control,
+            leases: &leases,
+            ledger: &mut ledger,
+            journal: &journal,
+            lease_ttl: Duration::from_secs(2),
+        },
     );
 
     assert!(matches!(
@@ -251,12 +253,14 @@ fn governed_runtime_journals_decision_and_executes_only_after_permit() {
         .execute_governed_with_ledger(
             &request("permit-operation-001"),
             &proposal("permit-operation-001", ActionRisk::Reversible),
-            &guardian,
-            &control,
-            &leases,
-            &mut ledger,
-            &journal,
-            Duration::from_secs(2),
+            GovernedExecutionContext {
+                guardian: &guardian,
+                control: &control,
+                leases: &leases,
+                ledger: &mut ledger,
+                journal: &journal,
+                lease_ttl: Duration::from_secs(2),
+            },
         )
         .unwrap();
 
