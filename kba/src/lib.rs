@@ -22,11 +22,11 @@ pub use execution_control::{
     ExecutionControl, ExecutionControlError, ExecutionLease, ExecutionLeaseManager,
     ExecutionLeaseSnapshot, LeaseError,
 };
-pub use executor::{ComponentExecutor, ExecutorRegistry};
 pub use execution_ledger::{
     ExecutionIntent, ExecutionLedger, ExecutionLedgerError, ExecutionLedgerEvent,
     ExecutionLedgerEventPayload, ExecutionReceipt, LedgerOperation, LedgerStatus, ReceiptOutcome,
 };
+pub use executor::{ComponentExecutor, ExecutorRegistry};
 pub use host::{
     HostCommand, HostError, HostRequest, HostResponse, HostState, RuntimeHost,
     HOST_PROTOCOL_VERSION, MAX_REQUEST_BYTES,
