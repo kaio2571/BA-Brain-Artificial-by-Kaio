@@ -167,7 +167,9 @@ impl Display for ExecutionLedgerError {
                 "Transição inválida para {operation_id}: {action} a partir de {from:?}"
             ),
             Self::NotFound(id) => write!(formatter, "Operação não encontrada: {id}"),
-            Self::Corrupt(message) => write!(formatter, "Integridade do Ledger inválida: {message}"),
+            Self::Corrupt(message) => {
+                write!(formatter, "Integridade do Ledger inválida: {message}")
+            }
             Self::ClockUnavailable => write!(formatter, "Relógio do sistema indisponível."),
         }
     }
@@ -190,7 +192,10 @@ pub struct ExecutionLedger {
 impl ExecutionLedger {
     pub fn open(path: impl AsRef<Path>) -> Result<Self, ExecutionLedgerError> {
         let path = path.as_ref().to_path_buf();
-        if let Some(parent) = path.parent().filter(|parent| !parent.as_os_str().is_empty()) {
+        if let Some(parent) = path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+        {
             fs::create_dir_all(parent)
                 .map_err(|error| ExecutionLedgerError::Sqlite(error.to_string()))?;
             set_private_directory_permissions(parent)?;
@@ -207,9 +212,7 @@ impl ExecutionLedger {
             .open(&lock_path)
             .map_err(|error| ExecutionLedgerError::Sqlite(error.to_string()))?;
         lock_file.try_lock_exclusive().map_err(|error| {
-            ExecutionLedgerError::Sqlite(format!(
-                "Outra instância já possui o Ledger: {error}"
-            ))
+            ExecutionLedgerError::Sqlite(format!("Outra instância já possui o Ledger: {error}"))
         })?;
         set_private_file_permissions(&lock_path)?;
 
@@ -222,7 +225,11 @@ impl ExecutionLedger {
              PRAGMA secure_delete=ON;",
         )?;
 
-        let mut ledger = Self { connection, path, _lock_file: lock_file };
+        let mut ledger = Self {
+            connection,
+            path,
+            _lock_file: lock_file,
+        };
         ledger.initialize()?;
         set_private_file_permissions(&ledger.path)?;
         Ok(ledger)
@@ -319,7 +326,13 @@ impl ExecutionLedger {
              ) VALUES (?1, ?2, ?3, 'prepared', ?4)",
             params![intent.operation_id, intent_json, digest, now],
         )?;
-        append_event(&tx, &intent.operation_id, "intent_prepared", BTreeMap::new(), now)?;
+        append_event(
+            &tx,
+            &intent.operation_id,
+            "intent_prepared",
+            BTreeMap::new(),
+            now,
+        )?;
         tx.commit()?;
         set_private_file_permissions(&self.path)?;
         self.get_operation(&intent.operation_id)?
@@ -409,7 +422,13 @@ impl ExecutionLedger {
              SET status=?2, finished_at_unix_ms=?3, receipt_json=?4,
                  receipt_sha256=?5, receipt_error_code=NULL
              WHERE operation_id=?1",
-            params![operation_id, next_status.as_str(), now, receipt_json, digest],
+            params![
+                operation_id,
+                next_status.as_str(),
+                now,
+                receipt_json,
+                digest
+            ],
         )?;
         let mut details = BTreeMap::new();
         details.insert("receipt_sha256".to_owned(), digest);
@@ -515,7 +534,13 @@ impl ExecutionLedger {
              SET status=?2, finished_at_unix_ms=?3, receipt_json=?4,
                  receipt_sha256=?5, receipt_error_code=NULL
              WHERE operation_id=?1",
-            params![operation_id, next_status.as_str(), now, receipt_json, digest],
+            params![
+                operation_id,
+                next_status.as_str(),
+                now,
+                receipt_json,
+                digest
+            ],
         )?;
         let mut details = BTreeMap::new();
         details.insert("receipt_sha256".to_owned(), digest);
@@ -563,8 +588,17 @@ impl ExecutionLedger {
             )
             .optional()?;
 
-        let Some((intent_json, intent_digest, created_at, started_at, finished_at,
-                  status_value, receipt_json, receipt_digest)) = row else {
+        let Some((
+            intent_json,
+            intent_digest,
+            created_at,
+            started_at,
+            finished_at,
+            status_value,
+            receipt_json,
+            receipt_digest,
+        )) = row
+        else {
             return Ok(None);
         };
         if sha256(&intent_json) != intent_digest {
@@ -669,9 +703,9 @@ impl ExecutionLedger {
 
     /// Check SQLite structure, intent/receipt digests and the append-only event hash chain.
     pub fn verify_integrity(&self) -> Result<(), ExecutionLedgerError> {
-        let quick_check: String = self
-            .connection
-            .pragma_query_value(None, "quick_check", |row| row.get(0))?;
+        let quick_check: String =
+            self.connection
+                .pragma_query_value(None, "quick_check", |row| row.get(0))?;
         if quick_check != "ok" {
             return Err(ExecutionLedgerError::Corrupt(quick_check));
         }
@@ -722,8 +756,7 @@ fn validate_identifier(
     if value.is_empty()
         || value.len() > max_len
         || !value.chars().all(|character| {
-            character.is_ascii_alphanumeric()
-                || matches!(character, '-' | '_' | '.' | ':')
+            character.is_ascii_alphanumeric() || matches!(character, '-' | '_' | '.' | ':')
         })
     {
         return Err(ExecutionLedgerError::InvalidField(field));
@@ -739,8 +772,17 @@ fn validate_metadata(
         return Err(ExecutionLedgerError::InvalidField(field));
     }
     const FORBIDDEN_FRAGMENTS: [&str; 11] = [
-        "prompt", "input", "payload", "content", "output", "response",
-        "secret", "token", "credential", "message", "raw",
+        "prompt",
+        "input",
+        "payload",
+        "content",
+        "output",
+        "response",
+        "secret",
+        "token",
+        "credential",
+        "message",
+        "raw",
     ];
     for (key, value) in metadata {
         if key.is_empty()
