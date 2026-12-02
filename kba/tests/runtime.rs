@@ -415,6 +415,7 @@ fn carry_learning_discards_evidence_when_capability_definition_changes() {
     assert!(replacement.feedback_history().is_empty());
 }
 
+#[test]
 fn feedback_payload_metadata_is_bounded_without_mutating_the_network() {
     let mut network = network();
     let initial = network.clone();

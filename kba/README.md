@@ -43,7 +43,9 @@ reuse the same `validation_ref` when retrying one evaluation. Repeating the
 same outcome is a no-op and returns `already_applied=true`; reusing that identity
 for a different outcome is rejected. The idempotency window is bounded by the
 recent 4096 feedback records retained in the cognitive network. References must
-be unique for each evaluation of a given capability/component route. New feedback references are limited to 256 UTF-8 bytes and optional notes to 1,024 bytes, bounding retained feedback metadata as well as the 4,096-record history.
+be unique for each evaluation of a given capability/component route.
+New feedback references are limited to 256 UTF-8 bytes and optional notes to
+1,024 bytes, bounding retained feedback metadata and the 4,096-record history.
 
 If the Rust host applies feedback but the subsequent SQLite write fails, the
 Python client retains the pending identity, rejects other feedback/state
