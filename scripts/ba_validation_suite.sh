@@ -31,8 +31,8 @@ Padrão:
 
 --with-gate-c:
   além da suíte completa, executa o preflight e o ensaio mmap limitado.
-  O manager padrão é user. Para --manager system, execute explicitamente
-  com sudo; o script nunca eleva privilégios sozinho.
+  O manager padrão é user. Ao escolher --manager system, o script solicita
+  sudo apenas no passo Gate C; nenhum outro teste é executado como root.
 
 Variáveis:
   BA_RUST_TOOLCHAIN  toolchain Rust usado para os crates BA Core/K.BA/Bridge.
