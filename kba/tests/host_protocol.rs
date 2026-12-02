@@ -9,9 +9,9 @@ use kba_cognitive_runtime::{
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::time::{SystemTime, UNIX_EPOCH};
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Command, Stdio};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 fn state() -> HostState {
     let mut network = AdaptiveCognitiveNetwork::default();
@@ -456,7 +456,6 @@ fn host_restores_persisted_learning_before_fresh_resource_state_and_exports_it()
     assert!(child.wait().unwrap().success());
 }
 
-
 #[test]
 fn host_reports_ledger_not_configured_without_creating_an_implicit_database() {
     let mut child = Command::new(env!("CARGO_BIN_EXE_kba-runtime-host"))
@@ -500,10 +499,8 @@ fn host_owns_configured_ledger_recovers_interrupted_work_and_exposes_read_only_p
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    let directory = std::env::temp_dir().join(format!(
-        "kba-host-ledger-{}-{nonce}",
-        std::process::id()
-    ));
+    let directory =
+        std::env::temp_dir().join(format!("kba-host-ledger-{}-{nonce}", std::process::id()));
     fs::create_dir_all(&directory).unwrap();
     let database = directory.join("execution-ledger.sqlite3");
 
@@ -583,7 +580,10 @@ fn host_owns_configured_ledger_recovers_interrupted_work_and_exposes_read_only_p
     );
     let first_page = read(&mut output);
     assert_eq!(first_page["ok"], true);
-    assert_eq!(first_page["result"]["operations"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        first_page["result"]["operations"].as_array().unwrap().len(),
+        1
+    );
     let cursor = first_page["result"]["next_cursor"].clone();
     assert!(cursor.is_object());
 
@@ -600,7 +600,13 @@ fn host_owns_configured_ledger_recovers_interrupted_work_and_exposes_read_only_p
     );
     let second_page = read(&mut output);
     assert_eq!(second_page["ok"], true);
-    assert_eq!(second_page["result"]["operations"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        second_page["result"]["operations"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
     assert!(second_page["result"]["next_cursor"].is_null());
 
     send(
@@ -634,7 +640,13 @@ fn host_owns_configured_ledger_recovers_interrupted_work_and_exposes_read_only_p
     );
     let remaining_events = read(&mut output);
     assert_eq!(remaining_events["ok"], true);
-    assert_eq!(remaining_events["result"]["events"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        remaining_events["result"]["events"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
     assert!(remaining_events["result"]["next_after_sequence"].is_null());
 
     send(
@@ -678,7 +690,11 @@ fn host_owns_configured_ledger_recovers_interrupted_work_and_exposes_read_only_p
 
     let ledger = ExecutionLedger::open(&database).unwrap();
     assert_eq!(
-        ledger.get_operation("host-interrupted").unwrap().unwrap().status,
+        ledger
+            .get_operation("host-interrupted")
+            .unwrap()
+            .unwrap()
+            .status,
         kba_cognitive_runtime::LedgerStatus::ReconciliationRequired
     );
     ledger.verify_integrity().unwrap();
