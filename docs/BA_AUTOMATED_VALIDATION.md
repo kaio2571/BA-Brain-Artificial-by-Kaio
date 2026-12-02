@@ -50,7 +50,7 @@ O Gate C usa systemd do usuário por padrão. Se o user manager não tiver deleg
 bash scripts/ba_validation_suite.sh --with-gate-c --manager system
 ```
 
-A suíte não eleva privilégios automaticamente. O runner verifica os limites efetivamente aplicados antes de alocar memória. A prova de mmap continua limitada a 16 MiB e confirma cobrança, liberação e contadores OOM.
+Com `--manager system`, a suíte solicita elevação somente para a etapa Gate C; os testes anteriores continuam com o usuário atual. O runner verifica os limites efetivamente aplicados antes de alocar memória. A prova mmap continua limitada a 16 MiB e confirma cobrança, liberação e contadores OOM.
 
 ## Pré-requisitos locais
 
