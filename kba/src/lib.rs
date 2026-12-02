@@ -51,7 +51,7 @@ pub use resources::{
 };
 pub use runtime::{
     CognitiveRuntime, ComponentFailure, ComponentOutput, ExecutionEvent, ExecutionReport,
-    ExecutionStatus, RuntimeError,
+    ExecutionStatus, GovernedExecutionContext, RuntimeError,
 };
 pub use types::{
     CognitiveCapability, CognitiveConnection, CognitiveFeedback, CognitiveRequest, ConnectionKind,
