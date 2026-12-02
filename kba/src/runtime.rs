@@ -2,16 +2,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use crate::{
-    AdaptiveCognitiveNetwork, CognitiveRequest, ExecutionControl, ExecutionControlError,
-    ExecutionIntent, ExecutionLeaseManager, ExecutionLedger, ExecutionLedgerError,
-    ExecutionReceipt, ExecutorRegistry, LeaseError, PlannedComponent, ReceiptOutcome,
-    ResourceBudget, ResourceSnapshot,
+    ActionProposal, AdaptiveCognitiveNetwork, CognitiveRequest, DecisionJournal, ExecutionControl,
+    ExecutionControlError, ExecutionIntent, ExecutionLeaseManager, ExecutionLedger,
+    ExecutionLedgerError, ExecutionReceipt, ExecutorRegistry, Guardian, GuardianOutcome,
+    GuardianReason, JournalEventInput, JournalEventKind, LeaseError, PlannedComponent,
+    ReceiptOutcome, ResourceBudget, ResourceSnapshot,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::fmt::{Display, Formatter};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -58,6 +59,19 @@ pub struct ExecutionReport {
     pub complete: bool,
 }
 
+/// Dependencies and policy for one governed runtime invocation.
+///
+/// Keeping authorities and execution controls together makes the trust boundary
+/// explicit and prevents callers from accidentally omitting a required guard.
+pub struct GovernedExecutionContext<'a> {
+    pub guardian: &'a Guardian,
+    pub control: &'a ExecutionControl,
+    pub leases: &'a ExecutionLeaseManager,
+    pub ledger: &'a mut ExecutionLedger,
+    pub journal: &'a DecisionJournal,
+    pub lease_ttl: Duration,
+}
+
 pub struct CognitiveRuntime {
     network: AdaptiveCognitiveNetwork,
     snapshot: ResourceSnapshot,
@@ -75,6 +89,10 @@ pub enum RuntimeError {
     NoEligibleComponent(crate::CapabilityId),
     ExecutionAdmission(String),
     ExecutionLedger(String),
+    GovernanceDenied(GuardianReason),
+    HumanApprovalRequired(GuardianReason),
+    GovernanceMismatch,
+    GovernanceJournal(String),
 }
 
 impl Display for RuntimeError {
@@ -176,18 +194,169 @@ impl CognitiveRuntime {
         }
 
         let plan = self.plan(request)?;
-        Ok(self.execute_plan(request, plan, control, leases))
+        self.execute_plan(request, plan, control, leases, None, None)
     }
 
-    /// Durable execution path: validate planning/admission first, then commit the
-    /// intent and executing transition before invoking any ComponentExecutor.
-    /// Reusing an operation ID cannot replay a terminal or uncertain operation.
+    /// Durable execution path without a Guardian-specific policy layer.
+    /// Retained for trusted internal callers that already own the authorization boundary.
     pub fn execute_with_ledger(
         &self,
         request: &CognitiveRequest,
         control: &ExecutionControl,
         leases: &ExecutionLeaseManager,
         ledger: &mut ExecutionLedger,
+    ) -> Result<ExecutionReport, RuntimeError> {
+        self.execute_with_ledger_ttl(request, control, leases, ledger, None, None)
+    }
+
+    /// Governed middleware path: bind the action proposal to the actual plan,
+    /// evaluate Guardian, durably record the decision, then execute with finite
+    /// lease reservations and the existing Execution Ledger.
+    ///
+    /// This path refuses mismatched action/request IDs, action kinds, resource
+    /// envelopes and caller deadlines before any adapter is invoked.
+    pub fn execute_governed_with_ledger(
+        &self,
+        request: &CognitiveRequest,
+        proposal: &ActionProposal,
+        context: GovernedExecutionContext<'_>,
+    ) -> Result<ExecutionReport, RuntimeError> {
+        let GovernedExecutionContext {
+            guardian,
+            control,
+            leases,
+            ledger,
+            journal,
+            lease_ttl,
+        } = context;
+
+        if proposal.action_id != request.request_id
+            || proposal.action_kind != "cognitive_execution"
+            || proposal.target_id.as_deref() != Some("kba-runtime")
+            || lease_ttl.is_zero()
+        {
+            return Err(RuntimeError::GovernanceMismatch);
+        }
+
+        let plan = self.plan(request)?;
+        if !plan.reserved_resources.fits_within(&proposal.resources) {
+            return Err(RuntimeError::GovernanceMismatch);
+        }
+        if control
+            .remaining()
+            .map(|remaining| u128::from(proposal.requested_duration_ms) > remaining.as_millis())
+            .unwrap_or(false)
+        {
+            return Err(RuntimeError::GovernanceMismatch);
+        }
+
+        let mut proposal_details = BTreeMap::new();
+        proposal_details.insert("action_kind".to_owned(), proposal.action_kind.clone());
+        proposal_details.insert(
+            "risk".to_owned(),
+            format!("{:?}", proposal.risk).to_lowercase(),
+        );
+        proposal_details.insert("policy_id".to_owned(), guardian.policy().policy_id.clone());
+        proposal_details.insert(
+            "policy_version".to_owned(),
+            guardian.policy().version.to_string(),
+        );
+        journal
+            .append(
+                ledger,
+                JournalEventInput {
+                    subject_id: proposal.action_id.clone(),
+                    correlation_id: Some(request.request_id.clone()),
+                    kind: JournalEventKind::ActionProposed,
+                    details: proposal_details,
+                },
+            )
+            .map_err(|error| RuntimeError::GovernanceJournal(error.to_string()))?;
+
+        let decision = guardian.evaluate(proposal);
+        let (journal_kind, terminal_error) = match decision.outcome {
+            GuardianOutcome::Permit => (JournalEventKind::ActionPermitted, None),
+            GuardianOutcome::Deny => (
+                JournalEventKind::ActionDenied,
+                Some(RuntimeError::GovernanceDenied(decision.reason)),
+            ),
+            GuardianOutcome::RequireHuman => (
+                JournalEventKind::HumanApprovalRequired,
+                Some(RuntimeError::HumanApprovalRequired(decision.reason)),
+            ),
+        };
+        let mut decision_details = BTreeMap::new();
+        decision_details.insert("policy_id".to_owned(), decision.policy_id.clone());
+        decision_details.insert(
+            "policy_version".to_owned(),
+            decision.policy_version.to_string(),
+        );
+        decision_details.insert(
+            "outcome".to_owned(),
+            format!("{:?}", decision.outcome).to_lowercase(),
+        );
+        decision_details.insert(
+            "reason".to_owned(),
+            format!("{:?}", decision.reason).to_lowercase(),
+        );
+        journal
+            .append(
+                ledger,
+                JournalEventInput {
+                    subject_id: proposal.action_id.clone(),
+                    correlation_id: Some(request.request_id.clone()),
+                    kind: journal_kind,
+                    details: decision_details,
+                },
+            )
+            .map_err(|error| RuntimeError::GovernanceJournal(error.to_string()))?;
+
+        if let Some(error) = terminal_error {
+            return Err(error);
+        }
+
+        let capped_lease_ttl = lease_ttl.min(Duration::from_millis(proposal.requested_duration_ms));
+        let execution = self.execute_with_ledger_ttl(
+            request,
+            control,
+            leases,
+            ledger,
+            Some(capped_lease_ttl),
+            Some(journal),
+        );
+
+        let mut result_details = BTreeMap::new();
+        result_details.insert(
+            "outcome".to_owned(),
+            if execution.is_ok() {
+                "execution_reported".to_owned()
+            } else {
+                "execution_error".to_owned()
+            },
+        );
+        journal
+            .append(
+                ledger,
+                JournalEventInput {
+                    subject_id: proposal.action_id.clone(),
+                    correlation_id: Some(request.request_id.clone()),
+                    kind: JournalEventKind::ExecutionObserved,
+                    details: result_details,
+                },
+            )
+            .map_err(|error| RuntimeError::GovernanceJournal(error.to_string()))?;
+
+        execution
+    }
+
+    fn execute_with_ledger_ttl(
+        &self,
+        request: &CognitiveRequest,
+        control: &ExecutionControl,
+        leases: &ExecutionLeaseManager,
+        ledger: &mut ExecutionLedger,
+        lease_ttl: Option<Duration>,
+        journal: Option<&DecisionJournal>,
     ) -> Result<ExecutionReport, RuntimeError> {
         let lease_state = leases
             .snapshot()
@@ -234,7 +403,14 @@ impl CognitiveRuntime {
 
         // A crash a partir daqui deixa um marcador durável; recovery marca a
         // operação como incerta e nunca a repete automaticamente.
-        let report = self.execute_plan(request, plan, control, leases);
+        let report = self.execute_plan(
+            request,
+            plan,
+            control,
+            leases,
+            lease_ttl,
+            journal.map(|journal| (journal, &mut *ledger)),
+        )?;
         let selected_count = report.plan.selections.len() as u64;
         let succeeded_count = report.outputs.len() as u64;
         let failed_count = report.failures.len() as u64;
@@ -279,7 +455,9 @@ impl CognitiveRuntime {
         plan: crate::ExecutionPlan,
         control: &ExecutionControl,
         leases: &ExecutionLeaseManager,
-    ) -> ExecutionReport {
+        lease_ttl: Option<Duration>,
+        mut journal_context: Option<(&DecisionJournal, &mut ExecutionLedger)>,
+    ) -> Result<ExecutionReport, RuntimeError> {
         let mut outputs = Vec::new();
         let mut failures = Vec::new();
         let mut events = Vec::new();
@@ -307,7 +485,11 @@ impl CognitiveRuntime {
                 break;
             }
 
-            let _lease = match leases.acquire(selection.estimated_cost, control) {
+            let lease_result = match lease_ttl {
+                Some(ttl) => leases.acquire_with_ttl(selection.estimated_cost, ttl, control),
+                None => leases.acquire(selection.estimated_cost, control),
+            };
+            let lease = match lease_result {
                 Ok(lease) => lease,
                 Err(error) => {
                     let status = match error {
@@ -331,8 +513,54 @@ impl CognitiveRuntime {
                 }
             };
 
-            let result = executor.execute_controlled(request, component, control);
-            if let Err(error) = control.check() {
+            if let Some((journal, ledger)) = journal_context.as_mut() {
+                let mut details = BTreeMap::new();
+                details.insert(
+                    "component_id".to_owned(),
+                    selection.component_id.to_string(),
+                );
+                details.insert("lease_id".to_owned(), lease.id().to_string());
+                if let Some(ttl) = lease_ttl {
+                    details.insert("ttl_ms".to_owned(), ttl.as_millis().to_string());
+                }
+                journal
+                    .append(
+                        ledger,
+                        JournalEventInput {
+                            subject_id: request.request_id.clone(),
+                            correlation_id: Some(request.request_id.clone()),
+                            kind: JournalEventKind::LeaseGranted,
+                            details,
+                        },
+                    )
+                    .map_err(|error| RuntimeError::GovernanceJournal(error.to_string()))?;
+            }
+
+            let execution_control = lease.control();
+            let result = executor.execute_controlled(request, component, execution_control);
+            let control_error = execution_control.check().err();
+            drop(lease);
+
+            if let Some((journal, ledger)) = journal_context.as_mut() {
+                let mut details = BTreeMap::new();
+                details.insert(
+                    "component_id".to_owned(),
+                    selection.component_id.to_string(),
+                );
+                journal
+                    .append(
+                        ledger,
+                        JournalEventInput {
+                            subject_id: request.request_id.clone(),
+                            correlation_id: Some(request.request_id.clone()),
+                            kind: JournalEventKind::LeaseReleased,
+                            details,
+                        },
+                    )
+                    .map_err(|error| RuntimeError::GovernanceJournal(error.to_string()))?;
+            }
+
+            if let Some(error) = control_error {
                 record_control_failure(
                     selection,
                     error,
@@ -375,14 +603,14 @@ impl CognitiveRuntime {
             }
         }
 
-        ExecutionReport {
+        Ok(ExecutionReport {
             request_id: request.request_id.clone(),
             complete: failures.is_empty() && events.len() == plan.selections.len(),
             plan,
             outputs,
             failures,
             events,
-        }
+        })
     }
 }
 

@@ -10,8 +10,10 @@
 mod execution_control;
 mod execution_ledger;
 mod executor;
+mod guardian;
 mod host;
 mod ids;
+mod journal;
 mod network;
 mod planner;
 mod resources;
@@ -28,11 +30,19 @@ pub use execution_ledger::{
     ReceiptOutcome, RecoveryQueueCursor, RecoveryQueuePage, MAX_LEDGER_PAGE_SIZE,
 };
 pub use executor::{ComponentExecutor, ExecutorRegistry};
+pub use guardian::{
+    ActionEvidence, ActionProposal, ActionRisk, EvidenceAuthority, EvidenceFreshness, Guardian,
+    GuardianConfigurationError, GuardianDecision, GuardianOutcome, GuardianPolicy, GuardianReason,
+};
 pub use host::{
     HostCommand, HostError, HostRequest, HostResponse, HostState, RuntimeHost,
     HOST_PROTOCOL_VERSION, MAX_REQUEST_BYTES,
 };
 pub use ids::{CapabilityId, ComponentId};
+pub use journal::{
+    DecisionJournal, JournalEvent, JournalEventInput, JournalEventKind, JournalEventPayload,
+    JournalEventsPage,
+};
 pub use network::{AdaptiveCognitiveNetwork, NetworkError, PlasticityUpdate};
 pub use planner::{plan_with_executor_ids, ExecutionPlan, PlannedComponent};
 pub use resources::{
@@ -41,7 +51,7 @@ pub use resources::{
 };
 pub use runtime::{
     CognitiveRuntime, ComponentFailure, ComponentOutput, ExecutionEvent, ExecutionReport,
-    ExecutionStatus, RuntimeError,
+    ExecutionStatus, GovernedExecutionContext, RuntimeError,
 };
 pub use types::{
     CognitiveCapability, CognitiveConnection, CognitiveFeedback, CognitiveRequest, ConnectionKind,

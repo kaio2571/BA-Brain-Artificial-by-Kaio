@@ -83,3 +83,16 @@ complete Evidence-Driven Adaptation cycle.
 Those connections require a separate typed integration and host-level
 validation. Resource budgets in this runtime remain logical reservations, not
 kernel quotas or hardware enforcement.
+
+## Governed adaptive middleware candidate (PR #10)
+
+The feature branch `feat/adaptive-middleware-governed-v0.1` adds a first governed execution path:
+
+- `Guardian` evaluates typed action proposals and returns Permit, Deny or RequireHuman. Irreversible actions are denied; privileged actions require human review. Mutations require fresh evidence plus an injected trusted `EvidenceAuthority`; `Guardian::new` has no authority and fails closed for mutations.
+- `DecisionJournal` is a separate append-only event stream in the Execution Ledger's protected SQLite database. It has its own table, sequence and hash chain; the schema migration is v1 → v2.
+- `ExecutionLeaseManager` supports finite TTL, renewal and cooperative cancellation. An expired lease signals its `ExecutionControl`, but its reservation remains held until the owner drops the lease handle.
+- `CognitiveRuntime::execute_governed_with_ledger` writes proposal/decision events, blocks deny/approval-required actions before adapter invocation, uses finite leases, and records lease and execution observations.
+
+This candidate is **not yet integrated into `main`**. See [K.BA Adaptive Middleware v0.1](../docs/KBA_ADAPTIVE_MIDDLEWARE_V0.1.md) and [PR #10](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/10).
+
+The Host JSONL query surface remains read-only. This PR defines the `EvidenceAuthority` injection contract but does not ship a production cryptographic verifier or key-management service; the fixture verifier exists only in tests. Leases remain process-local logical reservations, not kernel quotas or physical resource enforcement. This change does not collect hardware sensors or write to cgroups, kernel, firmware or hardware.

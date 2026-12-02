@@ -20,6 +20,17 @@ Esta seção é a fonte operacional do estado integrado. As seções numeradas s
 - PR #9 — K.BA Execution Ledger 0.2: merged, merge commit `2429018c3d221a15ad28798b180ecd94d1fa48cc`.
 - PR #7 contém esta consolidação documental; PR #8 foi fechada sem merge.
 
+### Candidata de middleware adaptativo — PR #10 (não integrada)
+
+- PR #10: [feat(kba): integrate governed adaptive middleware v0.1](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/10), Draft, base `main` SHA `291f22d68148bc0a096ca3907da2a63af3957e7f`.
+- Branch: `feat/adaptive-middleware-governed-v0.1`. Este trabalho não está disponível na `main` até revisão e merge autorizados.
+- Guardian v0.1: avaliação determinística Permit/Deny/RequireHuman; limites de recursos/duração; allow/deny rules; mutações exigem referências Fresh e uma `EvidenceAuthority` injetada; `Guardian::new` sem autoridade falha fechada para mutações; irreversíveis são negadas e privilegiadas exigem aprovação humana.
+- Journal v0.1: domínio append-only separado do Execution Ledger no mesmo SQLite privado/lock; sequência e hash-chain próprias; paginação e verificação de integridade; migração de schema v1→v2.
+- Lease Lifecycle v0.1: IDs, TTL, renovação e cancelamento cooperativo. Cada lease finita fornece ao adapter um `ExecutionControl` próprio com deadline; o controle do chamador é propagado como pai sem ser cancelado pela expiração da lease. A renovação atualiza o deadline compartilhado. A expiração do manager continua lazy, e a reserva permanece contabilizada até o handle ser descartado, evitando sobrealocação se um adapter não cooperar.
+- Integração: `CognitiveRuntime::execute_governed_with_ledger` registra proposta/decisão, bloqueia deny/require-human antes do adapter, executa com leases TTL, registra concessão/liberação e persiste receipt no Ledger.
+- Limites: PR introduz o contrato `EvidenceAuthority`, mas não inclui verificador criptográfico de produção nem gestão de chaves; testes usam fixture. Aprovação humana ainda não tem fluxo de UI; leases são process-local e lógicas, sem enforcement físico; Host JSONL continua read-only; nenhuma coleta de sensor ou escrita em cgroup/kernel/firmware/hardware.
+- Validação automatizada no HEAD `337c9e3b62b0234c973da8d418ef66b3f82d3189`: K.BA Rust 1.75, K.BA Rust stable, cliente Python, Bridge BA Core↔K.BA Rust 1.75 e License Policy — **todos success** (runs `46982308024`, `46982308044`, `46982307987`). Esta é CI de software no snapshot da PR, não validação física. Validação no Zyphon: **NOT RUN / não aplicável** porque a PR não altera enforcement físico.
+
 ### K.BA Execution Ledger 0.2 — Host JSONL e cliente Python
 
 - O Host passa a possuir uma instância/lock exclusivo do Ledger quando configurado por `KBA_EXECUTION_LEDGER_PATH`; sem configuração, continua funcional e as consultas retornam `ledger_not_configured`.

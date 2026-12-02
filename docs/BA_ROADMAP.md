@@ -15,12 +15,14 @@ Priorizar fundamentos integrados, observáveis e reversíveis. Cada fase precisa
 
 **Execution Ledger 0.2:** integrado pela PR #9. Host JSONL e cliente Python expõem consulta por operação, fila de recuperação, eventos e integridade, com paginação limitada a 100. Startup transforma operações `executing` remanescentes em `reconciliation_required`, sem replay. Não existem comandos Host para executar adaptadores ou resolver reconciliação externa. Banco deve ficar em diretório dedicado e privado; diretórios existentes não são chmodados automaticamente, e symlinks/hard links são recusados.
 
+**Candidata de evolução — PR #10 (Draft; ainda fora da `main`):** a branch `feat/adaptive-middleware-governed-v0.1` implementa Guardian, Journal e Lease Lifecycle v0.1, com integração vertical `execute_governed_with_ledger`. Guardian decide Permit/Deny/RequireHuman; Journal mantém eventos append-only próprios no banco protegido do Ledger (schema v2); leases finitas entregam ao adapter um `ExecutionControl` com deadline próprio, propagam o cancelamento do chamador e renovam o deadline sem cancelar o controle pai. A reserva continua ocupada até o handle ser liberado, inclusive após expiração se o adapter não cooperar. CI do HEAD `337c9e3b62b0234c973da8d418ef66b3f82d3189`: Rust 1.75/stable, Python, Bridge e License Policy — todos success. A PR não altera sensores, cgroups, kernel, firmware ou hardware e não está integrada na `main`. Ver [K.BA Adaptive Middleware v0.1](KBA_ADAPTIVE_MIDDLEWARE_V0.1.md).
+
 **Próxima sequência técnica:**
-1. **Concluído:** sincronização do estado documental e do roadmap nesta PR #7.
-2. **Concluído:** K.BA Execution Ledger 0.2 integrado ao Host JSONL/cliente Python pela PR #9.
-3. Integrar Guardian, Journal e leases como contratos separados, sem duplicar memória cognitiva ou Ledger.
-4. Definir autoridade de reconciliação externa e manter sem replay automático.
-5. Validar o primeiro ciclo adaptativo controlado, observável e reversível.
+1. **Em revisão:** validar e integrar Guardian/Journal/Lease Lifecycle v0.1 após CI e revisão do HEAD exato da PR #10.
+2. Implementar autoridade independente para identidade/assinatura de evidência e um fluxo explícito de aprovação humana.
+3. Conectar a saída do `TemporalAdaptiveCycle`/BA Core à proposta governada, preservando epoch, freshness e proveniência ponta a ponta.
+4. Validar primeiro em shadow mode e depois em cenário limitado/reversível, com baseline, verificador independente e rollback.
+5. Definir política de restart/recuperação das leases sem retomar automaticamente operações incertas.
 6. Continuar NeuralDNA, NeuralStem e BACKBONE como pilares independentes, com contratos, proveniência, versionamento e validação próprios.
 
 ## Linha de desenvolvimento
