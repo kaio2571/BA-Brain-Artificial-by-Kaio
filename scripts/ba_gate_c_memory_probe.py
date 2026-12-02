@@ -13,10 +13,12 @@ import argparse
 import gc
 import json
 import mmap
+import os
 import platform
 import shutil
 import sys
 import time
+import traceback
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -384,6 +386,15 @@ def _friendly_exception_hook(
         stage = exc.stage if isinstance(exc, GateCCommandFailure) else "unknown"
         print(f"ERROR [BA-GATE-C/{stage}]: {exc}", file=sys.stderr)
         print("SUMMARY: GATE C FAIL — evidência física não aprovada.", file=sys.stderr)
+        return
+    if issubclass(exc_type, Exception):
+        print(
+            f"ERROR [BA-GATE-C/unhandled]: {exc_type.__name__}: {exc}",
+            file=sys.stderr,
+        )
+        print("SUMMARY: GATE C FAIL — erro não tratado no limite do CLI.", file=sys.stderr)
+        if os.environ.get("BA_DEBUG_ERRORS") == "1":
+            traceback.print_exception(exc_type, exc, traceback)
         return
     sys.__excepthook__(exc_type, exc, traceback)
 
