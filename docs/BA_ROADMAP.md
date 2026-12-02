@@ -9,20 +9,22 @@ Priorizar fundamentos integrados, observáveis e reversíveis. Cada fase precisa
 
 ## Estado integrado e próxima sequência (2026-12-02)
 
-**Base de código confirmada após PR #9:** `main` em `2429018c3d221a15ad28798b180ecd94d1fa48cc`. PRs #2–#6 e #9 estão merged; a PR #7 entrega esta sincronização documental.
+**Base confirmada:** `main` em `da3bee6be14eed954daf8fc0cb1149d414ae7b65`, merge commit da PR #10. PRs #2–#6, #9 e #10 estão merged; a PR #7 entregou a sincronização documental anterior. A PR #1 de proveniência permanece separada e não deve ser confundida com integrações de código.
 
-**Gate C:** código do runner integrado pela PR #5; prova física no Zyphon limitada ao SHA `e7145e6ba65e3a0ee7d2ff98376cc5b48cf2afd4`, ensaio 16 MiB em cgroup v2, `MemoryHigh=3 GiB`, `MemoryMax=4 GiB`, swap zero, memória retornou ao baseline e contadores OOM sem incremento. Não comprova enforcement geral.
+**Gate C:** código do runner integrado pela PR #5; prova física no Zyphon limitada ao SHA `e7145e6ba65e3a0ee7d2ff98376cc5b48cf2afd4`, ensaio 16 MiB em cgroup v2, `MemoryHigh=3 GiB`, `MemoryMax=4 GiB`, swap zero, memória retornou ao baseline e contadores OOM sem incremento. Não comprova enforcement geral nem valida o HEAD atual.
 
 **Execution Ledger 0.2:** integrado pela PR #9. Host JSONL e cliente Python expõem consulta por operação, fila de recuperação, eventos e integridade, com paginação limitada a 100. Startup transforma operações `executing` remanescentes em `reconciliation_required`, sem replay. Não existem comandos Host para executar adaptadores ou resolver reconciliação externa. Banco deve ficar em diretório dedicado e privado; diretórios existentes não são chmodados automaticamente, e symlinks/hard links são recusados.
 
-**Candidata de evolução — PR #10 (Draft; ainda fora da `main`):** a branch `feat/adaptive-middleware-governed-v0.1` implementa Guardian, Journal e Lease Lifecycle v0.1, com integração vertical `execute_governed_with_ledger`. Guardian decide Permit/Deny/RequireHuman; Journal mantém eventos append-only próprios no banco protegido do Ledger (schema v2); leases finitas entregam ao adapter um `ExecutionControl` com deadline próprio, propagam o cancelamento do chamador e renovam o deadline sem cancelar o controle pai. A reserva continua ocupada até o handle ser liberado, inclusive após expiração se o adapter não cooperar. CI do HEAD `337c9e3b62b0234c973da8d418ef66b3f82d3189`: Rust 1.75/stable, Python, Bridge e License Policy — todos success. A PR não altera sensores, cgroups, kernel, firmware ou hardware e não está integrada na `main`. Ver [K.BA Adaptive Middleware v0.1](KBA_ADAPTIVE_MIDDLEWARE_V0.1.md).
+**Middleware Adaptativo v0.1 — PR #10 merged:** HEAD auditado `868b94e96308496ccbb24aa7b425ecaca79367ba`; merge commit `da3bee6be14eed954daf8fc0cb1149d414ae7b65`. Integra Guardian, Decision Journal e Lease Lifecycle ao caminho `CognitiveRuntime::execute_governed_with_ledger`. CI de Rust 1.75/stable, cliente Python, Bridge e License Policy passou no HEAD exato. Guardian mantém decisão fail-closed; Journal tem sequência/hash-chain independente e eventos append-only; leases TTL isolam o deadline por handle e retêm a reserva até liberação. A entrega não incluiu autoridade criptográfica de produção, UI de aprovação humana, persistência de leases, enforcement físico ou prova no Zyphon. Ver [K.BA Adaptive Middleware v0.1](KBA_ADAPTIVE_MIDDLEWARE_V0.1.md).
+
+**Candidata seguinte — Adaptive Evidence & Approval + Shadow Mode v0.1:** branch `feat/phase-5-7-governed-shadow-cycle-v0.1`, baseada no merge commit da PR #10. O objetivo é fechar a ligação `TemporalAdaptiveCycleProviderReport` → Bridge → Guardian → Journal sem executar adaptadores nem aplicar alterações de recursos. O escopo inclui risco mínimo derivado dos componentes selecionados, contratos tipados para evidência/aprovação, append atômico de lotes do Journal e registro do resultado do ciclo em Shadow Mode. A autoridade concreta de assinatura/chaves, persistência/reconciliação de leases e validação física continuam gates posteriores. Validação desta candidata: pendente de CI no HEAD final e revisão.
 
 **Próxima sequência técnica:**
-1. **Em revisão:** validar e integrar Guardian/Journal/Lease Lifecycle v0.1 após CI e revisão do HEAD exato da PR #10.
-2. Implementar autoridade independente para identidade/assinatura de evidência e um fluxo explícito de aprovação humana.
-3. Conectar a saída do `TemporalAdaptiveCycle`/BA Core à proposta governada, preservando epoch, freshness e proveniência ponta a ponta.
-4. Validar primeiro em shadow mode e depois em cenário limitado/reversível, com baseline, verificador independente e rollback.
-5. Definir política de restart/recuperação das leases sem retomar automaticamente operações incertas.
+1. Validar o ciclo governado em Shadow Mode com evidência temporal sequenciada, CPU/RAM exigidos pela política, orçamento cgroup fresco e Journal íntegro.
+2. Implementar autoridade concreta para assinatura/emissor/validade/revogação e armazenamento seguro de chaves, além do fluxo operacional de aprovação humana.
+3. Implementar reconciliação de Journal e Ledger após falhas entre transações e preservar explicitamente os resultados de efeitos externos.
+4. Implementar eventos completos de renovação/expiração/cancelamento e política persistente de recuperação de leases, sem replay automático.
+5. Após Shadow Mode e critérios independentes de saída, planejar um experimento reversível com baseline, limites reais, rollback e validação no Zyphon.
 6. Continuar NeuralDNA, NeuralStem e BACKBONE como pilares independentes, com contratos, proveniência, versionamento e validação próprios.
 
 ## Linha de desenvolvimento

@@ -6,6 +6,7 @@
 //! BA Core CgroupMemoryBudget from a SelfModelComposition. Only the RAM dimension
 //! is reduced; CPU/GPU/NPU values are never inferred from memory measurements.
 
+use ba_core::allostatic_resource_feedback::AllostaticResourceState;
 use ba_core::cgroup_memory_budget::{
     advisory_cgroup_memory_budget_with_temporal_sequence, CgroupBudgetFreshnessPolicy,
     CgroupBudgetTemporalAssessment, CgroupBudgetUnavailableReason, CgroupCurrentState,
@@ -15,9 +16,14 @@ use ba_core::hardware_telemetry::{MetricKind, MetricScope};
 use ba_core::metabolic_model::{
     BudgetEnforcement, EvidenceQuality, MetabolicBudgetPolicy, SelfModelComposition, SelfModelError,
 };
+use ba_core::temporal_evidence::TemporalSequenceAssessment;
+use ba_core::temporal_adaptive_cycle::TemporalAdaptiveCycleProviderReport;
 use ba_core::temporal_regulation::{TemporalReference, TemporalSequenceGuard};
 use kba_cognitive_runtime::{
-    CognitiveRuntime, ResourceBudget, ResourceError, ResourceSnapshot, RuntimeError,
+    ActionEvidence, ActionProposal, ActionRisk, CognitiveRuntime, DecisionJournal,
+    EvidenceFreshness, ExecutionLedger, Guardian, GuardianOutcome, JournalEventInput,
+    JournalEventKind, ResourceBudget, ResourceError, ResourceSnapshot, ResourceVector,
+    RuntimeError,
 };
 use std::fmt::{Display, Formatter};
 
@@ -265,6 +271,260 @@ fn refresh_optional_evolution_runtime(
         .map_err(RuntimeResourceRefreshError::Runtime)?;
 
     Ok(evidence)
+}
+
+/// Outcome of evaluating one already-computed BA Core cycle without executing an action.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShadowAdaptiveCycleReceipt {
+    pub cycle_id: String,
+    pub cgroup_device_id: String,
+    pub accepted_for_shadow_comparison: bool,
+    pub reason: String,
+    pub provider_count: usize,
+    pub observation_count: usize,
+    pub qualified_observation_count: usize,
+    pub adaptation_rate_basis_points: u16,
+    pub journal_first_sequence: i64,
+    pub journal_last_sequence: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ShadowAdaptiveCycleError {
+    InvalidCycleId,
+    InvalidCgroupIdentity,
+    CgroupIdentityMismatch { expected: String, actual: String },
+    InvalidAdaptationRate,
+    Journal(String),
+}
+
+impl Display for ShadowAdaptiveCycleError {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "{self:?}")
+    }
+}
+
+impl std::error::Error for ShadowAdaptiveCycleError {}
+
+/// Evaluate a completed BA Core provider-evidence cycle in K.BA Shadow Mode.
+///
+/// This function consumes a real TemporalAdaptiveCycleProviderReport, binds the
+/// observation to the policy-controlled ba_temporal_shadow_evaluation action kind,
+/// records its decision and outcome atomically, and never invokes a ComponentExecutor,
+/// changes the K.BA resource state, writes cgroups, or applies the suggested rate.
+/// AdaptationAccepted means only that the candidate passed the shadow criteria.
+pub fn record_shadow_adaptive_cycle(
+    guardian: &Guardian,
+    ledger: &mut ExecutionLedger,
+    journal: &DecisionJournal,
+    cycle_id: &str,
+    expected_cgroup_device_id: &str,
+    report: &TemporalAdaptiveCycleProviderReport,
+) -> Result<ShadowAdaptiveCycleReceipt, ShadowAdaptiveCycleError> {
+    if cycle_id.is_empty()
+        || cycle_id.len() > 128
+        || !cycle_id.chars().all(|character| {
+            character.is_ascii_alphanumeric() || matches!(character, '-' | '_' | '.' | ':' | '/')
+        })
+    {
+        return Err(ShadowAdaptiveCycleError::InvalidCycleId);
+    }
+
+    if expected_cgroup_device_id.trim().is_empty() {
+        return Err(ShadowAdaptiveCycleError::InvalidCgroupIdentity);
+    }
+    let actual_cgroup_device_id = report.cycle.cgroup_budget.device_id();
+    if actual_cgroup_device_id != expected_cgroup_device_id {
+        return Err(ShadowAdaptiveCycleError::CgroupIdentityMismatch {
+            expected: expected_cgroup_device_id.to_owned(),
+            actual: actual_cgroup_device_id.to_owned(),
+        });
+    }
+
+    let scale = report.effective_adaptation_rate_scale;
+    if !scale.is_finite() || !(0.0..=1.0).contains(&scale) {
+        return Err(ShadowAdaptiveCycleError::InvalidAdaptationRate);
+    }
+
+    let provider_count = report.cycle.provider_count;
+    let observation_count = report.provider_evidence.observations.len();
+    let qualified_observation_count = report
+        .provider_evidence
+        .observations
+        .iter()
+        .filter(|item| {
+            item.temporal_assessment.is_usable()
+                && item.sequence_assessment == TemporalSequenceAssessment::Qualified
+        })
+        .count();
+    let provider_evidence_qualified = observation_count > 0
+        && qualified_observation_count == observation_count;
+    let cgroup_temporal = report.cycle.cgroup_budget.temporal_assessment();
+    let cgroup_evidence_qualified = cgroup_temporal.all_fresh()
+        && cgroup_temporal.is_sequence_qualified();
+    let state = report.cycle.resource_feedback.state();
+    let resource_state_eligible = matches!(
+        state,
+        AllostaticResourceState::Available | AllostaticResourceState::Pressure
+    );
+    let metabolic_eligible = report.metabolic_eligibility.adaptation_eligible;
+    let collected = &report.provider_evidence.collected_at;
+    let snapshot_ref = format!(
+        "shadow-{}-{}",
+        collected.monotonic_ticks,
+        collected.clock_domain.replace('@', ":")
+    );
+
+    // This fixed internal action represents recording/evaluating a shadow candidate,
+    // not applying a resource adaptation. Its explicit policy floor is observational.
+    let proposal = ActionProposal {
+        action_id: cycle_id.to_owned(),
+        action_kind: "ba_temporal_shadow_evaluation".to_owned(),
+        target_id: Some("ba-core".to_owned()),
+        risk: ActionRisk::Observational,
+        resources: ResourceVector::default(),
+        requested_duration_ms: 1,
+        evidence: ActionEvidence {
+            freshness: if provider_evidence_qualified && cgroup_evidence_qualified {
+                EvidenceFreshness::Fresh
+            } else {
+                EvidenceFreshness::Unknown
+            },
+            verifier_ref: Some("ba-core-temporal-cycle".to_owned()),
+            snapshot_ref: Some(snapshot_ref),
+        },
+    };
+    let decision = guardian.evaluate(&proposal);
+    let accepted = decision.outcome == GuardianOutcome::Permit
+        && provider_evidence_qualified
+        && cgroup_evidence_qualified
+        && metabolic_eligible
+        && resource_state_eligible
+        && scale > 0.0;
+
+    let reason = if decision.outcome != GuardianOutcome::Permit {
+        format!("guardian_{:?}", decision.reason).to_lowercase()
+    } else if !provider_evidence_qualified {
+        "provider_evidence_unqualified".to_owned()
+    } else if !cgroup_evidence_qualified {
+        "cgroup_evidence_unqualified".to_owned()
+    } else if !metabolic_eligible {
+        "metabolic_budget_ineligible".to_owned()
+    } else if !resource_state_eligible {
+        match state {
+            AllostaticResourceState::Scarcity => "resource_scarcity".to_owned(),
+            AllostaticResourceState::Unknown(_) => "resource_state_unknown".to_owned(),
+            AllostaticResourceState::Available | AllostaticResourceState::Pressure => {
+                "resource_state_ineligible".to_owned()
+            }
+        }
+    } else if scale <= 0.0 {
+        "zero_adaptation_rate".to_owned()
+    } else {
+        "shadow_candidate_accepted".to_owned()
+    };
+
+    let rate_basis_points = (scale * 10_000.0).round() as u16;
+    let current_bytes = match report.cycle.cgroup_budget.current() {
+        CgroupCurrentState::Available { bytes, .. } => Some(bytes),
+        CgroupCurrentState::Unavailable(_) => None,
+    };
+    let hard_headroom_bytes = match report.cycle.cgroup_budget.hard_limit() {
+        CgroupLimitHeadroom::Finite { headroom_bytes, .. } => Some(headroom_bytes),
+        CgroupLimitHeadroom::Unbounded | CgroupLimitHeadroom::Unavailable(_) => None,
+    };
+    let soft_headroom_bytes = match report.cycle.cgroup_budget.soft_pressure_threshold() {
+        CgroupLimitHeadroom::Finite { headroom_bytes, .. } => Some(headroom_bytes),
+        CgroupLimitHeadroom::Unbounded | CgroupLimitHeadroom::Unavailable(_) => None,
+    };
+    let region_count = report.cycle.allostasis.regions.len();
+    let changed_region_count = report
+        .cycle
+        .allostasis
+        .regions
+        .iter()
+        .filter(|region| region.target_change != 0.0)
+        .count();
+    let mut evaluation_details = std::collections::BTreeMap::new();
+    evaluation_details.insert("cgroup_device_id".to_owned(), report.cycle.cgroup_budget.device_id().to_owned());
+    evaluation_details.insert("cgroup_current_bytes".to_owned(), current_bytes.map_or_else(|| "unknown".to_owned(), |value| value.to_string()));
+    evaluation_details.insert("hard_headroom_bytes".to_owned(), hard_headroom_bytes.map_or_else(|| "unknown".to_owned(), |value| value.to_string()));
+    evaluation_details.insert("soft_headroom_bytes".to_owned(), soft_headroom_bytes.map_or_else(|| "unknown".to_owned(), |value| value.to_string()));
+    evaluation_details.insert("cgroup_temporal_fresh".to_owned(), cgroup_temporal.all_fresh().to_string());
+    evaluation_details.insert("cgroup_sequence_qualified".to_owned(), cgroup_temporal.is_sequence_qualified().to_string());
+    evaluation_details.insert("provider_count".to_owned(), provider_count.to_string());
+    evaluation_details.insert("observation_count".to_owned(), observation_count.to_string());
+    evaluation_details.insert("qualified_observation_count".to_owned(), qualified_observation_count.to_string());
+    evaluation_details.insert("metabolic_eligible".to_owned(), metabolic_eligible.to_string());
+    evaluation_details.insert("resource_state".to_owned(), match state {
+        AllostaticResourceState::Available => "available",
+        AllostaticResourceState::Pressure => "pressure",
+        AllostaticResourceState::Scarcity => "scarcity",
+        AllostaticResourceState::Unknown(_) => "unknown",
+    }.to_owned());
+    evaluation_details.insert("adaptation_rate_basis_points".to_owned(), rate_basis_points.to_string());
+    evaluation_details.insert("allostasis_region_count".to_owned(), region_count.to_string());
+    evaluation_details.insert("changed_region_count".to_owned(), changed_region_count.to_string());
+    evaluation_details.insert("clock_domain".to_owned(), collected.clock_domain.replace('@', ":"));
+    evaluation_details.insert("clock_ticks_ns".to_owned(), collected.monotonic_ticks.to_string());
+    evaluation_details.insert("reason".to_owned(), reason.clone());
+
+    let decision_kind = match decision.outcome {
+        GuardianOutcome::Permit => JournalEventKind::ActionPermitted,
+        GuardianOutcome::Deny => JournalEventKind::ActionDenied,
+        GuardianOutcome::RequireHuman => JournalEventKind::HumanApprovalRequired,
+    };
+    let events = vec![
+        JournalEventInput {
+            subject_id: cycle_id.to_owned(),
+            correlation_id: Some(cycle_id.to_owned()),
+            kind: JournalEventKind::ActionProposed,
+            details: std::collections::BTreeMap::from([
+                ("action_kind".to_owned(), "ba_temporal_shadow_evaluation".to_owned()),
+                ("risk".to_owned(), "observational".to_owned()),
+            ]),
+        },
+        JournalEventInput {
+            subject_id: cycle_id.to_owned(),
+            correlation_id: Some(cycle_id.to_owned()),
+            kind: decision_kind,
+            details: std::collections::BTreeMap::from([
+                ("outcome".to_owned(), format!("{:?}", decision.outcome).to_lowercase()),
+                ("reason".to_owned(), format!("{:?}", decision.reason).to_lowercase()),
+                ("effective_risk".to_owned(), format!("{:?}", decision.effective_risk).to_lowercase()),
+                ("policy_id".to_owned(), decision.policy_id.clone()),
+                ("policy_version".to_owned(), decision.policy_version.to_string()),
+            ]),
+        },
+        JournalEventInput {
+            subject_id: cycle_id.to_owned(),
+            correlation_id: Some(cycle_id.to_owned()),
+            kind: JournalEventKind::AdaptationEvaluated,
+            details: evaluation_details.clone(),
+        },
+        JournalEventInput {
+            subject_id: cycle_id.to_owned(),
+            correlation_id: Some(cycle_id.to_owned()),
+            kind: if accepted { JournalEventKind::AdaptationAccepted } else { JournalEventKind::AdaptationRejected },
+            details: evaluation_details,
+        },
+    ];
+    let appended = journal.append_batch(ledger, events)
+        .map_err(|error| ShadowAdaptiveCycleError::Journal(error.to_string()))?;
+    let first = appended.first().ok_or_else(|| ShadowAdaptiveCycleError::Journal("empty journal batch".to_owned()))?;
+    let last = appended.last().ok_or_else(|| ShadowAdaptiveCycleError::Journal("empty journal batch".to_owned()))?;
+
+    Ok(ShadowAdaptiveCycleReceipt {
+        cycle_id: cycle_id.to_owned(),
+        cgroup_device_id: report.cycle.cgroup_budget.device_id().to_owned(),
+        accepted_for_shadow_comparison: accepted,
+        reason,
+        provider_count,
+        observation_count,
+        qualified_observation_count,
+        adaptation_rate_basis_points: rate_basis_points,
+        journal_first_sequence: first.sequence,
+        journal_last_sequence: last.sequence,
+    })
 }
 
 /// Provider-scoped monotonic identity for one validated cgroup evidence sample.

@@ -19,6 +19,8 @@ pub enum JournalEventKind {
     ActionPermitted,
     ActionDenied,
     HumanApprovalRequired,
+    HumanApprovalVerified,
+    HumanApprovalRejected,
     LeaseGranted,
     LeaseRenewed,
     LeaseExpired,
@@ -78,6 +80,16 @@ impl DecisionJournal {
         event: JournalEventInput,
     ) -> Result<JournalEvent, ExecutionLedgerError> {
         ledger.append_journal_event(event)
+    }
+
+    /// Append a related group of events atomically in one SQLite transaction.
+    /// Empty batches and oversized batches are rejected; no prefix is persisted.
+    pub fn append_batch(
+        &self,
+        ledger: &mut ExecutionLedger,
+        events: Vec<JournalEventInput>,
+    ) -> Result<Vec<JournalEvent>, ExecutionLedgerError> {
+        ledger.append_journal_events_batch(events)
     }
 
     /// Read a bounded page after an exclusive sequence cursor.

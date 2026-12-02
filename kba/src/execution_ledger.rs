@@ -924,29 +924,50 @@ impl ExecutionLedger {
         &mut self,
         input: crate::journal::JournalEventInput,
     ) -> Result<crate::journal::JournalEvent, ExecutionLedgerError> {
-        validate_identifier(&input.subject_id, "journal.subject_id", 128)?;
-        if let Some(correlation_id) = &input.correlation_id {
-            validate_identifier(correlation_id, "journal.correlation_id", 128)?;
-        }
-        validate_metadata(&input.details, "journal.details")?;
+        let mut appended = self.append_journal_events_batch(vec![input])?;
+        appended.pop().ok_or(ExecutionLedgerError::Corrupt(
+            "Journal append returned no event.".to_owned(),
+        ))
+    }
 
-        let payload = crate::journal::JournalEventPayload {
-            subject_id: input.subject_id,
-            correlation_id: input.correlation_id,
-            kind: input.kind,
-            occurred_at_unix_ms: now_ms()?,
-            details: input.details,
-        };
-        let event_json = serde_json::to_string(&payload)
-            .map_err(|error| ExecutionLedgerError::Serialization(error.to_string()))?;
-        if event_json.len() > MAX_JSON_BYTES {
-            return Err(ExecutionLedgerError::InvalidField("journal.event_size"));
+    pub(crate) fn append_journal_events_batch(
+        &mut self,
+        inputs: Vec<crate::journal::JournalEventInput>,
+    ) -> Result<Vec<crate::journal::JournalEvent>, ExecutionLedgerError> {
+        const MAX_JOURNAL_BATCH_SIZE: usize = 32;
+        if inputs.is_empty() || inputs.len() > MAX_JOURNAL_BATCH_SIZE {
+            return Err(ExecutionLedgerError::InvalidField("journal.batch_size"));
+        }
+
+        // Validate and serialize the complete batch before opening the transaction.
+        let mut payloads = Vec::with_capacity(inputs.len());
+        let mut serialized = Vec::with_capacity(inputs.len());
+        for input in inputs {
+            validate_identifier(&input.subject_id, "journal.subject_id", 128)?;
+            if let Some(correlation_id) = &input.correlation_id {
+                validate_identifier(correlation_id, "journal.correlation_id", 128)?;
+            }
+            validate_metadata(&input.details, "journal.details")?;
+            let payload = crate::journal::JournalEventPayload {
+                subject_id: input.subject_id,
+                correlation_id: input.correlation_id,
+                kind: input.kind,
+                occurred_at_unix_ms: now_ms()?,
+                details: input.details,
+            };
+            let event_json = serde_json::to_string(&payload)
+                .map_err(|error| ExecutionLedgerError::Serialization(error.to_string()))?;
+            if event_json.len() > MAX_JSON_BYTES {
+                return Err(ExecutionLedgerError::InvalidField("journal.event_size"));
+            }
+            payloads.push(payload);
+            serialized.push(event_json);
         }
 
         let tx = self
             .connection
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let previous_hash: String = tx
+        let mut previous_hash: String = tx
             .query_row(
                 "SELECT event_hash FROM decision_journal_events ORDER BY sequence DESC LIMIT 1",
                 [],
@@ -954,21 +975,27 @@ impl ExecutionLedger {
             )
             .optional()?
             .unwrap_or_else(|| ZERO_HASH.to_owned());
-        let event_hash = chained_hash(&previous_hash, &event_json);
-        tx.execute(
-            "INSERT INTO decision_journal_events(event_json, previous_hash, event_hash)
-             VALUES (?1, ?2, ?3)",
-            params![event_json, previous_hash, event_hash],
-        )?;
-        let sequence = tx.last_insert_rowid();
-        tx.commit()?;
+        let mut appended = Vec::with_capacity(payloads.len());
 
-        Ok(crate::journal::JournalEvent {
-            sequence,
-            payload,
-            previous_hash,
-            event_hash,
-        })
+        for (payload, event_json) in payloads.into_iter().zip(serialized.into_iter()) {
+            let event_hash = chained_hash(&previous_hash, &event_json);
+            tx.execute(
+                "INSERT INTO decision_journal_events(event_json, previous_hash, event_hash)
+                 VALUES (?1, ?2, ?3)",
+                params![event_json, previous_hash, event_hash],
+            )?;
+            let sequence = tx.last_insert_rowid();
+            appended.push(crate::journal::JournalEvent {
+                sequence,
+                payload,
+                previous_hash: previous_hash.clone(),
+                event_hash: event_hash.clone(),
+            });
+            previous_hash = event_hash;
+        }
+
+        tx.commit()?;
+        Ok(appended)
     }
 
     pub(crate) fn list_journal_events_page(

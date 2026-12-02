@@ -1,0 +1,105 @@
+# Adaptive Evidence & Approval + Shadow Mode v0.1
+
+Copyright (C) 2026 K410Sh4  
+SPDX-License-Identifier: GPL-3.0-only
+
+**Estado:** candidata em branch; ainda não integrada à `main`.  
+**Branch:** `feat/phase-5-7-governed-shadow-cycle-v0.1`.  
+**Base:** `da3bee6be14eed954daf8fc0cb1149d414ae7b65` (merge da PR #10).  
+**Validação:** pendente de CI no HEAD final. Nenhum ensaio físico no Zyphon foi executado nesta geração.
+
+## 1. Objetivo
+
+Fechar a primeira ligação operacional entre a saída temporal qualificada da BA Core, o Bridge e a governança do K.BA, sem transformar um sinal consultivo em comando de execução.
+
+Fluxo desta candidata:
+
+`TemporalAdaptiveCycleProviderReport → Bridge / Shadow Evaluation → Guardian → Journal`
+
+O fluxo não invoca `ComponentExecutor`, não cria Execution Ledger intent, não altera ResourceSnapshot/ResourceBudget, não escreve em cgroups e não aplica a taxa adaptativa. O evento `AdaptationAccepted` significa somente que o candidato passou pelos critérios de observação em Shadow Mode; não significa que a adaptação foi aplicada ou que houve ganho causal.
+
+## 2. Guardian — evidência tipada e piso de risco
+
+### Evidência
+
+A interface `EvidenceAuthority` passa a devolver `VerifiedEvidence` ou erros tipados. O resultado autenticado inclui:
+- identificador da evidência e emissor;
+- sujeito, tipo de ação e destino;
+- snapshot de referência;
+- início e fim da janela de validade.
+
+O Guardian compara essas claims com a proposta e com a hora atual, e distingue emissor desconhecido, assinatura inválida, escopo/snapshot divergente, ainda não válido, expirado e revogado.
+
+**Limite:** esta entrega define o contrato e o tratamento dos resultados, mas ainda não inclui implementação criptográfica de produção, key store, rotação de chaves ou atestação de runner. Fixtures de teste não são autoridades de produção.
+
+### Aprovação humana
+
+A interface `HumanApprovalAuthority` valida uma aprovação contra ação, destino, snapshot, versão da política, identidade do aprovador, janela de validade e revogação. Uma aprovação ausente continua gerando `RequireHuman`; uma autoridade ausente ou uma credencial recusada falha fechada.
+
+**Limite:** ainda não há UI/serviço operacional de aprovação nem implementação criptográfica concreta. O contrato permite uma autoridade que resolva um identificador opaco em um registro de aprovação confiável; a integridade desse registro depende da implementação injetada.
+
+### Risco não rebaixável pelo chamador
+
+A política contém pisos de risco por tipo de ação e por ID de componente. No caminho governado, o runtime calcula o piso a partir dos componentes que o planner realmente selecionou, combina-o com o piso do tipo de ação e com o risco declarado, e entrega o maior risco ao Guardian.
+
+Componente sem classificação explícita recebe `Privileged` por padrão. Assim, declarar `Observational` na proposta não rebaixa um componente privilegiado ou desconhecido. Classificações inferiores exigem configuração explícita na política confiável.
+
+## 3. Journal e resultado de execução
+
+### Lotes atômicos do Journal
+
+`DecisionJournal::append_batch` valida todos os eventos antes de abrir a transação e persiste o lote em uma única transação SQLite. Se a validação ou a inserção de qualquer evento falhar, nenhum prefixo do lote permanece gravado.
+
+A decisão de governança e sua proposta são registradas no mesmo lote. A transação é atômica dentro do Journal; não é uma transação distribuída com o Execution Ledger.
+
+### Preservação do resultado após falha de auditoria
+
+Falhas ao registrar `LeaseReleased` passam a ser transportadas como avisos do relatório. Se o Journal falhar depois de um receipt de execução confirmado no Ledger, o erro contém o `ExecutionReport` e a falha de auditoria, em vez de descartar silenciosamente o resultado.
+
+**Limite:** Journal e Execution Ledger continuam sendo domínios transacionais separados. Uma queda entre a gravação da decisão e a intenção no Ledger ainda pode deixar uma decisão sem operação correspondente. Reconciliação cross-domain após restart permanece pendente.
+
+## 4. Shadow Mode ligado à BA Core
+
+A função `record_shadow_adaptive_cycle` consome um `TemporalAdaptiveCycleProviderReport` efetivamente produzido pela BA Core.
+
+O candidato só é aceito para comparação em Shadow Mode quando:
+- todas as observações presentes no relatório estão Fresh e com sequência qualificada;
+- o identificador do cgroup corresponde ao esperado pelo coordenador;
+- os três elementos do orçamento cgroup (uso atual, limite hard e threshold soft) estão Fresh e sequenciados;
+- o Self-Model atende aos requisitos de CPU e RAM definidos pela política do ciclo;
+- o estado efetivo de recursos é Available ou Pressure;
+- a taxa adaptativa efetiva é finita, limitada a [0, 1] e maior que zero;
+- a avaliação do Guardian permite o tipo observacional específico do shadow evaluation.
+
+O lote do Journal contém proposta, decisão, avaliação e resultado Accepted/Rejected. Metadados incluem identidade cgroup, estado temporal, headrooms, contagens de observações/regiões, taxa em basis points e motivo da decisão. Não são armazenados prompts nem payloads.
+
+Os testes de integração usam observações sintéticas e relógios determinísticos; eles validam os contratos de software, não qualidade de sensores reais nem benefício de uma adaptação.
+
+## 5. Critérios de validação
+
+A CI deverá validar no mesmo HEAD:
+- rustfmt, Clippy com `-D warnings` e testes K.BA em Rust 1.75 e stable;
+- teste de downgrade de risco por proposta contra piso de componente;
+- aprovação humana válida/expirada e escopo;
+- atomicidade de lote do Journal;
+- preservação do ExecutionReport quando o evento final do Journal falha;
+- ciclo temporal qualificado aceito em Shadow Mode;
+- evidência temporal stale rejeitada em Shadow Mode;
+- Bridge BA Core ↔ K.BA e License Policy GPL-3.0-only.
+
+Não declarar CI aprovada antes de inspecionar os jobs do HEAD final.
+
+## 6. Limites e próximos gates
+
+- Não há implementação concreta de assinatura, identidade criptográfica, key store ou revogação distribuída.
+- Não há UI/serviço operacional de aprovação humana.
+- A transação do Journal não é atômica com a do Execution Ledger.
+- Os eventos LeaseRenewed, LeaseExpired e LeaseCancelled ainda não são emitidos em todos os caminhos do lifecycle.
+- Leases continuam process-local; recuperação persistente após restart ainda não existe.
+- Nenhuma execução é retomada automaticamente.
+- Shadow Mode não aplica mudanças e não prova melhoria causal; não substitui baseline/controle experimental.
+- Não houve validação física no Zyphon; nenhum enforcement de SO/hardware foi alterado.
+
+Depois da CI e revisão do diff, o próximo gate é caracterizar séries repetidas de Shadow Mode, comparar baseline e variação com um verificador independente e definir um experimento reversível com rollback. Somente após esse gate deve ser discutida a promoção de qualquer ação para execução real.
+
+NeuralDNA, NeuralStem e BACKBONE permanecem pilares independentes e não são substituídos por Guardian, Journal, Execution Ledger ou este ciclo Shadow.
