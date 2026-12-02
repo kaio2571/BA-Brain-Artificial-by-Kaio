@@ -3,7 +3,7 @@
 
 use crate::{
     AdaptiveCognitiveNetwork, CognitiveRequest, ExecutionControl, ExecutionControlError,
-    ExecutionIntent, ExecutionLedger, ExecutionLedgerError, ExecutionLeaseManager,
+    ExecutionIntent, ExecutionLeaseManager, ExecutionLedger, ExecutionLedgerError,
     ExecutionReceipt, ExecutorRegistry, LeaseError, PlannedComponent, ReceiptOutcome,
     ResourceBudget, ResourceSnapshot,
 };
@@ -217,9 +217,11 @@ impl CognitiveRuntime {
             target_id: Some("kba-runtime".to_owned()),
             metadata,
         };
-        let prepared = ledger.prepare(&intent).map_err(|error: ExecutionLedgerError| {
-            RuntimeError::ExecutionLedger(error.to_string())
-        })?;
+        let prepared = ledger
+            .prepare(&intent)
+            .map_err(|error: ExecutionLedgerError| {
+                RuntimeError::ExecutionLedger(error.to_string())
+            })?;
         if prepared.status != crate::LedgerStatus::Prepared {
             return Err(RuntimeError::ExecutionLedger(format!(
                 "A operação {} já existe no estado {:?}; execução repetida bloqueada.",
@@ -236,9 +238,10 @@ impl CognitiveRuntime {
         let selected_count = report.plan.selections.len() as u64;
         let succeeded_count = report.outputs.len() as u64;
         let failed_count = report.failures.len() as u64;
-        let duration_ms = report.events.iter().fold(0_u64, |total, item| {
-            total.saturating_add(item.duration_ms)
-        });
+        let duration_ms = report
+            .events
+            .iter()
+            .fold(0_u64, |total, item| total.saturating_add(item.duration_ms));
         let outcome = if report.complete {
             ReceiptOutcome::Succeeded
         } else if succeeded_count > 0 {
