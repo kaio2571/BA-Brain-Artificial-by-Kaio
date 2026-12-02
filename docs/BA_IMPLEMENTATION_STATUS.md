@@ -9,50 +9,41 @@
 
 Esta seção é a referência operacional atual do fork `kaio2571/BA-Brain-Artificial-by-Kaio`. As seções históricas abaixo preservam a fotografia do repositório de origem em 2026-11-22; não devem ser interpretadas como o estado atual do fork.
 
-### Linha principal e Phase 5.3
+### Linha principal e merges confirmados
 
-- `main` antes desta etapa: `ffc2a66c4af48fb29129be7b899b60de9b7eafac` — Phase 5.3 e K.BA Runtime 0.5 integrados (PRs #2 e #3).
-- A importação incluiu 23 caminhos da cadeia upstream #70 + #138; os conteúdos foram conferidos por Git blob SHA na origem e no destino.
-- A CI do fork após o merge passou em Rust 1.75, Rust stable, formatação, Clippy, testes BA Core e License Policy.
-- O passo de probe Linux desse workflow foi pulado por ter sido um evento `push`; nenhuma nova execução física de validação temporal no Zyphon foi realizada neste fork.
-- O Gate C histórico de memória física é evidência da revisão de origem e precisa ser reexecutado no SHA composto do fork quando Bridge e executor físico forem integrados.
+- HEAD atual da `main`: `941b837fa5a6859c9f1a171c4edf451e459d568d`.
+- PR #2 — Phase 5.3 / regulação temporal do BA Core: merge commit `8d25a5946f09c4cb55f043ace7e3d157d6ac7c2b`.
+- PR #3 — K.BA Runtime 0.5: merge commit `ffc2a66c4af48fb29129be7b899b60de9b7eafac`.
+- PR #4 — Bridge tipado BA Core ↔ K.BA: merge commit `941b837fa5a6859c9f1a171c4edf451e459d568d`.
+- CI pós-merge executada no HEAD exato: BA Core/K.BA Bridge [run 46792110501](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/46792110501), K.BA Runtime [run 46792110391](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/46792110391) e License Policy [run 46792110397](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/46792110397) — todos success.
+- Os checks anteriores ao merge da PR #4 também passaram no HEAD `99719d0d8a513cd759ec05c1151a5e6f35237e93`.
 
-### K.BA Runtime 0.5 — integrada
+### Estado por subsistema
 
-- A fundação do K.BA Runtime 0.5 foi integrada pelo PR #3 em `ffc2a66c4af48fb29129be7b899b60de9b7eafac`.
-- O código mantém crate separado do BA Core, host JSONL v2, cliente Python, rede/planner, leases e memória SQLite inicial.
-- CI no HEAD de PR `f9d607773ae1cb397d7f337872655dbfad6ddf53`: K.BA Runtime run 46787426391 e License Policy run 46787426413 — ambos success.
-- A memória SQLite inicial não substitui NeuralDNA, NeuralStem, BACKBONE ou o futuro Execution Ledger.
+- **BA Core:** substrato, telemetria Linux read-only, Self-Model, orçamento metabólico consultivo, regulação temporal e alostase. A validação física temporal no Zyphon ainda precisa ser repetida no snapshot composto.
+- **K.BA Runtime 0.5:** rede operacional, planner, execução por adaptadores registrados, leases lógicos, host JSONL v2, cliente Python e memória SQLite inicial.
+- **Bridge:** exige identidade cgroup, provider, clock domain, tick, frescor e sequência coerentes; troca snapshot/orçamento lógico atomicamente e preserva a rede cognitiva. Não cria providers nem executa enforcement físico.
+- **NeuralDNA, NeuralStem e BACKBONE:** permanecem pilares da arquitetura maior; não são substituídos pela memória SQLite inicial.
+- **Execution Ledger:** ainda não está integrado à `main`; deve persistir intenção/receipt e demonstrar recuperação após encerramento abrupto.
 
-### Bridge BA Core ↔ K.BA — implementado, aguardando revisão e merge
+### Gate C Runner 0.1 — em desenvolvimento
 
-- PR #4: https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/4
-- Branch: integration/ba-kba-resource-bridge-v0.1.
-- Base auditada: ffc2a66c4af48fb29129be7b899b60de9b7eafac.
-- Snapshot de código integralmente validado: 51176f57ee618af273c43ece01868abe516c9ecb.
-- O desenho da PR #125 upstream foi selecionado por contrato; a cadeia histórica de 116 commits não foi importada.
-- O Bridge exige current/hard/soft do mesmo provider, cgroup, clock domain e tick; aplica política explícita de frescor e sequência por métrica.
-- O coordenador mantém internamente epoch e sequence guard; falhas não confirmam guards nem alteram o orçamento/runtime.
-- A API pública usa ResourceRefreshInput; as rotinas de admissão de baixo nível são privadas.
-- O K.BA recebe substituição atômica de snapshot/budget lógico; rede cognitiva e executores permanecem intactos; lease managers mais permissivos que o novo budget são rejeitados.
-- Testes Bridge: 9/9 passaram, incluindo stale, sequência ausente/retry, identidade, replay, tick fora de ordem, Unbounded, atomicidade e leases.
-- CI Bridge Rust 1.75 (PR run 46791161916): success — format, Clippy e testes dos crates K.BA, BA Core e Bridge.
-- CI K.BA Runtime (PR run 46791161833): success — Rust 1.75, stable, Python client e cognitive memory.
-- License Policy (PR run 46791161822): success — GPL-3.0-only.
-- A main permanece em ffc2a66c4af48fb29129be7b899b60de9b7eafac; o PR está aberto e aguarda sua revisão. Não foi feito merge.
-- Executor físico, mmap, Gate C e persistência do guard em restart permanecem fora desta etapa. Nenhuma validação física foi executada nesta PR.
+- Branch: `phase/gate-c-runner-v0.1`.
+- Implementação proposta: runner systemd com `MemoryHigh=3G`, `MemoryMax=4G`, `MemorySwapMax=0`, alocação anônima mmap de 16 MiB, confirmação da cobrança em `memory.current`, liberação e verificação dos contadores OOM.
+- O runner não escreve diretamente em cgroupfs; pede ao systemd um escopo transitório e verifica os limites efetivos antes do teste.
+- Helpers de parsing, identidade do escopo e validação de limites têm testes de software dedicados.
+- **Estado físico:** pendente. Nenhuma execução do novo runner no Zyphon foi realizada nesta entrega.
 
 ### Limites conhecidos e próximos gates
 
-- O K.BA não coleta recursos físicos: recebe snapshots do chamador. A validação de origem, frescor, relógio, sequência e identidade de cgroup depende do Bridge.
-- O orçamento K.BA e os leases limitam admissão lógica; não aplicam quotas no kernel nem controlam CPU/GPU/NPU.
-- O host JSONL planeja e sincroniza estado; a execução de componentes requer adaptadores registrados no processo consumidor.
-- O armazenamento SQLite inicial guarda snapshots da rede cognitiva e metadados. Não é NeuralDNA, BACKBONE ou ledger durável de execução.
-- A janela de crash entre a mutação do host e o commit SQLite permanece pendente para o Ledger durável; idempotência limitada aos últimos 4096 feedbacks e `validation_ref` ainda não autenticado devem continuar explícitos.
-- Ordem: K.BA Runtime → Bridge → executor físico/Gate C no fork → Ledger durável e testes de restart → consolidação da evidência. Não importar a branch histórica completa nem criar um segundo provedor/relógio/memória.
+- Os orçamentos e leases do K.BA/Bridge são controles lógicos de admissão; não aplicam quotas no kernel nem controlam CPU/GPU/NPU.
+- O Bridge não coleta telemetria e não é executor físico.
+- O host JSONL planeja e sincroniza estado; execução real requer adaptadores registrados no processo consumidor.
+- A memória SQLite inicial do K.BA persiste snapshots de rede e metadados; não é o Execution Ledger, NeuralDNA, NeuralStem ou BACKBONE.
+- Os guards de epoch/sequência do Bridge são de memória de processo e exigem política explícita de restart; durabilidade ainda deve ser resolvida pelo Ledger.
+- Ordem de dependências: runner e prova Gate C no Zyphon → Ledger durável/recuperação → Guardian/Journal/leases integrados → ciclo adaptativo controlado.
 
-
-## 1. Estado da linha principal
+## 1. Histórico do snapshot de origem (não representa o estado atual do fork)
 
 - Branch padrão: `main`.
 - Commit de integração do BA Core: `2c5f95fe5fab9830b349a26497d27c0225832d30`; commits documentais posteriores sincronizaram o estado e o manifesto.
@@ -61,7 +52,7 @@ Esta seção é a referência operacional atual do fork `kaio2571/BA-Brain-Artif
 
 A atualização documental da `main` não importa código da antiga linha de integração AILocal/K.BA. A separação entre o substrato desenvolvimental BA e um eventual runtime operacional K.BA deve ser preservada.
 
-## 2. Linha de desenvolvimento BA Core
+## 2. Linha histórica de desenvolvimento BA Core na origem
 
 Branch mais avançada auditada:
 
@@ -82,7 +73,7 @@ A linha de desenvolvimento inclui:
 
 O feedback continua `AdvisoryOnly`. Não há mutação de cgroups, quotas, scheduler, firmware ou hardware.
 
-## 3. PRs e integração
+## 3. PRs históricas do repositório de origem
 
 A cadeia relevante auditada está aberta e em Draft:
 
@@ -145,71 +136,54 @@ Uma execução real em cgroup delegado com limites finitos continua pendente. N�
 
 ## 5. Licença, autoria e avisos
 
-A `main` agora identifica o projeto como Brain Artificial by Kaio no `LICENSE`. Foram adicionados `NOTICE.md`, `docs/LICENSING.md`, `docs/PROJECT_IP_REGISTER.md` e `THIRD_PARTY_NOTICES.md`, e o README aponta para esses registros.
-
-O identificador customizado `LicenseRef-AILocal-Universal-Proprietary` foi mantido intencionalmente por compatibilidade com os cabeçalhos SPDX já presentes no código e está alinhado entre `LICENSE`, `NOTICE.md` e o BA Core. Não representa relicenciamento de materiais de terceiros. A extração #61 não adiciona dependências Cargo externas.
+A linha atual deste fork utiliza GPL-3.0-only para materiais originais sob controle do titular, preservando a atribuição e os avisos do projeto. Dependências, modelos, pesos, datasets, ferramentas e demais conteúdos de terceiros continuam regidos pelos seus próprios termos. A CI pós-merge da política de licença passou no commit `941b837fa5a6859c9f1a171c4edf451e459d568d`.
 
 ## 6. Limites funcionais e achados de auditoria
 
-A implementação atual não demonstra:
+A integração atual ainda não demonstra:
 
-- um ciclo adaptativo contínuo e autônomo;
-- aprendizagem cumulativa de longo prazo ou memória autobiográfica;
-- integração global entre percepção corporal, Self-Model, memória, cognição e plasticidade;
-- criação e validação autônoma de novos módulos;
-- plasticidade estrutural autônoma;
-- integração universal com CPU, GPU, FPGA ou clusters;
+- enforcement geral de orçamento adaptativo sobre qualquer executor;
+- ciclo adaptativo contínuo integrado e seguro;
+- recuperação de todas as intenções/efeitos após encerramento abrupto;
+- memória episódica de longo prazo ou consolidação desenvolvimental;
+- promoção autônoma de módulos, plasticidade estrutural persistente ou linhagem NeuralDNA;
+- integração completa de NeuralDNA, NeuralStem e BACKBONE;
+- expansão universal para CPU/GPU/FPGA/múltiplos nós;
 - consciência subjetiva.
 
-O probe Linux é observacional. A chamada `step_with_resource_feedback` é uma integração explícita e testada, não um processo contínuo que coleta telemetria, decide e atua autonomamente.
+Os limites técnicos ativos são:
 
-Achados que precisam ser tratados antes de qualquer consumidor adaptativo contínuo:
+1. **Gate C:** a PR #4 integrou admissão lógica, não executor físico. O runner 0.1 está sendo preparado, mas a prova física no Zyphon permanece pendente.
+2. **Ledger:** K.BA tem memória SQLite para snapshots de rede e metadados, mas ainda precisa de ledger de intenção/receipt com transação durável e recuperação após crash.
+3. **Restart:** os guards de epoch/sequência do Bridge não sobrevivem por si próprios ao restart; a nova época da fonte deve ser confirmada externamente.
+4. **Relatório alostático:** o relatório preserva avaliação temporal do feedback, mas ainda precisamos demonstrar proveniência ponta a ponta no ciclo integrado e no histórico durável.
+5. **Ciclo operacional:** percepção, Self-Model, orçamento, alostase, planejamento, execução e feedback ainda precisam ser exercitados como uma única trajetória controlada.
 
-1. `freshness_limit_ms` é validado como campo não nulo/não zero, mas o contrato central ainda não calcula a idade real da observação em relação a um relógio compatível. O status `Stale` pode ser fornecido pelo provider, mas isso não equivale a uma política temporal central.
-2. Na base da PR #59, `CgroupMemoryBudget` e `AllostaticResourceFeedback` tinham campos públicos. A PR #60 restringiu a construção ao crate e expôs getters; a correção passou CI no HEAD `176afa...`, mas ainda não está integrada à `main`.
-3. Os providers Linux usam `Instant` com origens locais por provider e identificadores de clock domain constantes. Isso preserva ordem local durante a execução, mas o identificador não distingue explicitamente uma nova instância do processo; snapshots persistidos/reproduzidos entre reinícios não devem ser comparados como se compartilhassem a mesma época.
-4. `monotonic_ticks` é preenchido com `Duration::as_nanos()`, mas a unidade do tick não está formalizada no contrato. Alguns providers fixam `resolution_ns = Some(1)` sem medir a resolução real; outros deixam a resolução desconhecida.
-5. Os providers Linux observados deixam `freshness_limit_ms = None`. O contrato valida o campo quando presente, mas não possui ainda uma política central que calcule a idade real das observações.
-6. O relatório alostático registra mudanças de estado regional, mas ainda não preserva integralmente a origem, o instante, o estado e a política do feedback de recursos que influenciou a decisão.
-7. O mapeamento de observações ambientais para alvos regionais e a integração completa do ciclo adaptativo permanecem etapas distintas; não presumir que a integração do feedback de memória já constitui o organismo integrado.
-
-Os itens 3–7 são achados de auditoria remota do código e permanecem pendentes.
+A existência de CI verde comprova os contratos testados no commit indicado; não comprova comportamento físico no Zyphon nem autonomia operacional.
 
 ## 7. Próximo trabalho técnico
 
-A próxima dependência coerente é a regulação temporal e a integridade do caminho de feedback, não um novo simulador independente.
+A próxima etapa ativa é concluir o **Gate C Runner 0.1** e obter evidência física no Zyphon.
 
-Escopo recomendado:
+1. Revisar o diff do runner e a CI dos helpers de segurança.
+2. Integrar o runner após a revisão da PR.
+3. Executar primeiro o preflight read-only no Zyphon.
+4. Criar um escopo systemd transitório com MemoryHigh=3 GiB, MemoryMax=4 GiB e MemorySwapMax=0.
+5. Tocar 16 MiB de páginas anônimas, confirmar aumento de `memory.current`, liberar via `munmap` e verificar recuperação sem incremento de OOM.
+6. Registrar log, boot ID, kernel, cgroup, limites efetivos e SHA exato.
+7. Somente depois promover a etapa seguinte: Execution Ledger durável, intenção antes da mutação, receipt, migração de esquema e testes de recuperação após encerramento abrupto.
+8. Integrar Guardian/Journal/leases e, então, validar o primeiro ciclo adaptativo controlado.
 
-1. Formalizar unidade de tick, resolução medida, semântica de suspensão e identidade/época de cada clock domain.
-2. Avaliar um clock Linux compartilhado e de sistema para timestamps comparáveis entre providers, sem perder a proveniência de cada fonte.
-3. Usar `CLOCK_BOOTTIME` para frescor que deve incluir suspensão; avaliar `CLOCK_MONOTONIC` para duração de execução que não deve acumular o tempo suspenso. `CLOCK_MONOTONIC_RAW` deve ficar reservado a medições que exijam tempo bruto sem ajustes de frequência. RTC permanece horário civil, não base de duração. Ver [Linux clock_gettime(2)](https://www.man7.org/linux/man-pages/man2/clock_gettime.2.html).
-4. Calcular frescor, monotonicidade, sequência e validade temporal; rejeitar replay, regressões, timestamps futuros e amostras expiradas.
-5. Definir políticas explícitas de frescor por métrica/provider; ausência de limite não deve significar frescor ilimitado.
-6. Preservar proveniência, instante, estado e política no relatório de cada decisão alostática.
-7. Testar histerese, persistência, recuperação gradual, suspensão/retomada e falha de provider.
-8. Validar um ciclo integrado controlado: telemetria → Self-Model → orçamento → feedback → alostase → relatório, inicialmente sem execução contínua ou enforcement.
-
-O benchmark deve ser infraestrutura de validação dentro dos módulos e testes BA Core. Não deve se tornar um subsistema concorrente nem deslocar o foco do organismo.
+Em paralelo, contratos e documentação de NeuralDNA, NeuralStem e BACKBONE podem avançar sem alegar implementação ou validação física. Não criar providers, relógios ou memórias duplicadas.
 
 ## 8. Regra de atualização
 
 Após cada entrega, registrar branch e SHA exatos, arquivos alterados, testes realmente executados, workflows, resultados, limitações, estado das PRs e próximo passo. A PR #61 está merged; o próximo passo é concluir a CI pós-merge e iniciar Phase 5.3 — Temporal Resource Regulation sobre a base consolidada. Distinguir sempre CI, teste sintético, replay, experimento no host e capacidade operacional integrada.
 
 
-## Atualização de integração — Bridge BA Core ↔ K.BA (2026-12-02)
+## Atualização de continuidade — Gate C Runner 0.1 (2026-12-02)
 
-A etapa está isolada no PR de integração da branch `integration/ba-kba-resource-bridge-v0.1`. O trabalho seleciona somente a fronteira de admissão de recursos da proposta upstream #125; não importa PRs empilhadas, executor físico nem o runner de Gate C.
+A Bridge BA Core ↔ K.BA está integrada na `main` pelo PR #4, commit `941b837fa5a6859c9f1a171c4edf451e459d568d`. A CI pós-merge do Bridge, K.BA Runtime e License Policy passou 3/3 nesse SHA.
 
-### Critérios verificáveis
-- Evidências `CgroupMemoryCurrent`, `CgroupMemoryLimit` e `CgroupMemoryHigh` devem ser da mesma identidade/provider/clock domain/tick.
-- A derivação usa `advisory_cgroup_memory_budget_with_temporal_sequence` com referência e política de frescor explícitas.
-- As três observações devem estar Fresh e sequenciadas; legacy budget sem qualificação temporal é rejeitado.
-- Só a dimensão RAM de um budget de trabalho opcional pode ser reduzida; o ResourceSnapshot e outras dimensões são preservados.
-- O runtime troca snapshot/budget atomicamente e rejeita lease manager maior que o novo budget.
-- Falha ou replay não avança os guards nem altera o estado instalado.
+A branch `phase/gate-c-runner-v0.1` desenvolve um runner limitado de cgroup v2. A implementação de software não será tratada como aprovação do Gate C: execução no Zyphon e inspeção do log permanecem pendentes.
 
-### Evidências
-- Base auditada: `ffc2a66c4af48fb29129be7b899b60de9b7eafac`.
-- CI Bridge/K.BA/BA Core e License Policy: pendente de execução no HEAD final.
-- Nenhuma validação física foi executada nesta etapa.
