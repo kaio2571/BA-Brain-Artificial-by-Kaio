@@ -275,7 +275,11 @@ impl ExecutionLeaseManager {
             max_active: self.inner.max_active,
             max_waiters: self.inner.max_waiters,
             expired: state.leases.values().filter(|lease| lease.expired).count(),
-            cancelled: state.leases.values().filter(|lease| lease.cancelled).count(),
+            cancelled: state
+                .leases
+                .values()
+                .filter(|lease| lease.cancelled)
+                .count(),
         })
     }
 
@@ -393,11 +397,26 @@ fn release_lease(state: &mut LeaseState, lease_id: u64) -> bool {
         return false;
     };
     state.reserved = ResourceVector {
-        cpu_millis: state.reserved.cpu_millis.saturating_sub(record.cost.cpu_millis),
-        ram_bytes: state.reserved.ram_bytes.saturating_sub(record.cost.ram_bytes),
-        gpu_millis: state.reserved.gpu_millis.saturating_sub(record.cost.gpu_millis),
-        vram_bytes: state.reserved.vram_bytes.saturating_sub(record.cost.vram_bytes),
-        npu_units: state.reserved.npu_units.saturating_sub(record.cost.npu_units),
+        cpu_millis: state
+            .reserved
+            .cpu_millis
+            .saturating_sub(record.cost.cpu_millis),
+        ram_bytes: state
+            .reserved
+            .ram_bytes
+            .saturating_sub(record.cost.ram_bytes),
+        gpu_millis: state
+            .reserved
+            .gpu_millis
+            .saturating_sub(record.cost.gpu_millis),
+        vram_bytes: state
+            .reserved
+            .vram_bytes
+            .saturating_sub(record.cost.vram_bytes),
+        npu_units: state
+            .reserved
+            .npu_units
+            .saturating_sub(record.cost.npu_units),
     };
     state.active = state.active.saturating_sub(1);
     true
@@ -475,7 +494,6 @@ impl Drop for ExecutionLease {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -538,7 +556,10 @@ mod tests {
             .acquire_with_ttl(cost(), Duration::from_millis(1), &control)
             .unwrap();
         std::thread::sleep(Duration::from_millis(5));
-        assert_eq!(expired.renew(Duration::from_secs(1)), Err(LeaseError::LeaseExpired));
+        assert_eq!(
+            expired.renew(Duration::from_secs(1)),
+            Err(LeaseError::LeaseExpired)
+        );
         assert_eq!(manager.snapshot().unwrap().active, 1);
         drop(expired);
         let next = manager.acquire(cost(), &control).unwrap();
