@@ -400,10 +400,7 @@ fn inconsistent_temporal_report_aggregates_are_rejected_in_shadow_mode() {
     unreported_provider.provider_evidence.observations[0]
         .observation
         .provider_id = "unreported-provider".to_owned();
-    let receipt = evaluate(
-        &unreported_provider,
-        "shadow-cycle-unreported-provider-001",
-    );
+    let receipt = evaluate(&unreported_provider, "shadow-cycle-unreported-provider-001");
     assert!(!receipt.accepted_for_shadow_comparison);
     assert_eq!(receipt.reason, "provider_report_inconsistent");
 
