@@ -888,7 +888,7 @@ fn canonical_intent(intent: &ExecutionIntent) -> Result<String, ExecutionLedgerE
 fn canonical_receipt(receipt: &ExecutionReceipt) -> Result<String, ExecutionLedgerError> {
     validate_identifier(&receipt.result_code, "result_code", 64)?;
     validate_metadata(&receipt.metadata, "receipt.metadata")?;
-    let counts_are_valid = match receipt.outcome {
+    let counts_are_valid = match &receipt.outcome {
         ReceiptOutcome::Succeeded => {
             receipt.succeeded_count == receipt.selected_count && receipt.failed_count == 0
         }
