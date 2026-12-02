@@ -7,6 +7,7 @@ on:
     branches:
       - main
       - integration/ba-kba-resource-bridge-v0.1
+      - 'feat/**'
     paths:
       - "ba-kba-bridge/**"
       - "ba_core/**"

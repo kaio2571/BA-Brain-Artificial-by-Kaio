@@ -24,7 +24,8 @@ pub use execution_control::{
 };
 pub use execution_ledger::{
     ExecutionIntent, ExecutionLedger, ExecutionLedgerError, ExecutionLedgerEvent,
-    ExecutionLedgerEventPayload, ExecutionReceipt, LedgerOperation, LedgerStatus, ReceiptOutcome,
+    ExecutionLedgerEventPayload, ExecutionReceipt, LedgerEventsPage, LedgerOperation, LedgerStatus,
+    ReceiptOutcome, RecoveryQueueCursor, RecoveryQueuePage, MAX_LEDGER_PAGE_SIZE,
 };
 pub use executor::{ComponentExecutor, ExecutorRegistry};
 pub use host::{

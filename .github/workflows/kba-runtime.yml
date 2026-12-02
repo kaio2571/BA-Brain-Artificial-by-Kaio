@@ -7,6 +7,7 @@ on:
     branches:
       - main
       - integration/kba-runtime-foundation-v0.5
+      - 'feat/**'
     paths:
       - "kba/**"
       - "scripts/ba_validation_suite.sh"

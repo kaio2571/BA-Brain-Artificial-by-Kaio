@@ -30,6 +30,12 @@ impl TestDirectory {
             std::process::id()
         ));
         fs::create_dir_all(&path).expect("create test directory");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o700))
+                .expect("restrict test directory permissions");
+        }
         Self(path)
     }
 
@@ -419,4 +425,145 @@ fn runtime_commits_intent_before_adapter_and_blocks_duplicate_execution() {
     let serialized = serde_json::to_string(&ledger.list_events().unwrap()).unwrap();
     assert!(!serialized.contains("must-not-be-persisted"));
     ledger.verify_integrity().unwrap();
+}
+
+#[test]
+fn ledger_recovery_queue_pages_are_bounded_and_use_a_stable_cursor() {
+    let directory = TestDirectory::new();
+    let mut ledger = ExecutionLedger::open(directory.database()).unwrap();
+
+    ledger.prepare(&sample_intent("page-op-a")).unwrap();
+    ledger.prepare(&sample_intent("page-op-b")).unwrap();
+    ledger.prepare(&sample_intent("page-op-c")).unwrap();
+
+    let first = ledger.list_recovery_queue_page(None, 1).unwrap();
+    assert_eq!(first.operations.len(), 1);
+    let cursor = first.next_cursor.expect("more recovery items");
+
+    let second = ledger.list_recovery_queue_page(Some(&cursor), 1).unwrap();
+    assert_eq!(second.operations.len(), 1);
+    let second_cursor = second.next_cursor.expect("last recovery item remains");
+
+    let third = ledger
+        .list_recovery_queue_page(Some(&second_cursor), 1)
+        .unwrap();
+    assert_eq!(third.operations.len(), 1);
+    assert!(third.next_cursor.is_none());
+
+    let ordered_keys = [
+        (
+            first.operations[0].created_at_unix_ms,
+            first.operations[0].intent.operation_id.as_str(),
+        ),
+        (
+            second.operations[0].created_at_unix_ms,
+            second.operations[0].intent.operation_id.as_str(),
+        ),
+        (
+            third.operations[0].created_at_unix_ms,
+            third.operations[0].intent.operation_id.as_str(),
+        ),
+    ];
+    assert!(ordered_keys[0] < ordered_keys[1]);
+    assert!(ordered_keys[1] < ordered_keys[2]);
+    let ids = ordered_keys
+        .iter()
+        .map(|(_, operation_id)| *operation_id)
+        .collect::<BTreeSet<_>>();
+    assert_eq!(ids, BTreeSet::from(["page-op-a", "page-op-b", "page-op-c"]));
+    assert!(ledger.list_recovery_queue_page(None, 0).is_err());
+    assert!(ledger
+        .list_recovery_queue_page(None, kba_cognitive_runtime::MAX_LEDGER_PAGE_SIZE + 1)
+        .is_err());
+}
+
+#[test]
+fn ledger_event_pages_advance_without_duplicates_and_reject_invalid_cursors() {
+    let directory = TestDirectory::new();
+    let mut ledger = ExecutionLedger::open(directory.database()).unwrap();
+    ledger.prepare(&sample_intent("event-page-op")).unwrap();
+    ledger.start("event-page-op").unwrap();
+    ledger.complete("event-page-op", &sample_receipt()).unwrap();
+
+    let first = ledger.list_events_page(0, 2).unwrap();
+    assert_eq!(first.events.len(), 2);
+    assert_eq!(first.events[0].sequence, 1);
+    assert_eq!(first.events[1].sequence, 2);
+    let cursor = first.next_after_sequence.expect("third event remains");
+
+    let second = ledger.list_events_page(cursor, 2).unwrap();
+    assert_eq!(second.events.len(), 1);
+    assert_eq!(second.events[0].sequence, 3);
+    assert!(second.next_after_sequence.is_none());
+
+    assert!(ledger.list_events_page(-1, 10).is_err());
+    assert!(ledger
+        .list_events_page(0, kba_cognitive_runtime::MAX_LEDGER_PAGE_SIZE + 1)
+        .is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn ledger_rejects_shared_parent_without_changing_its_permissions() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let directory = TestDirectory::new();
+    fs::set_permissions(&directory.0, fs::Permissions::from_mode(0o755)).unwrap();
+    let before = fs::metadata(&directory.0).unwrap().permissions().mode() & 0o777;
+
+    let error = ExecutionLedger::open(directory.database())
+        .err()
+        .expect("shared directory must be rejected");
+
+    let after = fs::metadata(&directory.0).unwrap().permissions().mode() & 0o777;
+    assert_eq!(before, 0o755);
+    assert_eq!(after, before);
+    assert!(error.to_string().contains("permissões Unix 0700"));
+}
+
+#[cfg(unix)]
+#[test]
+fn ledger_creates_a_missing_final_directory_with_private_permissions() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let root = TestDirectory::new();
+    let private_directory = root.0.join("new-private-ledger");
+    let database = private_directory.join("execution-ledger.sqlite3");
+
+    let ledger = ExecutionLedger::open(database).unwrap();
+    let mode = fs::metadata(&private_directory)
+        .unwrap()
+        .permissions()
+        .mode()
+        & 0o777;
+
+    assert_eq!(mode, 0o700);
+    ledger.verify_integrity().unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn ledger_rejects_symlink_database_without_mutating_target_file() {
+    use std::os::unix::fs::{symlink, PermissionsExt};
+
+    let directory = TestDirectory::new();
+    let target = directory.0.join("existing-target.sqlite3");
+    let database = directory.0.join("ledger-link.sqlite3");
+    fs::write(&target, b"existing user file").unwrap();
+    fs::set_permissions(&target, fs::Permissions::from_mode(0o644)).unwrap();
+    symlink(&target, &database).unwrap();
+
+    let original_contents = fs::read(&target).unwrap();
+    let original_mode = fs::metadata(&target).unwrap().permissions().mode() & 0o777;
+
+    let error = ExecutionLedger::open(&database)
+        .err()
+        .expect("symlink database path must be rejected");
+
+    assert!(error.to_string().contains("sem symlink"));
+    assert_eq!(fs::read(&target).unwrap(), original_contents);
+    assert_eq!(
+        fs::metadata(&target).unwrap().permissions().mode() & 0o777,
+        original_mode
+    );
 }

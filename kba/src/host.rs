@@ -3,11 +3,13 @@
 
 use crate::{
     plan_with_executor_ids, AdaptiveCognitiveNetwork, CognitiveFeedback, CognitiveRequest,
-    ComponentId, ResourceBudget, ResourceSnapshot, CONTRACT_SCHEMA_VERSION,
+    ComponentId, ExecutionLedger, ExecutionLedgerError, RecoveryQueueCursor, ResourceBudget,
+    ResourceSnapshot, CONTRACT_SCHEMA_VERSION, MAX_LEDGER_PAGE_SIZE,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
+use std::path::Path;
 
 pub const HOST_PROTOCOL_VERSION: u16 = 2;
 pub const MAX_REQUEST_BYTES: usize = 4 * 1024 * 1024;
@@ -79,6 +81,18 @@ pub enum HostCommand {
         learning_rate: f32,
     },
     Inspect,
+    LedgerGetOperation {
+        operation_id: String,
+    },
+    LedgerRecoveryQueue {
+        after: Option<RecoveryQueueCursor>,
+        limit: Option<u16>,
+    },
+    LedgerListEvents {
+        after_sequence: Option<i64>,
+        limit: Option<u16>,
+    },
+    LedgerVerifyIntegrity,
     Shutdown,
 }
 
@@ -94,6 +108,17 @@ impl HostError {
             code: code.into(),
             message: message.into(),
         }
+    }
+
+    fn from_ledger(error: ExecutionLedgerError) -> Self {
+        let code = match &error {
+            ExecutionLedgerError::NotFound(_) => "ledger_operation_not_found",
+            ExecutionLedgerError::Corrupt(_) => "ledger_integrity_failed",
+            ExecutionLedgerError::InvalidField(_) => "ledger_invalid_query",
+            ExecutionLedgerError::Sqlite(_) => "ledger_store_error",
+            _ => "ledger_query_failed",
+        };
+        Self::new(code, error.to_string())
     }
 }
 
@@ -130,13 +155,47 @@ impl HostResponse {
     }
 }
 
+fn valid_operation_id(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 128
+        && value.is_ascii()
+        && value.chars().all(|character| {
+            character.is_ascii_alphanumeric() || matches!(character, '-' | '_' | '.' | ':')
+        })
+}
+
 #[derive(Default)]
 pub struct RuntimeHost {
     state: Option<HostState>,
     restored_learning: Option<AdaptiveCognitiveNetwork>,
+    execution_ledger: Option<ExecutionLedger>,
+    recovered_interrupted_on_startup: usize,
 }
 
 impl RuntimeHost {
+    /// Open an explicitly configured Ledger and recover interrupted executions
+    /// conservatively while holding its exclusive process lock.
+    pub fn with_execution_ledger(path: impl AsRef<Path>) -> Result<Self, HostError> {
+        let path = path.as_ref();
+        if !path.is_absolute() {
+            return Err(HostError::new(
+                "invalid_ledger_path",
+                "KBA_EXECUTION_LEDGER_PATH precisa ser um caminho absoluto.",
+            ));
+        }
+        let mut ledger = ExecutionLedger::open(path)
+            .map_err(|error| HostError::new("ledger_open_failed", error.to_string()))?;
+        let recovered_interrupted_on_startup = ledger
+            .recover_interrupted()
+            .map_err(|error| HostError::new("ledger_recovery_failed", error.to_string()))?;
+
+        Ok(Self {
+            execution_ledger: Some(ledger),
+            recovered_interrupted_on_startup,
+            ..Self::default()
+        })
+    }
+
     pub fn process_line(&mut self, line: &str) -> (HostResponse, bool) {
         if line.len() > MAX_REQUEST_BYTES {
             return (
@@ -203,7 +262,9 @@ impl RuntimeHost {
                         "service": "kba-cognitive-runtime",
                         "version": env!("CARGO_PKG_VERSION"),
                         "protocol_version": HOST_PROTOCOL_VERSION,
-                        "contract_schema_version": CONTRACT_SCHEMA_VERSION
+                        "contract_schema_version": CONTRACT_SCHEMA_VERSION,
+                        "execution_ledger_configured": self.execution_ledger.is_some(),
+                        "recovered_interrupted_on_startup": self.recovered_interrupted_on_startup
                     }),
                 ),
                 false,
@@ -395,6 +456,171 @@ impl RuntimeHost {
                     "available_targets": state.resources.available_targets
                 });
                 (HostResponse::success(request_id, result), false)
+            }
+            HostCommand::LedgerGetOperation { operation_id } => {
+                if !valid_operation_id(&operation_id) {
+                    return (
+                        HostResponse::failure(
+                            request_id,
+                            HostError::new("ledger_invalid_query", "operation_id inválido."),
+                        ),
+                        false,
+                    );
+                }
+                let Some(ledger) = self.execution_ledger.as_ref() else {
+                    return (
+                        HostResponse::failure(
+                            request_id,
+                            HostError::new(
+                                "ledger_not_configured",
+                                "Configure KBA_EXECUTION_LEDGER_PATH para consultar o Ledger.",
+                            ),
+                        ),
+                        false,
+                    );
+                };
+                match ledger.get_operation(&operation_id) {
+                    Ok(Some(operation)) => match serde_json::to_value(operation) {
+                        Ok(operation) => (
+                            HostResponse::success(request_id, json!({"operation": operation})),
+                            false,
+                        ),
+                        Err(error) => (
+                            HostResponse::failure(
+                                request_id,
+                                HostError::new("ledger_serialization_failed", error.to_string()),
+                            ),
+                            false,
+                        ),
+                    },
+                    Ok(None) => (
+                        HostResponse::failure(
+                            request_id,
+                            HostError::new(
+                                "ledger_operation_not_found",
+                                "Operação não encontrada no Ledger.",
+                            ),
+                        ),
+                        false,
+                    ),
+                    Err(error) => (
+                        HostResponse::failure(request_id, HostError::from_ledger(error)),
+                        false,
+                    ),
+                }
+            }
+            HostCommand::LedgerRecoveryQueue { after, limit } => {
+                let Some(ledger) = self.execution_ledger.as_ref() else {
+                    return (
+                        HostResponse::failure(
+                            request_id,
+                            HostError::new(
+                                "ledger_not_configured",
+                                "Configure KBA_EXECUTION_LEDGER_PATH para consultar o Ledger.",
+                            ),
+                        ),
+                        false,
+                    );
+                };
+                let limit = limit.unwrap_or(50) as usize;
+                if limit == 0 || limit > MAX_LEDGER_PAGE_SIZE {
+                    return (
+                        HostResponse::failure(
+                            request_id,
+                            HostError::new(
+                                "ledger_invalid_query",
+                                format!("limit precisa estar entre 1 e {MAX_LEDGER_PAGE_SIZE}."),
+                            ),
+                        ),
+                        false,
+                    );
+                }
+                match ledger.list_recovery_queue_page(after.as_ref(), limit) {
+                    Ok(page) => match serde_json::to_value(page) {
+                        Ok(page) => (HostResponse::success(request_id, page), false),
+                        Err(error) => (
+                            HostResponse::failure(
+                                request_id,
+                                HostError::new("ledger_serialization_failed", error.to_string()),
+                            ),
+                            false,
+                        ),
+                    },
+                    Err(error) => (
+                        HostResponse::failure(request_id, HostError::from_ledger(error)),
+                        false,
+                    ),
+                }
+            }
+            HostCommand::LedgerListEvents {
+                after_sequence,
+                limit,
+            } => {
+                let Some(ledger) = self.execution_ledger.as_ref() else {
+                    return (
+                        HostResponse::failure(
+                            request_id,
+                            HostError::new(
+                                "ledger_not_configured",
+                                "Configure KBA_EXECUTION_LEDGER_PATH para consultar o Ledger.",
+                            ),
+                        ),
+                        false,
+                    );
+                };
+                let limit = limit.unwrap_or(50) as usize;
+                if limit == 0 || limit > MAX_LEDGER_PAGE_SIZE {
+                    return (
+                        HostResponse::failure(
+                            request_id,
+                            HostError::new(
+                                "ledger_invalid_query",
+                                format!("limit precisa estar entre 1 e {MAX_LEDGER_PAGE_SIZE}."),
+                            ),
+                        ),
+                        false,
+                    );
+                }
+                match ledger.list_events_page(after_sequence.unwrap_or(0), limit) {
+                    Ok(page) => match serde_json::to_value(page) {
+                        Ok(page) => (HostResponse::success(request_id, page), false),
+                        Err(error) => (
+                            HostResponse::failure(
+                                request_id,
+                                HostError::new("ledger_serialization_failed", error.to_string()),
+                            ),
+                            false,
+                        ),
+                    },
+                    Err(error) => (
+                        HostResponse::failure(request_id, HostError::from_ledger(error)),
+                        false,
+                    ),
+                }
+            }
+            HostCommand::LedgerVerifyIntegrity => {
+                let Some(ledger) = self.execution_ledger.as_ref() else {
+                    return (
+                        HostResponse::failure(
+                            request_id,
+                            HostError::new(
+                                "ledger_not_configured",
+                                "Configure KBA_EXECUTION_LEDGER_PATH para consultar o Ledger.",
+                            ),
+                        ),
+                        false,
+                    );
+                };
+                match ledger.verify_integrity() {
+                    Ok(()) => (
+                        HostResponse::success(request_id, json!({"integrity": "verified"})),
+                        false,
+                    ),
+                    Err(error) => (
+                        HostResponse::failure(request_id, HostError::from_ledger(error)),
+                        false,
+                    ),
+                }
             }
             HostCommand::Shutdown => (
                 HostResponse::success(request_id, json!({"shutdown": true})),
