@@ -246,7 +246,7 @@ impl CognitiveRuntime {
         } else {
             ReceiptOutcome::Failed
         };
-        let result_code = match outcome {
+        let result_code = match &outcome {
             ReceiptOutcome::Succeeded => "execution_completed",
             ReceiptOutcome::Partial => "execution_partial",
             ReceiptOutcome::Failed => "execution_failed",
