@@ -29,9 +29,9 @@ pub enum MemoryAdmissionError {
     HardLimitUnavailable(CgroupBudgetUnavailableReason),
     SoftPressureUnavailable(CgroupBudgetUnavailableReason),
     InvalidExpectedCgroupIdentity,
-    CgroupIdentityMismatch { expected: String, actual: String },
+    CgroupIdentityMismatch {\n        expected: String,\n        actual: String,\n    },
     UnsupportedEnforcementMode,
-    TemporalEvidenceUnqualified { assessment: CgroupBudgetTemporalAssessment },
+    TemporalEvidenceUnqualified {\n        assessment: CgroupBudgetTemporalAssessment,\n    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
