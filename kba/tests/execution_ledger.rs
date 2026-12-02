@@ -11,9 +11,8 @@ use kba_cognitive_runtime::{
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -208,16 +207,16 @@ fn crash_child_process_helper() {
     let Ok(database) = std::env::var("KBA_LEDGER_CRASH_DB") else {
         return;
     };
+    let ready_file = std::env::var("KBA_LEDGER_CRASH_READY").unwrap();
     let mut ledger = ExecutionLedger::open(database).unwrap();
     ledger
         .prepare(&sample_intent("crash-operation-001"))
         .unwrap();
     ledger.start("crash-operation-001").unwrap();
 
-    // Signal the parent only after both durable commits. The parent then
+    // The marker is written only after both SQLite commits. The parent then
     // forcibly terminates this helper to simulate an abrupt host-process death.
-    println!("LEDGER_READY");
-    std::io::stdout().flush().unwrap();
+    fs::write(ready_file, b"ready").unwrap();
     std::thread::park();
 }
 
@@ -225,19 +224,37 @@ fn crash_child_process_helper() {
 fn restart_marks_interrupted_execution_uncertain_without_replaying_it() {
     let directory = TestDirectory::new();
     let database = directory.database();
+    let ready_file = directory.0.join("child-ready");
     let mut child = Command::new(std::env::current_exe().unwrap())
         .arg("--exact")
         .arg("crash_child_process_helper")
         .arg("--nocapture")
         .env("KBA_LEDGER_CRASH_DB", &database)
-        .stdout(Stdio::piped())
+        .env("KBA_LEDGER_CRASH_READY", &ready_file)
         .spawn()
         .unwrap();
-    let child_stdout = child.stdout.take().expect("child stdout is piped");
-    let mut reader = BufReader::new(child_stdout);
-    let mut ready = String::new();
-    reader.read_line(&mut ready).unwrap();
-    assert_eq!(ready.trim(), "LEDGER_READY");
+
+    let mut child_running = true;
+    let mut ready = false;
+    for _ in 0..500 {
+        if ready_file.exists() {
+            ready = true;
+            break;
+        }
+        if child.try_wait().unwrap().is_some() {
+            child_running = false;
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    if !ready {
+        if child_running {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+        panic!("subprocess did not commit intent/start within the bounded wait");
+    }
+
     child.kill().unwrap();
     let status = child.wait().unwrap();
     assert!(
