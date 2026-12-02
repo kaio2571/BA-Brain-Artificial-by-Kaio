@@ -232,6 +232,8 @@ impl ExecutionLedger {
         let mut lock_name = path.as_os_str().to_os_string();
         lock_name.push(".lock");
         let lock_path = PathBuf::from(lock_name);
+        validate_ledger_file_path(&path)?;
+        validate_ledger_file_path(&lock_path)?;
         let lock_file = OpenOptions::new()
             .create(true)
             .truncate(false)
@@ -1162,6 +1164,30 @@ fn ensure_private_ledger_directory(path: &Path) -> Result<(), ExecutionLedgerErr
                 Err(error) => Err(ExecutionLedgerError::Sqlite(error.to_string())),
             }
         }
+        Err(error) => Err(ExecutionLedgerError::Sqlite(error.to_string())),
+    }
+}
+
+fn validate_ledger_file_path(path: &Path) -> Result<(), ExecutionLedgerError> {
+    match fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.file_type().is_file() => {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::MetadataExt;
+                if metadata.nlink() != 1 {
+                    return Err(ExecutionLedgerError::Sqlite(format!(
+                        "Arquivo do Ledger não pode possuir hard links: {}",
+                        path.display()
+                    )));
+                }
+            }
+            Ok(())
+        }
+        Ok(_) => Err(ExecutionLedgerError::Sqlite(format!(
+            "Caminho do Ledger precisa ser arquivo regular, sem symlink: {}",
+            path.display()
+        ))),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(error) => Err(ExecutionLedgerError::Sqlite(error.to_string())),
     }
 }
