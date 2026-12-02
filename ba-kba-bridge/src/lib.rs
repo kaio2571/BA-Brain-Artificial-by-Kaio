@@ -322,9 +322,9 @@ pub fn record_shadow_adaptive_cycle(
 ) -> Result<ShadowAdaptiveCycleReceipt, ShadowAdaptiveCycleError> {
     if cycle_id.is_empty()
         || cycle_id.len() > 128
-        || !cycle_id
-            .chars()
-            .all(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '_' | '.' | ':'))
+        || !cycle_id.chars().all(|character| {
+            character.is_ascii_alphanumeric() || matches!(character, '-' | '_' | '.' | ':')
+        })
     {
         return Err(ShadowAdaptiveCycleError::InvalidCycleId);
     }
@@ -377,8 +377,8 @@ pub fn record_shadow_adaptive_cycle(
         && report.cycle.sequenced_observation_count >= qualified_observation_count
         && report.cycle.sequenced_observation_count <= observation_count;
     let reported_cycle_rate = report.cycle.resource_feedback.adaptation_rate_scale();
-    let cycle_rate_consistent = reported_cycle_rate.is_finite()
-        && reported_cycle_rate.to_bits() == scale.to_bits();
+    let cycle_rate_consistent =
+        reported_cycle_rate.is_finite() && reported_cycle_rate.to_bits() == scale.to_bits();
     let provider_evidence_qualified = provider_report_consistent
         && observation_count > 0
         && qualified_observation_count == observation_count;
