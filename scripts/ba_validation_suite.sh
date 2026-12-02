@@ -11,6 +11,7 @@ mode="host"
 gate_c="false"
 gate_c_manager="user"
 toolchain="${BA_RUST_TOOLCHAIN:-1.75.0}"
+python_bin="${BA_PYTHON:-}"
 
 usage() {
     cat <<'USAGE'
@@ -35,6 +36,7 @@ Padrão:
 
 Variáveis:
   BA_RUST_TOOLCHAIN  toolchain Rust usado para os crates BA Core/K.BA/Bridge.
+  BA_PYTHON          interpretador Python; por padrão usa .venv/bin/python se existir.
 USAGE
 }
 
@@ -104,9 +106,16 @@ printf 'rust toolchain: %s\n' "$toolchain"
 printf 'log: %s\n' "$log_file"
 
 command -v rustup >/dev/null 2>&1 || { echo "ERROR: rustup não encontrado."; exit 2; }
-command -v python3 >/dev/null 2>&1 || { echo "ERROR: python3 não encontrado."; exit 2; }
-python3 -m pytest --version >/dev/null 2>&1 || {
-    echo "ERROR: pytest não encontrado. Instale no ambiente Python usado: python3 -m pip install pytest."
+if [[ -z "$python_bin" ]]; then
+    if [[ -x "$repo_root/.venv/bin/python" ]]; then
+        python_bin="$repo_root/.venv/bin/python"
+    else
+        python_bin="$(command -v python3 || true)"
+    fi
+fi
+[[ -n "$python_bin" && -x "$python_bin" ]] || { echo "ERROR: interpretador Python não encontrado."; exit 2; }
+"$python_bin" -m pytest --version >/dev/null 2>&1 || {
+    echo "ERROR: pytest não encontrado em $python_bin. Instale com: $python_bin -m pip install pytest."
     exit 2
 }
 
@@ -130,8 +139,8 @@ run_step "Rust ${toolchain} — Bridge formatting" rustup run "$toolchain" cargo
 run_step "Rust ${toolchain} — Bridge Clippy" rustup run "$toolchain" cargo clippy --manifest-path ba-kba-bridge/Cargo.toml --all-targets --all-features -- -D warnings
 run_step "Rust ${toolchain} — Bridge tests" rustup run "$toolchain" cargo test --manifest-path ba-kba-bridge/Cargo.toml --all-targets
 
-run_step "Python — K.BA memory and client tests" python3 -m pytest -q tests/unit/test_kba_memory.py tests/unit/test_kba_runtime_client.py
-run_step "Python — Gate C runner safety tests" python3 -m unittest discover -s tests/unit -p 'test_ba_gate_c_runner.py' -v
+run_step "Python — K.BA memory and client tests" "$python_bin" -m pytest -q tests/unit/test_kba_memory.py tests/unit/test_kba_runtime_client.py
+run_step "Python — Gate C runner safety tests" "$python_bin" -m unittest discover -s tests/unit -p 'test_ba_gate_c_runner.py' -v
 run_step "Shell — Gate C runner syntax" bash -n scripts/ba_gate_c_runner.sh
 run_step "Shell — validation suite syntax" bash -n scripts/ba_validation_suite.sh
 run_step "License — GPL-3.0-only" bash scripts/check-license-policy.sh
