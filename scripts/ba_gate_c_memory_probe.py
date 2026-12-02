@@ -5,7 +5,7 @@
 
 Library functions raise typed exceptions for their callers to handle. Only the
 CLI boundary formats an error; the Python runtime preserves a failing process
-status for shell runners and CI without a direct sys.exit/SystemExit call.
+status for shell runners and CI without an explicit process-termination call.
 """
 from __future__ import annotations
 
