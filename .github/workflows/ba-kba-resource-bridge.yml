@@ -72,5 +72,7 @@ jobs:
       # Exercises syntax and fail-closed helper contracts only; no physical host probe runs in CI.
       - name: Check Gate C runner shell syntax
         run: bash -n scripts/ba_gate_c_runner.sh
+      - name: Check unified validation suite shell syntax
+        run: bash -n scripts/ba_validation_suite.sh
       - name: Test Gate C runner safety contracts
         run: python3 -m unittest discover -s tests/unit -p 'test_ba_gate_c_runner.py' -v
