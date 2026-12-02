@@ -741,7 +741,6 @@ fn host_fails_closed_when_another_process_owns_the_configured_ledger() {
     fs::remove_dir_all(&directory).unwrap();
 }
 
-
 #[cfg(unix)]
 #[test]
 fn host_rejects_shared_ledger_parent_without_changing_its_permissions() {
