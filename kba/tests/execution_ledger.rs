@@ -5,8 +5,8 @@ use kba_cognitive_runtime::{
     AdaptiveCognitiveNetwork, CognitiveCapability, CognitiveConnection, CognitiveRequest,
     CognitiveRuntime, ComponentExecutor, ComponentId, ConnectionKind, ExecutionControl,
     ExecutionIntent, ExecutionLedger, ExecutionReceipt, ExecutionTarget, ExecutorRegistry,
-    LedgerStatus, NeuralComponent, NeuralComponentKind, ReceiptOutcome, ResourceBudget,
-    ResourceSnapshot, ResourceVector, CONTRACT_SCHEMA_VERSION,
+    LedgerStatus, NetworkNode, NeuralComponent, NeuralComponentKind, ReceiptOutcome,
+    ResourceBudget, ResourceSnapshot, ResourceVector, CONTRACT_SCHEMA_VERSION,
 };
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
