@@ -274,4 +274,4 @@ O runner cria um escopo systemd transitório com `MemoryHigh=3G`, `MemoryMax=4G`
 
 **Situação:** preflight e execução física aprovados no Zyphon no commit `e7145e6ba65e3a0ee7d2ff98376cc5b48cf2afd4`; a PR #5 permanece aberta para revisão e integração. O Gate C é aprovado somente para o ensaio delimitado de 16 MiB em cgroup v2.
 
-**Próxima etapa:** Execution Ledger com intenção/receipt duráveis e recuperação após crash; depois Guardian/Journal/leases e primeiro ciclo adaptativo controlado. NeuralDNA, NeuralStem e BACKBONE permanecem pilares independentes da memória operacional SQLite.
+**Próxima etapa:** validar e integrar o Execution Ledger 0.1 que está sendo desenvolvido na branch `phase/execution-ledger-v0.1`; depois ampliar a integração de Guardian/Journal/leases e validar o primeiro ciclo adaptativo controlado. NeuralDNA, NeuralStem e BACKBONE permanecem pilares independentes da memória operacional SQLite.

@@ -4,7 +4,7 @@
 
 A **Brain Artificial (BA)** é uma arquitetura computacional desenvolvimental. Ela não é definida como uma IA convencional nem como um único modelo de linguagem. O objetivo de pesquisa é construir um sistema cuja organização interna possa observar o ambiente computacional, desenvolver especializações, adaptar estratégias e evoluir de forma mensurável, segura e reversível.
 
-**Estado do repositório (fork, 2026-12-02):** a `main` integra o BA Core/Phase 5.3 (PR #2), o K.BA Runtime 0.5 (PR #3) e o Bridge tipado BA Core ↔ K.BA (PR #4). O HEAD atual é `941b837fa5a6859c9f1a171c4edf451e459d568d`, com CI pós-merge 3/3 aprovada. O Gate C Runner 0.1 passou pela validação física delimitada no Zyphon no commit `e7145e6ba65e3a0ee7d2ff98376cc5b48cf2afd4`; o runner e essa evidência permanecem em PR própria, fora da `main`. O Execution Ledger durável continua pendente.
+**Estado do repositório (fork, 2026-12-02):** a `main` integra o BA Core/Phase 5.3 (PR #2), o K.BA Runtime 0.5 (PR #3) e o Bridge tipado BA Core ↔ K.BA (PR #4). O HEAD atual é `941b837fa5a6859c9f1a171c4edf451e459d568d`, com CI pós-merge 3/3 aprovada. O Gate C Runner 0.1 passou pela validação física delimitada no Zyphon no commit `e7145e6ba65e3a0ee7d2ff98376cc5b48cf2afd4`; o runner e essa evidência permanecem em PR própria, fora da `main`. O Execution Ledger 0.1 está em desenvolvimento na branch `phase/execution-ledger-v0.1`, empilhada sobre a revisão do Gate C; ainda não integra a `main`.
 
 ## 1. Princípios fundamentais
 
@@ -116,6 +116,7 @@ Antes de qualquer distribuição, é necessário conferir versões exatas, licen
 - [Estado de implementação](docs/IMPLEMENTATION_STATUS.md)
 - [Suíte automatizada de validação BA](docs/BA_AUTOMATED_VALIDATION.md)
 - [Padrão de erros e continuidade](docs/BA_ERROR_HANDLING_STANDARD.md)
+- [K.BA Execution Ledger 0.1](docs/KBA_EXECUTION_LEDGER_V0.1.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Princípios evolutivos](docs/EVOLUTIONARY_PRINCIPLES.md)
 - [Pesquisa e validação](docs/RESEARCH_AND_VALIDATION.md)

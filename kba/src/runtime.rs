@@ -3,11 +3,13 @@
 
 use crate::{
     AdaptiveCognitiveNetwork, CognitiveRequest, ExecutionControl, ExecutionControlError,
-    ExecutionLeaseManager, ExecutorRegistry, LeaseError, PlannedComponent, ResourceBudget,
-    ResourceSnapshot,
+    ExecutionIntent, ExecutionLeaseManager, ExecutionLedger, ExecutionLedgerError,
+    ExecutionReceipt, ExecutorRegistry, LeaseError, PlannedComponent, ReceiptOutcome,
+    ResourceBudget, ResourceSnapshot,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::BTreeMap;
 use std::fmt::{Display, Formatter};
 use std::time::Instant;
 
@@ -72,6 +74,7 @@ pub enum RuntimeError {
     UnknownCapability(crate::CapabilityId),
     NoEligibleComponent(crate::CapabilityId),
     ExecutionAdmission(String),
+    ExecutionLedger(String),
 }
 
 impl Display for RuntimeError {
@@ -173,6 +176,110 @@ impl CognitiveRuntime {
         }
 
         let plan = self.plan(request)?;
+        Ok(self.execute_plan(request, plan, control, leases))
+    }
+
+    /// Durable execution path: validate planning/admission first, then commit the
+    /// intent and executing transition before invoking any ComponentExecutor.
+    /// Reusing an operation ID cannot replay a terminal or uncertain operation.
+    pub fn execute_with_ledger(
+        &self,
+        request: &CognitiveRequest,
+        control: &ExecutionControl,
+        leases: &ExecutionLeaseManager,
+        ledger: &mut ExecutionLedger,
+    ) -> Result<ExecutionReport, RuntimeError> {
+        let lease_state = leases
+            .snapshot()
+            .map_err(|error| RuntimeError::ExecutionAdmission(error.to_string()))?;
+        if !lease_state.capacity.fits_within(&self.budget.max) {
+            return Err(RuntimeError::LeaseCapacityExceedsBudget);
+        }
+
+        let plan = self.plan(request)?;
+        let mut metadata = BTreeMap::new();
+        metadata.insert(
+            "capability_count".to_owned(),
+            request.required_capabilities.len().to_string(),
+        );
+        metadata.insert(
+            "selected_component_count".to_owned(),
+            plan.selections.len().to_string(),
+        );
+        metadata.insert(
+            "contract_schema_version".to_owned(),
+            request.schema_version.to_string(),
+        );
+
+        let intent = ExecutionIntent {
+            operation_id: request.request_id.clone(),
+            operation_kind: "cognitive_execution".to_owned(),
+            target_id: Some("kba-runtime".to_owned()),
+            metadata,
+        };
+        let prepared = ledger
+            .prepare(&intent)
+            .map_err(|error: ExecutionLedgerError| {
+                RuntimeError::ExecutionLedger(error.to_string())
+            })?;
+        if prepared.status != crate::LedgerStatus::Prepared {
+            return Err(RuntimeError::ExecutionLedger(format!(
+                "A operação {} já existe no estado {:?}; execução repetida bloqueada.",
+                request.request_id, prepared.status
+            )));
+        }
+        ledger
+            .start(&request.request_id)
+            .map_err(|error| RuntimeError::ExecutionLedger(error.to_string()))?;
+
+        // A crash a partir daqui deixa um marcador durável; recovery marca a
+        // operação como incerta e nunca a repete automaticamente.
+        let report = self.execute_plan(request, plan, control, leases);
+        let selected_count = report.plan.selections.len() as u64;
+        let succeeded_count = report.outputs.len() as u64;
+        let failed_count = report.failures.len() as u64;
+        let duration_ms = report
+            .events
+            .iter()
+            .fold(0_u64, |total, item| total.saturating_add(item.duration_ms));
+        let outcome = if report.complete {
+            ReceiptOutcome::Succeeded
+        } else if succeeded_count > 0 {
+            ReceiptOutcome::Partial
+        } else {
+            ReceiptOutcome::Failed
+        };
+        let result_code = match &outcome {
+            ReceiptOutcome::Succeeded => "execution_completed",
+            ReceiptOutcome::Partial => "execution_partial",
+            ReceiptOutcome::Failed => "execution_failed",
+        };
+        let mut receipt_metadata = BTreeMap::new();
+        receipt_metadata.insert("event_count".to_owned(), report.events.len().to_string());
+        let receipt = ExecutionReceipt {
+            outcome,
+            result_code: result_code.to_owned(),
+            selected_count,
+            succeeded_count,
+            failed_count,
+            duration_ms,
+            metadata: receipt_metadata,
+        };
+        ledger.complete(&request.request_id, &receipt).map_err(|error| {
+            RuntimeError::ExecutionLedger(format!(
+                "A execução terminou, mas o recibo não pôde ser confirmado; reconciliação necessária: {error}"
+            ))
+        })?;
+        Ok(report)
+    }
+
+    fn execute_plan(
+        &self,
+        request: &CognitiveRequest,
+        plan: crate::ExecutionPlan,
+        control: &ExecutionControl,
+        leases: &ExecutionLeaseManager,
+    ) -> ExecutionReport {
         let mut outputs = Vec::new();
         let mut failures = Vec::new();
         let mut events = Vec::new();
@@ -268,14 +375,14 @@ impl CognitiveRuntime {
             }
         }
 
-        Ok(ExecutionReport {
+        ExecutionReport {
             request_id: request.request_id.clone(),
             complete: failures.is_empty() && events.len() == plan.selections.len(),
             plan,
             outputs,
             failures,
             events,
-        })
+        }
     }
 }
 
