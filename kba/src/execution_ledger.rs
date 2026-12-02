@@ -7,12 +7,13 @@
 //! input, output, document, credential and free-form content fields. A process
 //! restart never replays an interrupted operation: it marks it for reconciliation.
 
+use fs2::FileExt;
 use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::fmt::{Display, Formatter};
-use std::fs;
+use std::fs::{self, OpenOptions};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -183,16 +184,33 @@ impl From<rusqlite::Error> for ExecutionLedgerError {
 pub struct ExecutionLedger {
     connection: Connection,
     path: PathBuf,
+    _lock_file: fs::File,
 }
 
 impl ExecutionLedger {
     pub fn open(path: impl AsRef<Path>) -> Result<Self, ExecutionLedgerError> {
         let path = path.as_ref().to_path_buf();
-        if let Some(parent) = path.parent() {
+        if let Some(parent) = path.parent().filter(|parent| !parent.as_os_str().is_empty()) {
             fs::create_dir_all(parent)
                 .map_err(|error| ExecutionLedgerError::Sqlite(error.to_string()))?;
             set_private_directory_permissions(parent)?;
         }
+
+        let mut lock_name = path.as_os_str().to_os_string();
+        lock_name.push(".lock");
+        let lock_path = PathBuf::from(lock_name);
+        let lock_file = OpenOptions::new()
+            .create(true)
+            .read(true)
+            .write(true)
+            .open(&lock_path)
+            .map_err(|error| ExecutionLedgerError::Sqlite(error.to_string()))?;
+        lock_file.try_lock_exclusive().map_err(|error| {
+            ExecutionLedgerError::Sqlite(format!(
+                "Outra instância já possui o Ledger: {error}"
+            ))
+        })?;
+        set_private_file_permissions(&lock_path)?;
 
         let connection = Connection::open(&path)?;
         connection.busy_timeout(std::time::Duration::from_secs(5))?;
@@ -203,7 +221,7 @@ impl ExecutionLedger {
              PRAGMA secure_delete=ON;",
         )?;
 
-        let mut ledger = Self { connection, path };
+        let mut ledger = Self { connection, path, _lock_file: lock_file };
         ledger.initialize()?;
         set_private_file_permissions(&ledger.path)?;
         Ok(ledger)
@@ -436,8 +454,8 @@ impl ExecutionLedger {
             .ok_or_else(|| ExecutionLedgerError::NotFound(operation_id.to_owned()))
     }
 
-    /// Call only after this runtime has exclusive ownership at startup. SQLite
-    /// cannot distinguish a dead owner from a still-running second process.
+    /// The ledger holds an exclusive OS lock for its lifetime, so a second
+    /// runtime cannot call recovery while another ledger owner is active.
     /// Executing operations become uncertain; they are never replayed here.
     pub fn recover_interrupted(&mut self) -> Result<usize, ExecutionLedgerError> {
         let now = now_ms()?;
