@@ -201,6 +201,7 @@ impl ExecutionLedger {
         let lock_path = PathBuf::from(lock_name);
         let lock_file = OpenOptions::new()
             .create(true)
+            .truncate(false)
             .read(true)
             .write(true)
             .open(&lock_path)
