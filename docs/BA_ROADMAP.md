@@ -225,7 +225,7 @@ O roadmap não autoriza:
 
 ## Bridge tipado BA Core ↔ K.BA
 
-**Estado:** implementado na PR #4, checks verdes no código 51176f57ee618af273c43ece01868abe516c9ecb; aguardando revisão do responsável pelo projeto e merge. Ainda não está na main.
+**Estado:** integrado na `main` pela PR #4, merge commit `941b837fa5a6859c9f1a171c4edf451e459d568d`. CI pós-merge Bridge/K.BA/License Policy: 3/3 success. O Bridge permanece consultivo e não executa enforcement físico.
 
 ### Objetivo
 Conectar o Self-Model/orçamento cgroup temporal do BA Core ao orçamento lógico do K.BA sem fundir propriedade de estado ou duplicar sensores, relógios, providers e controladores.
@@ -249,4 +249,16 @@ Conectar o Self-Model/orçamento cgroup temporal do BA Core ao orçamento lógic
 ### Não objetivos e sequência seguinte
 Não inclui executor físico, mmap, Gate C, daemon, scheduler, cgroup write, kernel write ou enforcement. Não substitui NeuralDNA, NeuralStem, BACKBONE nem Execution Ledger.
 
-Depois da revisão e integração desta etapa: reconciliar o executor físico limitado e repetir Gate C em Zyphon no SHA composto do fork; somente depois integrar Ledger durável e recuperação por restart.
+Próxima sequência: concluir e revisar o Gate C Runner 0.1; repetir a validação física delimitada no Zyphon; somente após a evidência física aprovada integrar o Execution Ledger durável e os testes de recuperação por restart. Guardian/Journal/leases e o ciclo adaptativo controlado dependem dessas bases.
+
+
+## Continuidade de execução — Gate C Runner 0.1 (2026-12-02)
+
+**Base da main:** `941b837fa5a6859c9f1a171c4edf451e459d568d`.  
+**Branch de trabalho:** `phase/gate-c-runner-v0.1`.
+
+O runner cria um escopo systemd transitório com `MemoryHigh=3G`, `MemoryMax=4G` e `MemorySwapMax=0`, verifica os limites efetivos e testa uma alocação anônima mmap de 16 MiB, a cobrança em `memory.current`, a liberação e os contadores OOM. Helpers de parsing e validação são testados em CI; a CI não executa a prova física.
+
+**Pendente:** revisão/merge do runner e execução física no Zyphon. Não declarar Gate C aprovado até que o log do host confirme todos os critérios.
+
+**Depois do Gate C:** Execution Ledger com intenção/receipt duráveis e recuperação após crash; depois Guardian/Journal/leases e primeiro ciclo adaptativo controlado. NeuralDNA, NeuralStem e BACKBONE permanecem pilares independentes da memória operacional SQLite.
