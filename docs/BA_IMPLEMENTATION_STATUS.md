@@ -278,3 +278,12 @@ Padrão para todas as fases futuras: [BA_ERROR_HANDLING_STANDARD.md](BA_ERROR_HA
 Proposta registrada em [BA_PERSISTENT_ORGANISM_STATE_V0.1.md](BA_PERSISTENT_ORGANISM_STATE_V0.1.md). A lacuna central é que o Journal registra eventos e proveniência, mas não persiste o estado integral de DevelopmentalMemory, Connectome e fenótipos. A proposta define quatro responsabilidades: BA Core (semântica do estado), K.BA Execution Ledger (ciclo operacional), Decision Journal (eventos/governança) e Developmental Snapshot Archive (snapshots versionados e endereçados por conteúdo).
 
 A primeira implementação deverá preservar a independência das crates e oferecer uma operação transacional única para snapshot + lote de eventos Journal, com SHA-256, schema explícito, idempotência e falha fechada. A restauração será inicialmente read-only; não haverá promoção de fenótipo, hereditariedade, rewiring, executor ou mutação do host. A maturidade de NeuralDNA, NeuralStem e BACKBONE permanece independente e `SpecificationOnly` nos fixtures.
+
+
+## P1 — Developmental Snapshot Archive (branch de implementação)
+
+- **Branch:** `feat/ba-developmental-snapshot-archive-v0.1-impl`.
+- **Escopo:** K.BA schema v3, armazenamento append-only de snapshots opacos, digest SHA-256, hash-chain, idempotência e escrita atômica de snapshot + eventos Journal correlacionados.
+- **Testes adicionados:** round-trip/reopen, idempotência sem duplicar Journal, conflito de ID, identidade do pai, falha injetada entre append Journal e insert do snapshot, correlação obrigatória, adulteração do payload, triggers append-only e migração v2→v3.
+- **CI:** pendente no momento deste registro. Não declarar P1 validado até todos os workflows passarem no HEAD exato.
+- **Limites:** Bridge ainda não persiste DTOs BA; não há restore de DevelopmentalMemory/Connectome, reconciliação global nem validação física no Zyphon.
