@@ -264,8 +264,11 @@ pub fn restore_organism_state(
 
     let phenotype_value = decode_payload(&phenotype_snapshot, "adaptive_phenotype")?;
     require_schema(&phenotype_value, "adaptive_phenotype")?;
-    if string(&phenotype_value, "active_phenotype_snapshot_ref", "adaptive_phenotype")?
-        != identity.active_phenotype_snapshot_ref
+    if string(
+        &phenotype_value,
+        "active_phenotype_snapshot_ref",
+        "adaptive_phenotype",
+    )? != identity.active_phenotype_snapshot_ref
     {
         return Err(invalid_artifact(
             "adaptive_phenotype",
@@ -302,11 +305,9 @@ fn load_receipt_reference(
     domain: &str,
     artifact_kind: &str,
 ) -> Result<DomainSnapshot, OrganismStateRestoreError> {
-    let reference = manifest
-        .get(key)
-        .ok_or_else(|| OrganismStateRestoreError::InvalidReference(format!(
-            "manifest reference {key} is missing"
-        )))?;
+    let reference = manifest.get(key).ok_or_else(|| {
+        OrganismStateRestoreError::InvalidReference(format!("manifest reference {key} is missing"))
+    })?;
     load_receipt_value(ledger, reference, organism_id, domain, artifact_kind)
 }
 
@@ -390,7 +391,9 @@ fn decode_payload(
         .map_err(|error| invalid_artifact(artifact_kind, error.to_string()))
 }
 
-fn parse_identity(value: &Value) -> Result<DevelopmentalIdentityManifest, OrganismStateRestoreError> {
+fn parse_identity(
+    value: &Value,
+) -> Result<DevelopmentalIdentityManifest, OrganismStateRestoreError> {
     require_schema(value, "identity_manifest")?;
     let pillars = array(value, "pillars", "identity_manifest")?
         .iter()
@@ -399,9 +402,12 @@ fn parse_identity(value: &Value) -> Result<DevelopmentalIdentityManifest, Organi
                 "neural_dna" => DevelopmentalPillar::NeuralDna,
                 "neural_stem" => DevelopmentalPillar::NeuralStem,
                 "backbone" => DevelopmentalPillar::Backbone,
-                other => return Err(invalid_artifact("identity_manifest", format!(
-                    "unknown pillar {other}"
-                ))),
+                other => {
+                    return Err(invalid_artifact(
+                        "identity_manifest",
+                        format!("unknown pillar {other}"),
+                    ))
+                }
             };
             let maturity = parse_maturity(string(item, "maturity", "identity pillar")?)?;
             Ok(DevelopmentalPillarReference {
@@ -438,9 +444,10 @@ fn parse_maturity(value: &str) -> Result<PillarMaturity, OrganismStateRestoreErr
         "prototype" => Ok(PillarMaturity::Prototype),
         "implemented" => Ok(PillarMaturity::Implemented),
         "independently_validated" => Ok(PillarMaturity::IndependentlyValidated),
-        other => Err(invalid_artifact("identity_manifest", format!(
-            "unknown pillar maturity {other}"
-        ))),
+        other => Err(invalid_artifact(
+            "identity_manifest",
+            format!("unknown pillar maturity {other}"),
+        )),
     }
 }
 
