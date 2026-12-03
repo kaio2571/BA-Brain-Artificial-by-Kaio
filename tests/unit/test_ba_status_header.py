@@ -55,7 +55,7 @@ class StatusHeaderTests(unittest.TestCase):
             },
             "minimums_satisfied": True,
         })
-        self.assertIn("contagem estática", header)
+        self.assertIn("Contagem estática", header)
         self.assertIn("0123456789abcdef", header)
         self.assertIn("não é resultado de execução", header)
 
