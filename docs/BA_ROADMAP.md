@@ -9,30 +9,34 @@ Priorizar fundamentos integrados, observáveis e reversíveis. Cada fase precisa
 
 ## Estado integrado e próxima sequência (2026-12-02)
 
-**Baseline confirmada:** main = 86ee311058edfba50ce3472a859168f0d4506f10, merge commit da PR #11. PRs #2–#6, #9, #10 e #11 estão merged. A PR #1 de proveniência permanece separada e não altera esta baseline.
+**Baseline confirmada:** `main` = `00a3b446a3023f6e6d3be77b8ccfe9d89be38358`, merge squash da PR #12. As PRs #2–#6, #9–#12 estão merged. A PR #1 permanece separada como proveniência documental; PR #8 foi fechada sem merge.
 
-**PR #11 — Adaptive Evidence & Approval + Shadow Mode v0.1:** integrada. Fecha a conexão TemporalAdaptiveCycleProviderReport → Bridge → Guardian → Journal, mantém as seis evidências críticas de CPU/RAM/cgroup com frescor e sequência, e registra avaliação Shadow sem executor, intenção no Execution Ledger ou alteração de recursos.
+**PR #12 — Three-Front Integration v0.1 — integrada:** conecta:
+1. BA Core `IntegratedAdaptiveLoop`: SignalEcology → SignalReceptor → plasticidade fenotípica → Homeostasis → Allostasis. Alvo defendido de propriedade única, candidatos clonados, feedback metabólico e tick temporal com commit integral.
+2. Desenvolvimento/memória: referências versionadas independentes NeuralDNA, NeuralStem e BACKBONE; episódios vinculados ao Shadow de origem; Journal registra proveniência em lote atômico.
+3. Connectome/plasticidade funcional: grafo dirigido, candidato versionado, treino/validação separados, erro médio e pior caso. Candidato vinculado ao snapshot de origem; `AcceptedForReview` não promove o connectome.
 
-**Validação física Shadow no Zyphon:** o operador reportou uma execução read-only concluída em 2026-12-02, antes do novo tick integrado de três frentes. A coleta confirmou CPU headroom 0,10; RAM headroom consultivo 256 MiB; cgroup current 774.144 bytes; memory.high 3 GiB; memory.max 4 GiB; swap max 0; Shadow candidate accepted e hash-chain íntegra. O relatório também confirmou shadow_adaptation_applied=false, component_executor_invoked=false e os_hardware_mutations=none. Essa evidência vale para uma única coleta/ciclo e para o snapshot executado; não prova série temporal, benefício causal ou adaptação aplicada.
+**Correções adicionais da auditoria:** metadados de episódio separados dos metadados do candidato para respeitar o limite de 32 campos; digest SHA-256 persistido sob chave permitida pela política de minimização; valores do recibo integrado codificados de forma compatível com o Ledger; Connectome rejeita vazamento de estímulos entre treino/validação e candidatos oriundos de grafos diferentes com mesma revisão.
 
-**Três frentes evolutivas — protótipo em branch:** feat/three-front-integrated-development-v0.1, baseada nesta baseline. A implementação candidata conecta:
-1. BA Core IntegratedAdaptiveLoop: sinal/receptor → plasticidade fenotípica → homeostase → alostase; alvo defendido de propriedade única; candidatos clonados; feedback metabólico escala plasticidade e alostase; relógio monotônico só avança após commit.
-2. Desenvolvimento/memória: manifesto versionado mantém referências independentes NeuralDNA, NeuralStem e BACKBONE; episódios validam identidade, snapshot, ciclo Shadow e métricas. O Journal armazena proveniência; memória desenvolvimental completa e persistência/recovery após restart continuam pendentes.
-3. Connectome/plasticidade funcional: grafo dirigido em camadas, candidato versionado de pesos de saída, treino/validação separados, métrica média e pior caso. AcceptedForReview não promove o candidato; não há rewiring estrutural.
+**Validação de software no HEAD exato pré-merge `d75797a60627a0d0971a020724b9b8872a1dea70`:**
+- BA Core — Rust stable/1.75, format, Clippy e testes: success (303 testes de biblioteca + 4 de exemplo por toolchain).
+- K.BA Runtime — Rust stable/1.75, format, Clippy e testes: success.
+- Cliente Python/cognitive memory: success.
+- Bridge — Rust 1.75, format, Clippy, testes, shell syntax e Gate C safety contracts: success.
+- GPL-3.0-only License Policy: success.
+- Merge: `00a3b446a3023f6e6d3be77b8ccfe9d89be38358`.
 
-O Bridge só registra o episódio se encontrar AdaptationAccepted e AdaptationEvaluated com record_type=integrated_adaptive_cycle e a mesma origem Shadow no Journal íntegro. A avaliação do connectome e o episódio são gravados como duas entradas AdaptationEvaluated com record_type próprio, em lote atômico. Os subtipos permanecem nos metadados para não alterar o enum serializado do Journal nem exigir migração de schema. Integridade da hash-chain não equivale a assinatura criptográfica do sensor/provider. NeuralDNA/NeuralStem/BACKBONE estão referenciados como SpecificationOnly nesta versão; não declarar implementação ou hereditariedade.
+**Gate físico Zyphon — NOT RUN para o novo tick integrado:** a execução Shadow anterior precede esta integração. Reexecutar `temporal_shadow_cycle_probe`, confirmar `integrated_cycle_recorded=true` e executar `developmental_validation_probe` com o novo `shadow_cycle_id` no mesmo Journal. O developmental probe usa baseline/pressão/recuperação sintética; não classificar essa série como telemetria física. O workflow BA Core pulou o probe Linux; CI de software não substitui o ensaio no host-alvo.
 
-**Estado da candidata:** arquivos e testes foram preparados em branch; CI, build remoto e execução do novo exemplo ainda precisam ser verificados no HEAD exato. Não está integrada à main. O exemplo usa uma série de sinais sintéticos controlados e um evento Shadow físico previamente persistido; não é uma série de sensores reais.
+**Estado científico/operacional:** NeuralDNA, NeuralStem e BACKBONE permanecem `SpecificationOnly` nos fixtures. Não há genoma/hereditariedade, persistência desenvolvimental completa, promoção automática, rewiring, executor físico, daemon, cgroup writes ou adaptação aplicada.
 
 **Próxima sequência técnica:**
-1. Revisar diff e executar CI Rust 1.75/stable, format, Clippy e testes para BA Core, K.BA e Bridge; corrigir falhas sem enfraquecer contratos.
-2. No Zyphon, executar novamente o temporal_shadow_cycle_probe da branch: ele deve registrar um tick integrado usando o feedback real e emitir integrated_cycle_recorded=true. Usar o shadow_cycle_id recém-gerado para executar developmental_validation_probe contra o mesmo temporal-shadow.sqlite3; IDs de Shadow anteriores à extensão integrada não contêm o recibo necessário.
-3. Desenvolver uma série de providers real: várias coletas novas no mesmo TemporalAdaptiveCycle, com os mesmos guards, relógio ativo, sequências e histerese preservados entre ticks. Não simular pressão de host por reexecuções isoladas do probe.
-4. Implementar autoridade criptográfica, gestão de chaves e fluxo operacional de aprovação humana antes de qualquer executor adaptativo.
-5. Reconciliar Journal ↔ Execution Ledger, persistir/reconstruir leases e cobrir crash/restart sem replay automático.
-6. Avançar NeuralDNA/NeuralStem/BACKBONE conforme os Gates A–E do substrato desenvolvimental; hereditariedade e promoção estrutural só depois de matrizes numéricas, adaptação local, homeostase e recuperação reproduzíveis.
-
-Documento detalhado da candidata: [BA Three-Front Integration v0.1](BA_THREE_FRONT_INTEGRATION_V0.1.md). Diretrizes científicas: [BA Master Vision](BA_MASTER_VISION.md), [BA Developmental Substrate v0.1](BA_DEVELOPMENTAL_SUBSTRATE_V0.1.md), [Evolutionary Principles](EVOLUTIONARY_PRINCIPLES.md) e [BA Error Handling Standard](BA_ERROR_HANDLING_STANDARD.md).
+1. Repetir o Shadow integrado e o developmental probe no Zyphon.
+2. Construir uma série temporal real de coletas sequenciais no mesmo ciclo, sem simular pressão por execuções isoladas.
+3. Reconciliar Journal ↔ Execution Ledger, leases persistentes e recuperação após restart sem replay.
+4. Implementar autoridade criptográfica, gestão de chaves e aprovação humana operacional antes de qualquer executor.
+5. Auditar e portar seletivamente as linhas upstream de Durable Feedback Ledger e executor físico delimitado; não importar cadeias cumulativas sem reconciliação.
+6. Avançar NeuralDNA/NeuralStem/BACKBONE somente por gates independentes reproduzíveis.
 
 ## Linha de desenvolvimento
 
@@ -216,7 +220,7 @@ Integrar o runtime operacional K.BA como componente independente do BA Core. A B
 3. **Concluído no software / validado fisicamente em escopo limitado:** Gate C Runner 0.1 integrado pela PR #5; o ensaio físico documentado no SHA `e7145e6ba65e3a0ee7d2ff98376cc5b48cf2afd4` não deve ser generalizado.
 4. **Concluído:** Execution Ledger 0.1 integrado pela PR #6, com recuperação conservadora e testes após crash.
 5. **Concluído:** K.BA Execution Ledger 0.2 integrado ao Host JSONL e cliente Python pela PR #9, com consultas read-only, paginação, verificação de integridade e recovery conservador no startup.
-6. **Pendente:** Guardian/Journal/leases integrados e política de reconciliação externa; primeiro ciclo adaptativo controlado somente após esses contratos, sem promover reservas lógicas a enforcement físico.
+6. **Concluído no software:** Guardian, Decision Journal e Lease Lifecycle v0.1 pela PR #10; Evidence & Approval + Shadow Mode pela PR #11; primeira integração vertical de ciclo adaptativo, identidade desenvolvimental e connectome pela PR #12. Permanecem pendentes autoridade criptográfica concreta, key store, aprovação humana operacional, reconciliação Journal ↔ Execution Ledger, leases persistentes e validação física do novo tick no Zyphon.
 
 ### Critérios de saída
 
@@ -292,10 +296,10 @@ Conectar o Self-Model/orçamento cgroup temporal do BA Core ao orçamento lógic
 ### Não objetivos e sequência seguinte
 Não inclui executor físico, mmap, Gate C, daemon, scheduler, cgroup write, kernel write ou enforcement. Não substitui NeuralDNA, NeuralStem, BACKBONE nem Execution Ledger.
 
-Sequência atual: Gate C Runner 0.1 e Execution Ledger 0.1/0.2 já estão integrados pelas PRs #5, #6 e #9. O Host JSONL/cliente Python oferecem consultas read-only e recovery conservador no startup. O próximo gap arquitetural é integrar Guardian/Journal/leases e formalizar autoridade de reconciliação externa antes do primeiro ciclo adaptativo controlado.
+Sequência atual: Gate C Runner 0.1 e Execution Ledger 0.1/0.2 estão integrados pelas PRs #5, #6 e #9; Guardian/Journal/leases e Shadow Mode foram integrados pelas PRs #10 e #11; a primeira fatia vertical das três frentes foi integrada pela PR #12. O próximo gate é executar no Zyphon o novo Shadow tick integrado e o developmental probe no mesmo Journal. Depois: série temporal real multi-coleta, reconciliação Journal ↔ Execution Ledger, persistência/recuperação de leases, autoridade criptográfica/aprovação humana.
 
 
-## Continuidade de execução — Gate C e Ledger 0.1/0.2 integrados (2026-12-02)
+## Snapshot histórico — Gate C e Ledger 0.1/0.2 (2026-12-02, antes das PRs #10–#12)
 
 **Base de código da `main` após PR #9:** `2429018c3d221a15ad28798b180ecd94d1fa48cc`.
 
@@ -305,4 +309,4 @@ A PR #6 integrou Execution Ledger 0.1 ao caminho Rust `CognitiveRuntime::execute
 
 Diretórios existentes não são alterados automaticamente; o diretório final ausente é criado em modo privado. Symlinks e hard links preexistentes nos caminhos de banco/lock são recusados. Não há replay, execução de adaptadores pelo Host nem comandos de reconciliação externa.
 
-**Próxima implementação:** Guardian, Journal e leases com contratos e autoridades separados; depois, ciclo adaptativo controlado. NeuralDNA, NeuralStem e BACKBONE permanecem independentes da memória operacional SQLite e do Execution Ledger.
+**Próxima implementação:** validar fisicamente no Zyphon a ligação Shadow → IntegratedAdaptiveLoop → Journal; depois desenvolver séries multi-coleta e fechar reconciliação/persistência entre Journal, Execution Ledger e leases. Autoridade criptográfica, key store e aprovação humana operacional precedem qualquer executor adaptativo. NeuralDNA, NeuralStem e BACKBONE permanecem independentes da memória operacional SQLite e do Execution Ledger; nesta integração estão referenciados como SpecificationOnly.
