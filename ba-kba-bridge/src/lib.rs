@@ -30,6 +30,9 @@ use kba_cognitive_runtime::{
 };
 use std::fmt::{Display, Formatter};
 
+mod developmental_snapshot;
+pub use developmental_snapshot::*;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MemoryAdmissionError {
     InvalidBaseSnapshot(ResourceError),
