@@ -761,7 +761,11 @@ fn developmental_snapshot_requires_journal_correlation_and_detects_payload_tampe
             vec![event],
         )
         .is_err());
-    assert!(ledger.list_journal_events_page(0, 100).unwrap().events.is_empty());
+    assert!(ledger
+        .list_journal_events_page(0, 100)
+        .unwrap()
+        .events
+        .is_empty());
 
     ledger
         .store_domain_snapshot_with_journal_events(
@@ -860,4 +864,3 @@ fn developmental_snapshot_page_and_payload_limits_are_bounded() {
         .is_err());
     assert!(ledger.list_journal_events_page(0, 100).unwrap().events.is_empty());
 }
-
