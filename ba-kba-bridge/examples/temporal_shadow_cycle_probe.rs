@@ -645,8 +645,7 @@ fn main() -> Result<(), String> {
             .as_ref()
             .ok_or_else(|| "integrated adaptive cycle omitted temporal evidence".to_owned())?;
         let mut details = BTreeMap::new();
-        let resource_state_label =
-            journal_resource_state_label(integrated_report.resource_state);
+        let resource_state_label = journal_resource_state_label(integrated_report.resource_state);
         details.insert(
             "record_type".to_owned(),
             "integrated_adaptive_cycle".to_owned(),
