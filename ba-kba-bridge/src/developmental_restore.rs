@@ -506,8 +506,8 @@ fn parse_connectome(
                 ))),
             };
             Ok(ConnectomeNode {
-                id: number_u64(item, "id", artifact_kind)? as u32,
-                layer: number_u64(item, "layer", artifact_kind)? as u16,
+                id: number_u32(item, "id", artifact_kind)?,
+                layer: number_u16(item, "layer", artifact_kind)?,
                 role,
                 bias: number_f64(item, "bias", artifact_kind)?,
             })
@@ -518,8 +518,8 @@ fn parse_connectome(
         .map(|item| {
             Ok(Synapse {
                 id: number_u64(item, "id", artifact_kind)?,
-                source: number_u64(item, "source", artifact_kind)? as u32,
-                target: number_u64(item, "target", artifact_kind)? as u32,
+                source: number_u32(item, "source", artifact_kind)?,
+                target: number_u32(item, "target", artifact_kind)?,
                 weight: number_f64(item, "weight", artifact_kind)?,
                 minimum_weight: number_f64(item, "minimum_weight", artifact_kind)?,
                 maximum_weight: number_f64(item, "maximum_weight", artifact_kind)?,
@@ -572,7 +572,7 @@ fn parse_phenotypes(value: &Value) -> Result<Vec<AdaptivePhenotype>, OrganismSta
             let axes = number_pair(item, "axes", "adaptive_phenotype")?;
             let sensitivity = number_pair(item, "sensitivity", "adaptive_phenotype")?;
             let phenotype = AdaptivePhenotype {
-                region_id: number_u64(item, "region_id", "adaptive_phenotype")? as u32,
+                region_id: number_u32(item, "region_id", "adaptive_phenotype")?,
                 axes,
                 sensitivity,
                 learning_rate: number_f64(item, "learning_rate", "adaptive_phenotype")?,
@@ -723,6 +723,25 @@ fn number_i64(
     value.get(key).and_then(Value::as_i64).ok_or_else(|| {
         invalid_artifact(artifact_kind, format!("{key} is missing or not an integer"))
     })
+}
+
+
+fn number_u32(
+    value: &Value,
+    key: &str,
+    artifact_kind: &str,
+) -> Result<u32, OrganismStateRestoreError> {
+    u32::try_from(number_u64(value, key, artifact_kind)?)
+        .map_err(|_| invalid_artifact(artifact_kind, format!("{key} exceeds u32")))
+}
+
+fn number_u16(
+    value: &Value,
+    key: &str,
+    artifact_kind: &str,
+) -> Result<u16, OrganismStateRestoreError> {
+    u16::try_from(number_u64(value, key, artifact_kind)?)
+        .map_err(|_| invalid_artifact(artifact_kind, format!("{key} exceeds u16")))
 }
 
 fn number_usize(
