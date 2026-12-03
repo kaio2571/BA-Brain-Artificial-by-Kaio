@@ -736,6 +736,9 @@ impl ExecutionLedger {
         let prepared_events = prepare_journal_events(events)?;
         if prepared_events.iter().any(|(payload, _)| {
             payload.correlation_id.as_deref() != Some(input.snapshot_id.as_str())
+        }) || !prepared_events.iter().any(|(payload, _)| {
+            payload.kind == crate::journal::JournalEventKind::DomainSnapshotCommitted
+                && payload.subject_id == input.snapshot_id
         }) {
             return Err(ExecutionLedgerError::InvalidField(
                 "snapshot.journal_correlation",
@@ -1377,17 +1380,45 @@ impl ExecutionLedger {
                         snapshot.sequence
                     )));
                 }
-                let journal_count: i64 = self.connection.query_row(
-                    "SELECT COUNT(*) FROM decision_journal_events
-                     WHERE sequence BETWEEN ?1 AND ?2",
-                    params![snapshot.journal_first_sequence, snapshot.journal_last_sequence],
-                    |row| row.get(0),
-                )?;
+                let journal_events = {
+                    let mut statement = self.connection.prepare(
+                        "SELECT event_json FROM decision_journal_events
+                         WHERE sequence BETWEEN ?1 AND ?2 ORDER BY sequence",
+                    )?;
+                    let rows = statement.query_map(
+                        params![snapshot.journal_first_sequence, snapshot.journal_last_sequence],
+                        |row| row.get::<_, String>(0),
+                    )?;
+                    rows.collect::<Result<Vec<_>, _>>()?
+                };
                 let expected_count =
                     snapshot.journal_last_sequence - snapshot.journal_first_sequence + 1;
-                if journal_count != expected_count || expected_count <= 0 {
+                if journal_events.len() as i64 != expected_count || expected_count <= 0 {
                     return Err(ExecutionLedgerError::SnapshotCorrupt(format!(
                         "Journal sequence range mismatch for snapshot {}.",
+                        snapshot.snapshot_id
+                    )));
+                }
+                let mut commit_event_found = false;
+                for event_json in journal_events {
+                    let payload: crate::journal::JournalEventPayload =
+                        serde_json::from_str(&event_json)
+                            .map_err(|error| ExecutionLedgerError::Corrupt(error.to_string()))?;
+                    if payload.correlation_id.as_deref()
+                        != Some(snapshot.snapshot_id.as_str())
+                    {
+                        return Err(ExecutionLedgerError::SnapshotCorrupt(format!(
+                            "Journal correlation mismatch for snapshot {}.",
+                            snapshot.snapshot_id
+                        )));
+                    }
+                    commit_event_found |= payload.subject_id == snapshot.snapshot_id
+                        && payload.kind
+                            == crate::journal::JournalEventKind::DomainSnapshotCommitted;
+                }
+                if !commit_event_found {
+                    return Err(ExecutionLedgerError::SnapshotCorrupt(format!(
+                        "Journal commit event missing for snapshot {}.",
                         snapshot.snapshot_id
                     )));
                 }
