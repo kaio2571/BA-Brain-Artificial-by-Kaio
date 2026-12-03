@@ -298,3 +298,8 @@ A primeira implementação deverá preservar a independência das crates e ofere
 - **Limites:** 8 MiB por artefato, 32 MiB por captura. Body topology, environment, metabolismo e temporal evidence ainda são refs nulas. Restore permanece P3.
 - **Segurança:** nenhum fenótipo promovido, nenhuma hereditariedade/rewiring, executor ou mutação do host. Falhas parciais devolvem receipts dos snapshots já gravados; nada é apagado automaticamente.
 - **CI:** pendente no HEAD desta branch; não declarar P2 validado até os workflows passarem.
+
+
+## Conformidade de fronteira — P2
+
+O snapshot adapter é interno ao Bridge BA Core ↔ K.BA e não expõe operação de escrita no Browser–Repository Bridge Protocol v0. O broker externo permanece read-only conforme ADR-0003. CI, quando aprovado, comprova somente os jobs/testes executados; AIVP independente, sandbox, runner atestado e Completion Gate permanecem não integrados.
