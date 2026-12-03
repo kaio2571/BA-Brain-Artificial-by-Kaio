@@ -293,8 +293,7 @@ impl EnvironmentalSeries {
                         ObservationStatus::Measured | ObservationStatus::Estimated
                     )
                     || !sample.value.is_finite()
-                    || (sample.unit == MetricUnit::Fraction
-                        && !(0.0..=1.0).contains(&sample.value))
+                    || (sample.unit == MetricUnit::Fraction && !(0.0..=1.0).contains(&sample.value))
                     || (sample.unit != MetricUnit::Celsius && sample.value < 0.0)
                     || sample
                         .confidence
@@ -307,9 +306,8 @@ impl EnvironmentalSeries {
                                 .map_or(true, |value| value.trim().is_empty())))
                     || sample.freshness_limit_ms == Some(0)
                     || previous_sequence.is_some_and(|previous| sequence <= previous)
-                    || previous_tick.is_some_and(|previous| {
-                        sample.sampled_at.monotonic_ticks < previous
-                    })
+                    || previous_tick
+                        .is_some_and(|previous| sample.sampled_at.monotonic_ticks < previous)
                 {
                     return Err(EnvironmentalSeriesError::InvalidCheckpoint);
                 }
@@ -631,7 +629,10 @@ mod tests {
         assert_eq!(receipt.accepted_samples, 2);
 
         let checkpoint = series.checkpoint();
-        assert_eq!(checkpoint.schema_version, ENVIRONMENTAL_SERIES_CHECKPOINT_SCHEMA);
+        assert_eq!(
+            checkpoint.schema_version,
+            ENVIRONMENTAL_SERIES_CHECKPOINT_SCHEMA
+        );
         let restored = EnvironmentalSeries::from_checkpoint(checkpoint.clone()).unwrap();
         assert_eq!(restored, series);
         assert_eq!(restored.trends(), series.trends());
