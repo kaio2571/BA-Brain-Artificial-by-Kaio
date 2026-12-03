@@ -119,7 +119,7 @@ A estimativa percentual permanece uma avaliação técnica, não uma soma de mó
 
 ## 6. Atualização — quatro frentes paralelas integradas (2026-12-03)
 
-**Baseline atual da main:** `cd2d09a6a5ca20f9ebc9b1c9222aad8a4dd6c7ef`. As quatro entregas abaixo foram integradas depois do gate físico 35% documentado acima. O resultado físico do SHA `392b425307ce0591e53f4d6d63792597405ebec6` não é automaticamente evidência do novo baseline.
+**Baseline atual da main:** `aaf29912285674ed8a39d487e3ecc67908ccfbe3`. As quatro entregas abaixo foram integradas depois do gate físico 35% documentado acima. O resultado físico do SHA `392b425307ce0591e53f4d6d63792597405ebec6` não é automaticamente evidência do novo baseline.
 
 ### A. Crash injection — PR #25
 
@@ -155,7 +155,7 @@ A estimativa percentual permanece uma avaliação técnica, não uma soma de mó
 
 Os HEADs exatos pré-merge das quatro PRs passaram K.BA, BA Core/Bridge e License Policy, nos toolchains que os workflows configuram. A CI pós-merge do baseline `cd2d09a` também passou nos workflows Bridge (`47110865960`), BA Core (`47110865989`) e License Policy (`47110866101`).
 
-A validação física de série ambiental sequencial ainda está **pendente**. A PR #29 contém o probe/runner que coleta múltiplas amostras reais do Zyphon com os mesmos providers e SequenceGuard, persiste a série e verifica o restore read-only. A execução deve ser feita no host e o log completo preservado em `~/Downloads`. O roteiro e os critérios estão em [BA EnvironmentalSeries — validação sequencial no Zyphon v0.1](BA_ENVIRONMENTAL_SERIES_ZYPHON_V0.1.md).
+A PR #29 está integrada na main (`aaf29912285674ed8a39d487e3ecc67908ccfbe3`). O HEAD pré-merge `79dbf15fe51d9d3633f8b08f80d9565b9f3640e6` passou K.BA Rust 1.75/stable, BA Core, Bridge/Clippy/testes, `--help` release, shell syntax, safety contracts e License Policy (Bridge `47112634078`, K.BA `47112634191`, License `47112634053`). A validação física de série ambiental sequencial ainda está **pendente**; executar `bash scripts/ba_environmental_series_zyphon.sh` no Zyphon e preservar o log completo em `~/Downloads`. O roteiro e os critérios estão em [BA EnvironmentalSeries — validação sequencial no Zyphon v0.1](BA_ENVIRONMENTAL_SERIES_ZYPHON_V0.1.md).
 
 **Critério de conclusão do escopo 45%:** CI do probe aprovada no SHA exato; ensaio multi-amostra no Zyphon com ao menos uma tendência temporal qualificada; Archive/Journal íntegros; restore idêntico; nenhuma intent de execução, chamada ao executor ou mutação de recursos do host. Até esses itens serem comprovados, o avanço de software está integrado, mas o marco global 45% não deve ser registrado como fechado.
 
