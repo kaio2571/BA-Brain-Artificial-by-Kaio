@@ -15,6 +15,7 @@ pub mod body_survey;
 pub mod build_provenance;
 pub mod cgroup_memory_budget;
 pub mod connectome;
+pub mod development_program;
 pub mod developmental_memory;
 pub mod environmental_series;
 pub mod execution_cost;
