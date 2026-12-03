@@ -275,7 +275,7 @@ fn run(journal_directory: &Path, source_shadow_cycle_id: &str) -> Result<(), Box
     // Exercise a real storage-boundary reopen before reporting durable success.
     // This is a close/reopen recovery check, not a power-loss or crash-injection test.
     drop(ledger);
-    let mut reopened_ledger = ExecutionLedger::open(database)?;
+    let reopened_ledger = ExecutionLedger::open(database)?;
     reopened_ledger.verify_integrity()?;
     let mut after_sequence = 0_i64;
     let mut recovered_episode = false;
