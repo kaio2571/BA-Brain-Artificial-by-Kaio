@@ -519,9 +519,14 @@ mod tests {
         drop(ledger);
 
         let reopened = ExecutionLedger::open(directory.database()).unwrap();
-        let report = LeaseLifecycleJournal.recover_after_restart(&reopened).unwrap();
+        let report = LeaseLifecycleJournal
+            .recover_after_restart(&reopened)
+            .unwrap();
         assert_eq!(report.interrupted_count, 1);
-        assert_eq!(report.records[0].state, DurableLeaseState::InterruptedAfterRestart);
+        assert_eq!(
+            report.records[0].state,
+            DurableLeaseState::InterruptedAfterRestart
+        );
         assert_eq!(report.records[0].cost, cost());
         assert_eq!(report.records[0].ttl_ms, None);
     }
@@ -546,7 +551,9 @@ mod tests {
         journal
             .record_granted(&mut ledger, "lease-terminal", None, cost(), Some(1000))
             .unwrap();
-        journal.record_released(&mut ledger, "lease-terminal").unwrap();
+        journal
+            .record_released(&mut ledger, "lease-terminal")
+            .unwrap();
         assert!(matches!(
             journal.record_renewed(&mut ledger, "lease-terminal", 2000),
             Err(DurableLeaseJournalError::InvalidTransition { .. })
