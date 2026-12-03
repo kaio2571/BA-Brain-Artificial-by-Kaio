@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const SCHEMA_VERSION: i64 = 3;
-const MAX_DOMAIN_SNAPSHOT_BYTES: usize = 8 * 1024 * 1024;
+pub const MAX_DOMAIN_SNAPSHOT_BYTES: usize = 8 * 1024 * 1024;
 const ZERO_HASH: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 const MAX_METADATA_ENTRIES: usize = 32;
 const MAX_JSON_BYTES: usize = 16 * 1024;
@@ -732,12 +732,26 @@ impl ExecutionLedger {
     ) -> Result<DomainSnapshotReceipt, ExecutionLedgerError> {
         let payload_sha256 = validate_domain_snapshot_input(&input)?;
         let prepared_events = prepare_journal_events(events)?;
+        if prepared_events.iter().any(|(payload, _)| {
+            payload.correlation_id.as_deref() != Some(input.snapshot_id.as_str())
+        }) {
+            return Err(ExecutionLedgerError::InvalidField(
+                "snapshot.journal_correlation",
+            ));
+        }
         let tx = self
             .connection
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
 
         let existing = read_domain_snapshot(&tx, &input.snapshot_id)?;
         if let Some(snapshot) = existing {
+            verify_domain_snapshot_payload(&snapshot)?;
+            if calculate_domain_snapshot_hash(&snapshot)? != snapshot.snapshot_hash {
+                return Err(ExecutionLedgerError::SnapshotCorrupt(format!(
+                    "Snapshot hash mismatch for {}.",
+                    snapshot.snapshot_id
+                )));
+            }
             if !snapshot_matches_input(&snapshot, &input, &payload_sha256) {
                 return Err(ExecutionLedgerError::SnapshotConflict(
                     input.snapshot_id.clone(),
@@ -885,7 +899,7 @@ impl ExecutionLedger {
             rows.collect::<Result<Vec<_>, _>>()?
         };
         let has_more = rows.len() > limit;
-        let mut snapshots = rows.into_iter().take(limit).collect::<Vec<_>>();
+        let snapshots = rows.into_iter().take(limit).collect::<Vec<_>>();
         for snapshot in &snapshots {
             verify_domain_snapshot_payload(snapshot)?;
         }
@@ -895,7 +909,7 @@ impl ExecutionLedger {
             None
         };
         Ok(DomainSnapshotsPage {
-            snapshots: std::mem::take(&mut snapshots),
+            snapshots,
             next_after_sequence,
         })
     }
@@ -1376,7 +1390,6 @@ impl ExecutionLedger {
                     )));
                 }
                 snapshot_previous = snapshot.snapshot_hash;
-                snapshot_cursor = snapshot.sequence;
             }
             match page.next_after_sequence {
                 Some(next) => snapshot_cursor = next,
