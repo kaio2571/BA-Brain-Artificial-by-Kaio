@@ -4,7 +4,7 @@ Copyright (C) 2026 K410Sh4
 SPDX-License-Identifier: GPL-3.0-only
 
 **Data:** 2026-12-03  
-**Baseline de código:** `main` em `6bdba28662e108f3e6b72871a09951681b1acae0` (após integração das PRs #18, #19 e #20).  
+**Baseline de código:** `main` em `392b425307ce0591e53f4d6d63792597405ebec6` (após PRs #18–#20 e correção de validação PR #23).  
 **Objetivo:** fechar a continuidade desenvolvimental entre estado persistido, restauração semântica, histórico ambiental e reconciliação operacional.
 
 ## 1. Entregas integradas
@@ -37,7 +37,32 @@ A integração do journal no caminho real de admissão ainda precisa ser feita: 
 
 ## 2. Evidência e estado do Zyphon
 
-A execução reportada anteriormente no Zyphon foi concluída com PASS no SHA P2 `2cf18c2adddb879cf128c563548e9f6fcacba0a4`. Ela comprovou o Shadow integrado, 29 observações qualificadas, Journal íntegro e close/reopen do episódio P2. A série pressão/recuperação do developmental probe era fixture determinístico, não telemetria física. Esse resultado antecede P3, PR #19 e PR #20 e **não valida o novo SHA composto**.
+A campanha P2 antiga permanece apenas como evidência histórica e não foi usada para aprovar o baseline composto. A execução abaixo valida o SHA atual exato, posterior a P3, EnvironmentalSeries, reconciliação/leases e à correção da PR #23.
+
+### Execução composta validada — Zyphon (2026-12-03 09:14:17 -03:00)
+
+**Resultado:** `RESULT: PASS` / `EXIT=0`  
+**Host:** Zyphon — Arch Linux, kernel `7.3.6-arch1-1`, Rust `1.100.0`, Cargo `1.100.0`  
+**SHA exato validado:** `392b425307ce0591e53f4d6d63792597405ebec6`  
+**Log:** `~/Downloads/ba-continuity-35-zyphon-20261203-091417.log`  
+**Journal preservado (modo 0700):** `~/.local/state/ba/continuity-35-20261203-091417.t4TIFT`
+
+| Verificação | Resultado |
+|---|---:|
+| K.BA `cargo test --all-targets` | 86 testes aprovados |
+| BA Core `cargo test --all-targets` | 314 testes aprovados |
+| Bridge `cargo test --all-targets` | 30 testes aprovados |
+| Total das três crates | **430 aprovados, 0 falhas** |
+| Release `temporal_shadow_cycle_probe` | Build aprovado |
+| Release `developmental_validation_probe` | Build aprovado |
+| GPL-3.0-only | Aprovada |
+
+**Stage 1 — evidência física no Zyphon:** cgroup v2 e controlador de memória disponíveis; o probe executou em scope systemd transitório com `MemoryHigh=3 GiB`, `MemoryMax=4 GiB` e `MemorySwapMax=0`. Dois provedores Linux entregaram 29 observações qualificadas. O orçamento de CPU/RAM passou os gates declarados; o ciclo integrado foi registrado; Shadow candidate foi aceito; Journal ficou íntegro. O passo de Allostasis em memória registrou atualização regional limitada (`target 0 → 0.0001809979`, `adaptation_active=true`). Isso não significa aplicação do candidato Shadow: `shadow_adaptation_applied=false`, `execution_ledger_intent_created=false` e `component_executor_invoked=false`. Nenhuma configuração do host, hardware ou sistema operacional foi mutada.
+
+**Stage 2 — continuidade desenvolvimental:** o probe das três frentes executou 50 ticks sobre `deterministic_controlled_fixture`, associado ao Shadow ID `shadow-cycle-1796300141595-755`. O sinal conservou massa (`signal_mass_residual=0`); o candidato Connectome ficou `AcceptedForReview`; nenhum fenótipo foi promovido, não houve mutação hereditária nem rewiring estrutural. O Journal do mesmo ensaio passou por close/reopen, verificou integridade e recuperou o episódio. `organism_state_restore_round_trip=verified` e `organism_state_restore_read_only=true`.
+
+**Escopo e limites:** a evidência física corresponde a um ciclo de providers Linux e ao Shadow read-only sob limites de cgroup; os 50 ticks de pressão/recuperação são fixture determinístico, não 50 ciclos de sensores físicos. A recuperação comprovada é close/reopen SQLite, **não** kill -9, crash injection, queda de energia ou recuperação de transação interrompida. NeuralDNA, NeuralStem e BACKBONE permanecem `SpecificationOnly`; não se declara genoma executável, hereditariedade ou diferenciação implementada.
+
 
 Para revalidar o baseline integrado, usar:
 
@@ -68,7 +93,7 @@ O marco só é declarado fechado após o log do **SHA exato fixado pelo script**
 - `recovery_scope=close_reopen_not_crash_injection`;
 - `host_resource_mutations=none`.
 
-CI verde comprova os jobs executados; não substitui essa execução no host. Até o novo log ser coletado, o software P1/P2/P3 + séries + reconciliação/leases está integrado em `main`, mas o gate físico do SHA composto continua pendente.
+A CI Rust 1.75/Bridge e a License Policy passaram na PR #23; o ensaio físico no Zyphon acima também passou no SHA exato. Portanto, o gate de continuidade integrado definido para este marco está **FECHADO**. O resultado não elimina as lacunas deliberadamente listadas abaixo.
 
 ## 4. Lacunas deliberadamente mantidas
 
@@ -81,12 +106,12 @@ CI verde comprova os jobs executados; não substitui essa execução no host. At
 
 ## 5. Próxima sequência
 
-1. Executar o script no Zyphon sobre o SHA atual de `main` e arquivar o log.
-2. Desenvolver crash injection nos limites de escrita de snapshot/Journal, com processo independente e recuperação sem replay.
-3. Integrar EnvironmentalSeries ao fluxo de evidência ambiental e projetar DTOs próprios para persistência, sem preencher os campos null por inferência.
-4. Acoplar o LeaseLifecycleJournal ao admission path com política fail-closed e testes de concorrência/falha.
+1. Desenvolver crash injection nos limites de escrita de snapshot/Journal, com processo independente e recuperação sem replay.
+2. Integrar EnvironmentalSeries ao fluxo de evidência ambiental e projetar DTOs próprios para persistência, sem preencher os campos null por inferência.
+3. Acoplar o LeaseLifecycleJournal ao admission path com política fail-closed e testes de concorrência/falha.
+4. Criar coleta física multi-amostra com relógios, sequências, frescor e proveniência preservados, sem confundir fixtures de desenvolvimento com observações do host.
 5. Só depois avançar para Guardian operacional, sandbox desenvolvimental e gates independentes de NeuralDNA/NeuralStem/BACKBONE.
 
 ---
 
-A estimativa percentual permanece uma avaliação técnica, não uma soma de módulos. O software de continuidade está consolidado; o marco global de 35% ainda depende da validação Zyphon no SHA composto e não deve ser declarado concluído antes dela.
+A estimativa percentual permanece uma avaliação técnica, não uma soma de módulos. O **gate de continuidade que define o marco de 35% foi aprovado** no SHA `392b425` e no host Zyphon, conforme a evidência registrada acima. Isso fecha esta etapa de integração; não significa que NeuralDNA/NeuralStem/BACKBONE, crash recovery, promoção fenotípica, rewiring ou execução autônoma estejam implementados.

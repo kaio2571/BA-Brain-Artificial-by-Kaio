@@ -9,7 +9,7 @@ Priorizar fundamentos integrados, observáveis e reversíveis. Cada fase precisa
 
 ## Estado atual — Continuidade integrada (2026-12-03)
 
-**Baseline de código após os merges:** `6bdba28662e108f3e6b72871a09951681b1acae0`. Este snapshot passa a superseder o resumo histórico abaixo quando houver divergência.
+**Baseline de código atual:** `392b425307ce0591e53f4d6d63792597405ebec6`. Este snapshot passa a superseder o resumo histórico abaixo quando houver divergência.
 
 - **PR #16 — P1 Archive:** integrada (`928e947ebd16453f332e0f523138887bd480be04`).
 - **PR #17 — P2 Persistência tipada:** integrada (`2cf18c2adddb879cf128c563548e9f6fcacba0a4`).
@@ -21,9 +21,9 @@ Priorizar fundamentos integrados, observáveis e reversíveis. Cada fase precisa
 
 **Limites ainda ativos:** close/reopen não é crash/power-loss injection; o ExecutionLeaseManager continua process-local e não reconstitui reservas; EnvironmentalSeries ainda não é persistido no manifesto nem conectado ao controlador; body topology, environment, metabolism e temporal evidence seguem ausentes/null no schema v1; NeuralDNA, NeuralStem e BACKBONE permanecem `SpecificationOnly`.
 
-**Zyphon:** a campanha anterior passou no SHA P2 `2cf18c2`, mas antecede os merges #18–#20. O marco de 35% só fecha após executar `scripts/ba_continuity_35_validation.sh` no SHA atual fixado por `origin/main`, com restore P3 confirmado no mesmo Journal do Shadow.
+**Zyphon — continuidade integrada: PASS.** O SHA `392b425307ce0591e53f4d6d63792597405ebec6` foi validado fisicamente em 2026-12-03: `cargo test --all-targets` passou nas três crates (430 testes), ambos os probes release compilaram, Shadow registrou um ciclo com 29 observações qualificadas e o P2/P3 restaurou o estado read-only após close/reopen do mesmo Journal. O relatório detalhado está em [BA_CONTINUITY_INTEGRATED_V0.1.md](BA_CONTINUITY_INTEGRATED_V0.1.md). A validação é limitada: o estágio de 50 ticks usa fixture determinístico, não amostras físicas contínuas; não houve crash injection, promoção fenotípica, rewiring ou execução de componentes; NeuralDNA/NeuralStem/BACKBONE continuam `SpecificationOnly`.
 
-**Próximos gates:** (1) validar o SHA composto no Zyphon; (2) crash injection no Archive/Journal sem replay; (3) persistir DTOs ambientais próprios; (4) integrar LeaseLifecycleJournal ao admission path com fail-closed; (5) avançar NeuralDNA/NeuralStem/BACKBONE por gates independentes.
+**Próximos gates:** (1) crash injection no Archive/Journal sem replay; (2) persistir DTOs ambientais próprios e integrar EnvironmentalSeries ao fluxo temporal; (3) integrar LeaseLifecycleJournal ao admission path com fail-closed; (4) desenvolver coleta física multi-amostra mantendo domínio de relógio, sequência e proveniência; (5) avançar NeuralDNA/NeuralStem/BACKBONE por gates independentes.
 
 Documento operacional detalhado: [BA Continuidade Integrada v0.1](BA_CONTINUITY_INTEGRATED_V0.1.md).
 
