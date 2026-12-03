@@ -1,7 +1,7 @@
 # BA — Estado de Implementação e Evidências
 
-**Atualizado em:** 2026-12-02  
-**Baseline da main:** `00a3b446a3023f6e6d3be77b8ccfe9d89be38358` (merge squash da PR #12).  
+**Atualizado em:** 2026-12-03  
+**Baseline da main:** `0c93d37a525e82c93556d92d5e7b5a0ca28b58f2` (PR #14 merged; PR #12 permanece como marco de integração das três frentes).  
 **Finalidade:** registrar estado integrado, protótipos, evidências e gates pendentes sem confundir implementação de software com validação física.  
 **Regra:** PR/branch não é integração; CI não substitui execução no host-alvo; protótipo não é capacidade operacional.
 
@@ -263,3 +263,18 @@ Os testes adicionais verificam:
 - ajuda sem classificar a execução como falha.
 
 Padrão para todas as fases futuras: [BA_ERROR_HANDLING_STANDARD.md](BA_ERROR_HANDLING_STANDARD.md). A PR #5 foi integrada; os checks pós-merge do HEAD `4893113` também passaram.
+
+
+## Snapshot atual — 2026-12-03
+
+- **main:** `0c93d37a525e82c93556d92d5e7b5a0ca28b58f2`.
+- **PR #14:** merged por squash. Freshness coverage ampliada; recibo Allostasis mais auditável; Journal close/reopen e recuperação do episódio verificados pelo probe. Isso não comprova crash/power-loss recovery.
+- **CI pré-merge do HEAD `03b750efccd8d9dc1c124bd7721d434f525fe5aa`:** GPL-3.0-only PASS; K.BA Rust 1.75/stable PASS; Python client/cognitive memory PASS; Bridge Rust 1.75 fmt/Clippy/testes e safety contracts PASS.
+- **CI pós-merge no commit `0c93d37`:** PASS — License Policy, K.BA Runtime (Rust 1.75/stable e Python) e BA Core ↔ K.BA Bridge (fmt, Clippy, testes e safety contracts).
+- **Zyphon:** execução física do novo snapshot NOT RUN; será realizada depois dos incrementos de software.
+
+### Próxima arquitetura — persistência integrada do estado do organismo
+
+Proposta registrada em [BA_PERSISTENT_ORGANISM_STATE_V0.1.md](BA_PERSISTENT_ORGANISM_STATE_V0.1.md). A lacuna central é que o Journal registra eventos e proveniência, mas não persiste o estado integral de DevelopmentalMemory, Connectome e fenótipos. A proposta define quatro responsabilidades: BA Core (semântica do estado), K.BA Execution Ledger (ciclo operacional), Decision Journal (eventos/governança) e Developmental Snapshot Archive (snapshots versionados e endereçados por conteúdo).
+
+A primeira implementação deverá preservar a independência das crates e oferecer uma operação transacional única para snapshot + lote de eventos Journal, com SHA-256, schema explícito, idempotência e falha fechada. A restauração será inicialmente read-only; não haverá promoção de fenótipo, hereditariedade, rewiring, executor ou mutação do host. A maturidade de NeuralDNA, NeuralStem e BACKBONE permanece independente e `SpecificationOnly` nos fixtures.
