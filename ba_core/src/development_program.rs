@@ -103,8 +103,14 @@ pub enum DevelopmentProgramError {
     InvalidStageCount,
     InvalidStageId(String),
     DuplicateStage(String),
-    UnknownPrerequisite { stage_id: String, prerequisite: String },
-    DuplicatePrerequisite { stage_id: String, prerequisite: String },
+    UnknownPrerequisite {
+        stage_id: String,
+        prerequisite: String,
+    },
+    DuplicatePrerequisite {
+        stage_id: String,
+        prerequisite: String,
+    },
     CyclicPrerequisites,
     InvalidStagePolicy(String),
     StageNotFound(String),
@@ -152,9 +158,7 @@ impl DevelopmentProgram {
             &specification.active_phenotype_snapshot_ref,
             "active_phenotype_snapshot_ref",
         )?;
-        if specification.stages.is_empty()
-            || specification.stages.len() > MAX_DEVELOPMENT_STAGES
-        {
+        if specification.stages.is_empty() || specification.stages.len() > MAX_DEVELOPMENT_STAGES {
             return Err(DevelopmentProgramError::InvalidStageCount);
         }
 
@@ -280,8 +284,10 @@ impl DevelopmentProgram {
                 stage_id.to_owned(),
             ));
         }
-        self.stages.get_mut(stage_id).expect("stage was validated").status =
-            DevelopmentStageStatus::InProgress;
+        self.stages
+            .get_mut(stage_id)
+            .expect("stage was validated")
+            .status = DevelopmentStageStatus::InProgress;
         Ok(())
     }
 
@@ -309,7 +315,10 @@ impl DevelopmentProgram {
         let fitness = derive_fitness(&evaluation);
         let policy = &record.specification;
         let evidence_present = policy.required_evidence_refs.iter().all(|required| {
-            evaluation.evidence_refs.iter().any(|provided| provided == required)
+            evaluation
+                .evidence_refs
+                .iter()
+                .any(|provided| provided == required)
         });
         let accepted = evidence_present
             && evaluation.validation_case_count >= policy.minimum_validation_cases
@@ -468,9 +477,7 @@ fn validate_evaluation(
     if evaluation.evidence_refs.is_empty()
         || evaluation.evidence_refs.len() > MAX_STAGE_EVIDENCE_REFS
     {
-        return Err(DevelopmentProgramError::InvalidEvaluation(
-            "evidence_refs",
-        ));
+        return Err(DevelopmentProgramError::InvalidEvaluation("evidence_refs"));
     }
     let mut evidence_refs = BTreeSet::new();
     for reference in &evaluation.evidence_refs {
@@ -637,7 +644,11 @@ mod tests {
     fn staged_prerequisites_require_independent_approval() {
         let mut program = program(vec![
             stage("substrate", DevelopmentalPillar::Backbone, vec![]),
-            stage("differentiation", DevelopmentalPillar::NeuralStem, vec!["substrate"]),
+            stage(
+                "differentiation",
+                DevelopmentalPillar::NeuralStem,
+                vec!["substrate"],
+            ),
         ]);
         assert_eq!(program.ready_stage_ids(), vec!["substrate"]);
         assert_eq!(
@@ -649,7 +660,10 @@ mod tests {
         program.begin_stage("substrate").unwrap();
         assert_eq!(
             program
-                .evaluate_stage("substrate", evaluation("substrate", "phenotype:candidate-v2"))
+                .evaluate_stage(
+                    "substrate",
+                    evaluation("substrate", "phenotype:candidate-v2")
+                )
                 .unwrap(),
             DevelopmentStageStatus::AcceptedForReview
         );
@@ -662,11 +676,18 @@ mod tests {
 
     #[test]
     fn candidate_is_not_promoted_when_evaluation_passes_or_is_approved() {
-        let mut program = program(vec![stage("neural-stem", DevelopmentalPillar::NeuralStem, vec![])]);
+        let mut program = program(vec![stage(
+            "neural-stem",
+            DevelopmentalPillar::NeuralStem,
+            vec![],
+        )]);
         program.begin_stage("neural-stem").unwrap();
         assert_eq!(
             program
-                .evaluate_stage("neural-stem", evaluation("neural-stem", "phenotype:candidate-v2"))
+                .evaluate_stage(
+                    "neural-stem",
+                    evaluation("neural-stem", "phenotype:candidate-v2")
+                )
                 .unwrap(),
             DevelopmentStageStatus::AcceptedForReview
         );
@@ -674,7 +695,9 @@ mod tests {
             program.active_phenotype_snapshot_ref(),
             "phenotype:active-v1"
         );
-        program.approve_stage("neural-stem", "approval:review-001").unwrap();
+        program
+            .approve_stage("neural-stem", "approval:review-001")
+            .unwrap();
         assert_eq!(
             program.active_phenotype_snapshot_ref(),
             "phenotype:active-v1"
@@ -683,7 +706,11 @@ mod tests {
 
     #[test]
     fn worst_region_regression_rejects_candidate_despite_high_mean() {
-        let mut program = program(vec![stage("connectome", DevelopmentalPillar::Backbone, vec![])]);
+        let mut program = program(vec![stage(
+            "connectome",
+            DevelopmentalPillar::Backbone,
+            vec![],
+        )]);
         program.begin_stage("connectome").unwrap();
         let mut candidate = evaluation("connectome", "phenotype:candidate-v2");
         candidate.regional_fitness[1].candidate_fitness = 0.10;
@@ -699,7 +726,11 @@ mod tests {
 
     #[test]
     fn stale_baseline_cannot_be_used_for_a_candidate() {
-        let mut program = program(vec![stage("neural-dna", DevelopmentalPillar::NeuralDna, vec![])]);
+        let mut program = program(vec![stage(
+            "neural-dna",
+            DevelopmentalPillar::NeuralDna,
+            vec![],
+        )]);
         program.begin_stage("neural-dna").unwrap();
         let mut candidate = evaluation("neural-dna", "phenotype:candidate-v2");
         candidate.baseline_phenotype_snapshot_ref = "phenotype:old-baseline".to_owned();
@@ -715,7 +746,11 @@ mod tests {
 
     #[test]
     fn rollback_discards_candidate_without_changing_active_identity() {
-        let mut program = program(vec![stage("dna-experiment", DevelopmentalPillar::NeuralDna, vec![])]);
+        let mut program = program(vec![stage(
+            "dna-experiment",
+            DevelopmentalPillar::NeuralDna,
+            vec![],
+        )]);
         program.begin_stage("dna-experiment").unwrap();
         program
             .rollback_stage("dna-experiment", "rollback:test-rejected-candidate")
@@ -754,7 +789,11 @@ mod tests {
 
     #[test]
     fn failed_numeric_gate_is_terminal_until_explicit_rollback() {
-        let mut program = program(vec![stage("backbone", DevelopmentalPillar::Backbone, vec![])]);
+        let mut program = program(vec![stage(
+            "backbone",
+            DevelopmentalPillar::Backbone,
+            vec![],
+        )]);
         program.begin_stage("backbone").unwrap();
         let mut candidate = evaluation("backbone", "phenotype:candidate-v2");
         candidate.resilience_score = 0.1;
