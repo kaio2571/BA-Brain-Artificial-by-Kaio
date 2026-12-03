@@ -4,13 +4,14 @@
 use kba_cognitive_runtime::{
     ActionEvidence, ActionProposal, ActionRisk, AdaptiveCognitiveNetwork, CognitiveCapability,
     CognitiveConnection, CognitiveRequest, CognitiveRuntime, ComponentExecutor, ComponentId,
-    ConnectionKind, DecisionJournal, EvidenceAuthority, EvidenceFreshness,
+    ConnectionKind, DecisionJournal, DurableLeaseState, EvidenceAuthority, EvidenceFreshness,
     EvidenceVerificationError, ExecutionControl, ExecutionLeaseManager, ExecutionLedger,
     ExecutionStatus, ExecutionTarget, ExecutorRegistry, GovernedExecutionContext, Guardian,
     GuardianPolicy, GuardianReason, HumanApprovalAuthority, HumanApprovalReceipt,
-    HumanApprovalVerificationError, JournalEventInput, JournalEventKind, LedgerStatus, NetworkNode,
-    NeuralComponent, NeuralComponentKind, ResourceBudget, ResourceSnapshot, ResourceVector,
-    RuntimeError, VerifiedEvidence, VerifiedHumanApproval, CONTRACT_SCHEMA_VERSION,
+    HumanApprovalVerificationError, JournalEventInput, JournalEventKind, LeaseLifecycleJournal,
+    LedgerStatus, NetworkNode, NeuralComponent, NeuralComponentKind, ResourceBudget,
+    ResourceSnapshot, ResourceVector, RuntimeError, VerifiedEvidence, VerifiedHumanApproval,
+    CONTRACT_SCHEMA_VERSION,
 };
 use rusqlite::Connection;
 use serde_json::{json, Value};
@@ -350,10 +351,88 @@ fn governed_runtime_journals_decision_and_executes_only_after_permit() {
     assert_eq!(events[3].payload.kind, JournalEventKind::LeaseReleased);
     assert_eq!(events[4].payload.kind, JournalEventKind::ExecutionObserved);
 
+    let recovered = LeaseLifecycleJournal
+        .recover_after_restart(&ledger)
+        .unwrap();
+    assert_eq!(recovered.interrupted_count, 0);
+    assert_eq!(recovered.records.len(), 1);
+    assert_eq!(recovered.records[0].state, DurableLeaseState::Released);
+    assert_eq!(
+        recovered.records[0].correlation_id.as_deref(),
+        Some("permit-operation-001")
+    );
+
     let ledger_events = serde_json::to_string(&ledger.list_events().unwrap()).unwrap();
     let journal_events = serde_json::to_string(&events).unwrap();
     assert!(!ledger_events.contains("never persist"));
     assert!(!journal_events.contains("never persist"));
+    ledger.verify_integrity().unwrap();
+}
+
+#[test]
+fn governed_runtime_fails_closed_when_durable_lease_grant_cannot_be_recorded() {
+    let directory = TestDirectory::new();
+    let mut ledger = ExecutionLedger::open(directory.database()).unwrap();
+    let external = Connection::open(directory.database()).unwrap();
+    external
+        .execute_batch(
+            "CREATE TRIGGER reject_durable_lease_grant
+             BEFORE INSERT ON decision_journal_events
+             WHEN instr(NEW.event_json, 'lease_record_schema') > 0
+             BEGIN
+                 SELECT RAISE(ABORT, 'injected durable lease grant failure');
+             END;",
+        )
+        .unwrap();
+
+    let journal = DecisionJournal;
+    let (runtime, budget, calls) = runtime();
+    let leases = ExecutionLeaseManager::new(budget.max, 1, 0).unwrap();
+    let control = ExecutionControl::unbounded();
+    let guardian = guardian(budget);
+
+    let result = runtime.execute_governed_with_ledger(
+        &request("durable-lease-denied-operation-001"),
+        &proposal("durable-lease-denied-operation-001", ActionRisk::Reversible),
+        GovernedExecutionContext {
+            guardian: &guardian,
+            control: &control,
+            leases: &leases,
+            ledger: &mut ledger,
+            journal: &journal,
+            lease_ttl: Duration::from_secs(2),
+        },
+    );
+
+    match result {
+        Err(RuntimeError::GovernanceJournal(error)) => {
+            assert!(error.contains("injected durable lease grant failure"));
+        }
+        other => panic!("expected fail-closed durable lease error, got {other:?}"),
+    }
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    assert_eq!(leases.snapshot().unwrap().active, 0);
+    assert_eq!(
+        ledger
+            .get_operation("durable-lease-denied-operation-001")
+            .unwrap()
+            .unwrap()
+            .status,
+        LedgerStatus::Executing
+    );
+
+    external
+        .execute_batch("DROP TRIGGER reject_durable_lease_grant;")
+        .unwrap();
+    assert_eq!(ledger.recover_interrupted().unwrap(), 1);
+    assert_eq!(
+        ledger
+            .get_operation("durable-lease-denied-operation-001")
+            .unwrap()
+            .unwrap()
+            .status,
+        LedgerStatus::ReconciliationRequired
+    );
     ledger.verify_integrity().unwrap();
 }
 

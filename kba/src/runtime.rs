@@ -6,11 +6,12 @@ use crate::{
     ExecutionControl, ExecutionControlError, ExecutionIntent, ExecutionLeaseManager,
     ExecutionLedger, ExecutionLedgerError, ExecutionReceipt, ExecutorRegistry, Guardian,
     GuardianOutcome, GuardianReason, HumanApprovalAuthority, HumanApprovalReceipt,
-    JournalEventInput, JournalEventKind, LeaseError, PlannedComponent, ReceiptOutcome,
-    ResourceBudget, ResourceSnapshot,
+    JournalEventInput, JournalEventKind, LeaseError, LeaseLifecycleJournal, PlannedComponent,
+    ReceiptOutcome, ResourceBudget, ResourceSnapshot,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::fmt::{Display, Formatter};
 use std::time::{Duration, Instant};
@@ -619,50 +620,41 @@ impl CognitiveRuntime {
                 }
             };
 
-            if let Some((journal, ledger)) = journal_context.as_mut() {
-                let mut details = BTreeMap::new();
-                details.insert(
-                    "component_id".to_owned(),
-                    selection.component_id.to_string(),
+            // The durable lease receipt is mandatory on the governed path.
+            // If persistence fails, returning here drops the process-local lease
+            // and prevents the executor from starting.
+            let durable_lease_key = if let Some((_, ledger)) = journal_context.as_mut() {
+                let lease_key = durable_lease_id(
+                    &request.request_id,
+                    &selection.component_id.to_string(),
+                    lease.id(),
                 );
-                details.insert("lease_id".to_owned(), lease.id().to_string());
-                if let Some(ttl) = lease_ttl {
-                    details.insert("ttl_ms".to_owned(), ttl.as_millis().to_string());
-                }
-                journal
-                    .append(
+                let ttl_ms = lease_ttl.map(duration_to_ceil_millis).transpose()?;
+                LeaseLifecycleJournal
+                    .record_granted(
                         ledger,
-                        JournalEventInput {
-                            subject_id: request.request_id.clone(),
-                            correlation_id: Some(request.request_id.clone()),
-                            kind: JournalEventKind::LeaseGranted,
-                            details,
-                        },
+                        &lease_key,
+                        Some(&request.request_id),
+                        lease.cost(),
+                        ttl_ms,
                     )
                     .map_err(|error| RuntimeError::GovernanceJournal(error.to_string()))?;
-            }
+                Some(lease_key)
+            } else {
+                None
+            };
 
             let execution_control = lease.control();
             let result = executor.execute_controlled(request, component, execution_control);
             let control_error = execution_control.check().err();
             drop(lease);
 
-            if let Some((journal, ledger)) = journal_context.as_mut() {
-                let mut details = BTreeMap::new();
-                details.insert(
-                    "component_id".to_owned(),
-                    selection.component_id.to_string(),
-                );
-                if let Err(error) = journal.append(
-                    ledger,
-                    JournalEventInput {
-                        subject_id: request.request_id.clone(),
-                        correlation_id: Some(request.request_id.clone()),
-                        kind: JournalEventKind::LeaseReleased,
-                        details,
-                    },
-                ) {
-                    journal_warnings.push(format!("lease release event not recorded: {error}"));
+            if let (Some(lease_key), Some((_, ledger))) =
+                (durable_lease_key.as_deref(), journal_context.as_mut())
+            {
+                if let Err(error) = LeaseLifecycleJournal.record_released(ledger, lease_key) {
+                    journal_warnings
+                        .push(format!("durable lease release event not recorded: {error}"));
                 }
             }
 
@@ -719,6 +711,27 @@ impl CognitiveRuntime {
             journal_warnings,
         })
     }
+}
+
+fn duration_to_ceil_millis(duration: Duration) -> Result<u64, RuntimeError> {
+    let mut millis = duration.as_millis();
+    if duration.subsec_nanos() % 1_000_000 != 0 {
+        millis = millis.saturating_add(1);
+    }
+    millis = millis.max(1);
+    u64::try_from(millis)
+        .map_err(|_| RuntimeError::ExecutionAdmission("lease TTL exceeds journal range".to_owned()))
+}
+
+fn durable_lease_id(request_id: &str, component_id: &str, process_lease_id: u64) -> String {
+    let material = format!("{request_id}:{component_id}:{process_lease_id}");
+    let digest = Sha256::digest(material.as_bytes());
+    let mut hex = String::with_capacity(digest.len() * 2);
+    for byte in digest {
+        use std::fmt::Write as _;
+        let _ = write!(&mut hex, "{byte:02x}");
+    }
+    format!("lease-{hex}")
 }
 
 fn record_control_failure(
