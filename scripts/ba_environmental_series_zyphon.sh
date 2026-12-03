@@ -18,8 +18,6 @@ mkdir -p "$HOME/Downloads"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 LOG="$HOME/Downloads/ba-environmental-series-zyphon-$STAMP.log"
 STATE_PARENT="$HOME/.local/state/ba"
-WORK_PARENT=""
-WORKTREE=""
 JOURNAL_DIR=""
 
 SAMPLES="${1:-6}"
@@ -32,20 +30,20 @@ if [[ $# -gt 4 ]]; then
     exit 2
 fi
 
-cleanup() {
-    local status=$?
-    if [[ -n "$WORKTREE" && -d "$WORKTREE" ]]; then
-        git -C "$ROOT" worktree remove --force "$WORKTREE" >/dev/null 2>&1 || true
-    fi
-    if [[ -n "$WORK_PARENT" && -d "$WORK_PARENT" ]]; then
-        rm -rf -- "$WORK_PARENT"
-    fi
-    return "$status"
-}
-trap cleanup EXIT
-
 if (
     set -Eeuo pipefail
+
+    WORK_PARENT="$(mktemp -d /tmp/ba-env-series-parent.XXXXXX)"
+    WORKTREE="$WORK_PARENT/worktree"
+    cleanup_worktree() {
+        if [[ -n "$WORKTREE" && -d "$WORKTREE" ]]; then
+            git -C "$ROOT" worktree remove --force "$WORKTREE" >/dev/null 2>&1 || true
+        fi
+        if [[ -n "$WORK_PARENT" && -d "$WORK_PARENT" ]]; then
+            rm -rf -- "$WORK_PARENT"
+        fi
+    }
+    trap cleanup_worktree EXIT
 
     echo "=== BA ENVIRONMENTAL SERIES — ZYPHON ==="
     echo "started_at=$(date --iso-8601=seconds)"
@@ -63,8 +61,6 @@ if (
     git -C "$ROOT" cat-file -e "$SHA:scripts/ba_environmental_series_zyphon.sh"
 
     echo "=== CREATE ISOLATED DETACHED WORKTREE ==="
-    WORK_PARENT="$(mktemp -d /tmp/ba-env-series-parent.XXXXXX)"
-    WORKTREE="$WORK_PARENT/worktree"
     git -C "$ROOT" worktree add --detach "$WORKTREE" "$SHA"
     cd "$WORKTREE"
 
