@@ -372,6 +372,31 @@ fn main() -> Result<(), String> {
                 policy: freshness,
             },
             ProviderMetricFreshnessPolicy {
+                provider_id: PROC_PROVIDER.to_owned(),
+                metric: MetricKind::MemoryAvailable,
+                policy: freshness,
+            },
+            ProviderMetricFreshnessPolicy {
+                provider_id: PROC_PROVIDER.to_owned(),
+                metric: MetricKind::MemoryFree,
+                policy: freshness,
+            },
+            ProviderMetricFreshnessPolicy {
+                provider_id: PROC_PROVIDER.to_owned(),
+                metric: MetricKind::StorageReadBandwidth,
+                policy: freshness,
+            },
+            ProviderMetricFreshnessPolicy {
+                provider_id: PROC_PROVIDER.to_owned(),
+                metric: MetricKind::StorageWriteBandwidth,
+                policy: freshness,
+            },
+            ProviderMetricFreshnessPolicy {
+                provider_id: CGROUP_PROVIDER.to_owned(),
+                metric: MetricKind::ProcessMemoryResident,
+                policy: freshness,
+            },
+            ProviderMetricFreshnessPolicy {
                 provider_id: CGROUP_PROVIDER.to_owned(),
                 metric: MetricKind::CgroupMemoryCurrent,
                 policy: freshness,
@@ -384,6 +409,36 @@ fn main() -> Result<(), String> {
             ProviderMetricFreshnessPolicy {
                 provider_id: CGROUP_PROVIDER.to_owned(),
                 metric: MetricKind::CgroupMemoryHigh,
+                policy: freshness,
+            },
+            ProviderMetricFreshnessPolicy {
+                provider_id: CGROUP_PROVIDER.to_owned(),
+                metric: MetricKind::CgroupSwapCurrent,
+                policy: freshness,
+            },
+            ProviderMetricFreshnessPolicy {
+                provider_id: CGROUP_PROVIDER.to_owned(),
+                metric: MetricKind::CgroupSwapLimit,
+                policy: freshness,
+            },
+            ProviderMetricFreshnessPolicy {
+                provider_id: CGROUP_PROVIDER.to_owned(),
+                metric: MetricKind::SystemMemoryPressureSome,
+                policy: freshness,
+            },
+            ProviderMetricFreshnessPolicy {
+                provider_id: CGROUP_PROVIDER.to_owned(),
+                metric: MetricKind::SystemMemoryPressureFull,
+                policy: freshness,
+            },
+            ProviderMetricFreshnessPolicy {
+                provider_id: CGROUP_PROVIDER.to_owned(),
+                metric: MetricKind::CgroupMemoryPressureSome,
+                policy: freshness,
+            },
+            ProviderMetricFreshnessPolicy {
+                provider_id: CGROUP_PROVIDER.to_owned(),
+                metric: MetricKind::CgroupMemoryPressureFull,
                 policy: freshness,
             },
         ],
@@ -690,6 +745,18 @@ fn main() -> Result<(), String> {
             region.allostasis.target_after.to_string(),
         );
         details.insert(
+            "allostatic_desired_target".to_owned(),
+            region.allostasis.desired_target.to_string(),
+        );
+        details.insert(
+            "allostatic_target_change".to_owned(),
+            region.allostasis.target_change.to_string(),
+        );
+        details.insert(
+            "allostatic_persistence_memory".to_owned(),
+            region.allostasis.persistence_memory.to_string(),
+        );
+        details.insert(
             "phenotype_axes_before".to_owned(),
             journal_phenotype_axes_value(region.phenotype.axes_before),
         );
@@ -738,8 +805,24 @@ fn main() -> Result<(), String> {
         );
         println!("integrated_cycle_dt_ns={}", temporal.dt_ns);
         println!(
+            "integrated_allostatic_target_before={}",
+            region.allostasis.target_before
+        );
+        println!(
+            "integrated_allostatic_desired_target={}",
+            region.allostasis.desired_target
+        );
+        println!(
+            "integrated_allostatic_target_after={}",
+            region.allostasis.target_after
+        );
+        println!(
             "integrated_allostatic_target_change={}",
             region.allostasis.target_change
+        );
+        println!(
+            "integrated_allostatic_persistence_memory={}",
+            region.allostasis.persistence_memory
         );
         println!(
             "integrated_phenotype_axes_after={:?}",
