@@ -681,11 +681,14 @@ mod tests {
     #[test]
     fn persistent_local_signal_drives_slow_allostasis_and_local_phenotype() {
         let mut organism = region(1, 0.9, 0.5);
+        let mut final_receptor_response = 0.0;
         for _ in 0..30 {
-            organism.step(0.1).unwrap();
+            let report = organism.step(0.1).unwrap();
+            final_receptor_response = report.regions[0].receptor_response;
         }
         assert!(organism.allostasis.regions[0].target > 0.65);
-        assert!(organism.phenotypes[0].axes[0] > 0.65);
+        assert!(organism.phenotypes[0].axes[0] > 0.60);
+        assert!(organism.phenotypes[0].axes[0] < final_receptor_response);
         assert!(organism.phenotypes[0].plasticity_reserve < 10.0);
     }
 

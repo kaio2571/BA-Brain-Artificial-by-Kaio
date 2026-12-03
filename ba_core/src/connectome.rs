@@ -633,11 +633,12 @@ mod tests {
     fn exact_training_validation_overlap_is_rejected() {
         let active = base_connectome();
         let shared = case(0.5, 0.8);
+        let validation = vec![shared.clone(), case(0.9, 0.8)];
         assert_eq!(
             active.propose_weight_plasticity(
-                &[shared.clone()],
-                &[shared, case(0.9, 0.8)],
-                policy()
+                std::slice::from_ref(&shared),
+                &validation,
+                policy(),
             ),
             Err(ConnectomeError::TrainingValidationOverlap)
         );
