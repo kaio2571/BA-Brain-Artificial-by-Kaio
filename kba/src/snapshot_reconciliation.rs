@@ -68,18 +68,15 @@ impl SnapshotReconciliationReport {
 pub fn reconcile_domain_snapshots(
     ledger: &ExecutionLedger,
 ) -> SnapshotReconciliationReport {
+    let integrity_result = ledger.verify_integrity();
     let mut report = SnapshotReconciliationReport {
-        ledger_integrity_verified: ledger.verify_integrity().is_ok(),
+        ledger_integrity_verified: integrity_result.is_ok(),
         scanned_snapshots: 0,
         scanned_journal_events: 0,
         findings: Vec::new(),
     };
-    if !report.ledger_integrity_verified {
-        let detail = ledger
-            .verify_integrity()
-            .err()
-            .map(|error| error.to_string())
-            .unwrap_or_else(|| "Ledger integrity could not be established".to_owned());
+    if let Err(error) = integrity_result {
+        let detail = error.to_string();
         report.findings.push(SnapshotReconciliationFinding {
             kind: SnapshotReconciliationKind::LedgerIntegrityFailure,
             snapshot_id: None,
