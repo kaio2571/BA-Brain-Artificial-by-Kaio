@@ -5,6 +5,37 @@
 **Finalidade:** registrar estado integrado, protótipos, evidências e gates pendentes sem confundir implementação de software com validação física.  
 **Regra:** PR/branch não é integração; CI não substitui execução no host-alvo; protótipo não é capacidade operacional.
 
+## Snapshot atual — continuidade P1/P2/P3 + ambiente + Ledger (2026-12-03)
+
+**Baseline de código após os merges:** `6bdba28662e108f3e6b72871a09951681b1acae0`. A tabela e os parágrafos históricos abaixo registram estados de snapshots anteriores; esta seção é a fonte de verdade para os incrementos recentes.
+
+| Incremento | Estado na main | O que comprova | O que não comprova |
+|---|---|---|---|
+| P1 Archive — PR #16 | Integrado | Snapshots append-only, hash-chain, digest e vínculo transacional com Journal | Interpretação semântica do payload |
+| P2 typed persistence — PR #17 | Integrado | Captura versionada de identity, DevelopmentalMemory, Connectome, candidate, phenotype e manifesto | Persistência de body topology, environment, metabolism e temporal evidence |
+| P3 restore — PR #18 | Integrado | Restauração read-only com validação semântica/proveniência e round-trip de close/reopen | Crash/power-loss recovery ou replay |
+| EnvironmentalSeries — PR #19 | Integrado | Séries bounded, separadas por clock domain, com evidência temporal qualificada | Coleta autônoma, persistência no manifesto ou comando de controlador |
+| Reconciliation/Lease Journal — PR #20 | Integrado | Reconciliação read-only e histórico durável de lifecycle de leases | Scheduler durável, reservas restauradas ou integração no admission path |
+
+### Integridade de restauração P3
+
+A dependência `serde_json` do Bridge habilita `float_roundtrip`; testes exigem igualdade de bits para valores `f64` recuperados. O teste cobre a captura e restauração sem mutar o Connectome ativo nem promover o fenótipo. A promoção permanece uma decisão separada.
+
+### Situação operacional de leases
+
+`LeaseLifecycleJournal` registra Grant/Renew/Release/Cancel/Expire e classifica transições sem terminal após restart como `InterruptedAfterRestart`. `ExecutionLeaseManager` continua process-local. O chamador ainda precisa persistir Grant antes de iniciar a operação; falha de persistência exige abortar a admissão e liberar o handle. Não há reconstrução de reservas ou execução automática.
+
+### Evidência Zyphon e gate atual
+
+A campanha Zyphon anterior passou no baseline P2 `2cf18c2adddb879cf128c563548e9f6fcacba0a4`: P2 Bridge tests 5/5, Shadow integrado, 29 observações qualificadas, Journal íntegro e close/reopen do episódio. A série de pressão/recuperação era fixture controlado. Como o run antecede P3, PR #19 e PR #20, ele não valida o SHA composto atual.
+
+**Próxima execução:** `bash scripts/ba_continuity_35_validation.sh`. O script fixa `origin/main`, testa K.BA/BA Core/Bridge, cria Journal privado 0700, executa Shadow sob scope transitório e exige `organism_state_restore_round_trip=verified` no mesmo Journal. O script distingue expressamente close/reopen de crash injection.
+
+**Gate 35%:** integração de software concluída para P1/P2/P3, séries ambientais e reconciliação/lease lifecycle; a conclusão global de 35% continua condicionada à execução bem-sucedida no Zyphon sobre o SHA atual. Não converter CI ou o run antigo em prova do novo host baseline.
+
+Documento detalhado: [BA Continuidade Integrada v0.1](BA_CONTINUITY_INTEGRATED_V0.1.md).
+
+
 ## Snapshot integrado do fork Kaio
 
 ### Linha principal confirmada
