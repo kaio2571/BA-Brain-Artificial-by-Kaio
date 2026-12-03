@@ -86,6 +86,18 @@ A série do developmental probe continua sendo um fixture sintético controlado,
 - **Desenvolvimento:** NeuralDNA, NeuralStem e BACKBONE continuam referências de especificação nesta versão; não declarar implementação nem hereditariedade.
 - **Plasticidade:** não há promoção automática, rewiring estrutural ou seleção autônoma de especialistas.
 
+## Incremento proposto — Freshness Coverage e Journal Reopen Recovery v0.2
+
+**Branch:** `feat/temporal-memory-recovery-freshness-v0.2`. Este incremento está em revisão e ainda não é baseline integrada.
+
+- O probe Shadow passa a declarar políticas de frescor para todas as métricas emitidas pelos providers Linux usados neste ciclo: CPU, RAM (used/capacity/available/free), I/O de armazenamento, RSS de processo, métricas de memória/swap cgroup e pressão PSI de sistema/cgroup.
+- O recibo do ciclo integrado passa a persistir e imprimir, separadamente, alvo defendido antes, alvo desejado, alvo defendido depois, variação efetiva e memória de persistência Allostasis. Isso evita comparar o ciclo temporal de recursos com o ciclo integrado como se fossem a mesma atualização.
+- O developmental probe fecha e reabre o SQLite Ledger, verifica novamente as cadeias de integridade e procura o evento do episódio recuperado por paginação. A saída identifica explicitamente esse escopo como close/reopen, não como crash/power-loss injection.
+- O Journal continua armazenando metadados e proveniência; o estado integral de `DevelopmentalMemory`, do Connectome e dos fenótipos não é serializado por este incremento.
+- Recuperação após crash abrupto, reconciliação Journal ↔ Execution Ledger e replay prevention continuam pendentes. Não habilitar executor nem mutação de hardware.
+
+Critérios de revisão: Rust 1.75 e stable, fmt, Clippy, testes BA Core/K.BA/Bridge, validação de limites de metadados, e CI GPL-3.0-only. A validação no Zyphon deve confirmar que as observações Linux com política declarada deixam de retornar `MissingFreshnessPolicy` e que o recibo Allostasis é internamente correlacionável.
+
 ## Próxima sequência técnica
 
 1. Repetir no Zyphon a validação Shadow integrada e o developmental probe conforme os gates acima.
