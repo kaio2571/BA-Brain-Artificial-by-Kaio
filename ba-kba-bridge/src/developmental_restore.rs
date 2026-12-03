@@ -7,12 +7,12 @@
 //! mutates identity, rewires the Connectome, creates leases or executes work.
 
 use ba_core::connectome::{
-    Connectome, ConnectomeCandidate, ConnectomeEvaluation, ConnectomeNode,
-    ConnectomeNodeRole, ErrorMetrics, PlasticityDecision, Synapse,
+    Connectome, ConnectomeCandidate, ConnectomeEvaluation, ConnectomeNode, ConnectomeNodeRole,
+    ErrorMetrics, PlasticityDecision, Synapse,
 };
 use ba_core::developmental_memory::{
-    DevelopmentalEpisode, DevelopmentalIdentityManifest, DevelopmentalMemory,
-    DevelopmentalPillar, DevelopmentalPillarReference, PillarMaturity,
+    DevelopmentalEpisode, DevelopmentalIdentityManifest, DevelopmentalMemory, DevelopmentalPillar,
+    DevelopmentalPillarReference, PillarMaturity,
 };
 use ba_core::integrated_adaptive_loop::AdaptivePhenotype;
 use kba_cognitive_runtime::{DomainSnapshot, ExecutionLedger, ExecutionLedgerError};
@@ -29,7 +29,10 @@ pub enum OrganismStateRestoreError {
     InvalidManifest(String),
     InvalidReference(String),
     UnsupportedSchema(u64),
-    InvalidArtifact { artifact_kind: String, reason: String },
+    InvalidArtifact {
+        artifact_kind: String,
+        reason: String,
+    },
 }
 
 impl Display for OrganismStateRestoreError {
@@ -72,7 +75,9 @@ pub fn restore_organism_state(
     ledger.verify_integrity()?;
     let manifest_snapshot = ledger
         .get_domain_snapshot(manifest_snapshot_id)?
-        .ok_or_else(|| OrganismStateRestoreError::MissingSnapshot(manifest_snapshot_id.to_owned()))?;
+        .ok_or_else(|| {
+            OrganismStateRestoreError::MissingSnapshot(manifest_snapshot_id.to_owned())
+        })?;
     if manifest_snapshot.domain != "organism"
         || manifest_snapshot.artifact_kind != "organism_state_manifest"
         || manifest_snapshot.schema_version != ORGANISM_STATE_SCHEMA_VERSION
@@ -104,7 +109,11 @@ pub fn restore_organism_state(
     require_bool(&manifest, "active_phenotype_promoted", false)?;
     require_bool(&manifest, "hereditary_state_mutated", false)?;
     require_bool(&manifest, "runtime_execution", false)?;
-    if string(&manifest, "host_resource_mutations", "organism_state_manifest")? != "none"
+    if string(
+        &manifest,
+        "host_resource_mutations",
+        "organism_state_manifest",
+    )? != "none"
         || string(&manifest, "capture_scope", "organism_state_manifest")?
             != "developmental_connectome_phenotype"
     {
@@ -125,8 +134,11 @@ pub fn restore_organism_state(
             )?;
             let parent_value = decode_payload(&parent, "organism_state_manifest parent")?;
             require_schema(&parent_value, "organism_state_manifest parent")?;
-            if string(&parent_value, "organism_id", "organism_state_manifest parent")?
-                != organism_id
+            if string(
+                &parent_value,
+                "organism_id",
+                "organism_state_manifest parent",
+            )? != organism_id
             {
                 return Err(OrganismStateRestoreError::InvalidReference(
                     "parent manifest belongs to another organism".to_owned(),
@@ -181,7 +193,12 @@ pub fn restore_organism_state(
             )));
         }
     }
-    for key in ["body_topology", "environment_state", "metabolic_state", "temporal_evidence"] {
+    for key in [
+        "body_topology",
+        "environment_state",
+        "metabolic_state",
+        "temporal_evidence",
+    ] {
         if manifest.get(key) != Some(&Value::Null) {
             return Err(OrganismStateRestoreError::InvalidManifest(format!(
                 "unsupported domain {key} must remain explicitly null in schema v1"
@@ -206,7 +223,10 @@ pub fn restore_organism_state(
     let episode_values = array(&memory_value, "episodes", "memory_episodes")?;
     let declared_count = number_usize(&memory_value, "episode_count", "memory_episodes")?;
     if declared_count != episode_values.len() {
-        return Err(invalid_artifact("memory_episodes", "episode_count mismatch"));
+        return Err(invalid_artifact(
+            "memory_episodes",
+            "episode_count mismatch",
+        ));
     }
     let mut memory = DevelopmentalMemory::new(identity.clone())
         .map_err(|error| invalid_artifact("memory_episodes", error.to_string()))?;
@@ -240,11 +260,11 @@ pub fn restore_organism_state(
                 "connectome",
                 "connectome_candidate",
             )?;
-            let base_ref = manifest
-                .get("candidate_connectome_base")
-                .ok_or_else(|| OrganismStateRestoreError::InvalidManifest(
+            let base_ref = manifest.get("candidate_connectome_base").ok_or_else(|| {
+                OrganismStateRestoreError::InvalidManifest(
                     "candidate base reference is missing".to_owned(),
-                ))?;
+                )
+            })?;
             let base_id = string(base_ref, "snapshot_id", "candidate_connectome_base")?;
             if base_id != connectome_snapshot.snapshot_id {
                 return Err(OrganismStateRestoreError::InvalidReference(
