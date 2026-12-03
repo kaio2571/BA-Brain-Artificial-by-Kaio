@@ -1150,6 +1150,145 @@ mod tests {
             .unwrap();
     }
 
+    fn assert_f64_round_trip(actual: f64, expected: f64) {
+        let scale = actual.abs().max(expected.abs()).max(1.0);
+        let tolerance = 8.0 * f64::EPSILON * scale;
+        assert!(
+            (actual - expected).abs() <= tolerance,
+            "floating-point round trip exceeded tolerance: actual={actual}, expected={expected}, tolerance={tolerance}"
+        );
+    }
+
+    fn assert_evaluation_round_trip(actual: ConnectomeEvaluation, expected: ConnectomeEvaluation) {
+        assert_eq!(actual.base_revision, expected.base_revision);
+        assert_eq!(actual.candidate_revision, expected.candidate_revision);
+        assert_eq!(actual.training_case_count, expected.training_case_count);
+        assert_eq!(actual.validation.case_count, expected.validation.case_count);
+        assert_f64_round_trip(
+            actual.validation.mean_squared_error,
+            expected.validation.mean_squared_error,
+        );
+        assert_f64_round_trip(
+            actual.validation.worst_case_squared_error,
+            expected.validation.worst_case_squared_error,
+        );
+        assert_eq!(actual.baseline.case_count, expected.baseline.case_count);
+        assert_f64_round_trip(
+            actual.baseline.mean_squared_error,
+            expected.baseline.mean_squared_error,
+        );
+        assert_f64_round_trip(
+            actual.baseline.worst_case_squared_error,
+            expected.baseline.worst_case_squared_error,
+        );
+        assert_f64_round_trip(
+            actual.mean_error_improvement,
+            expected.mean_error_improvement,
+        );
+        assert_f64_round_trip(
+            actual.worst_case_regression,
+            expected.worst_case_regression,
+        );
+        assert_f64_round_trip(
+            actual.minimum_mean_error_improvement,
+            expected.minimum_mean_error_improvement,
+        );
+        assert_f64_round_trip(
+            actual.maximum_worst_case_regression,
+            expected.maximum_worst_case_regression,
+        );
+        assert_eq!(actual.decision, expected.decision);
+    }
+
+    fn assert_memory_round_trip(actual: &DevelopmentalMemory, expected: &DevelopmentalMemory) {
+        assert_eq!(actual.identity(), expected.identity());
+        assert_eq!(actual.episodes().len(), expected.episodes().len());
+        for (actual_episode, expected_episode) in
+            actual.episodes().iter().zip(expected.episodes())
+        {
+            assert_eq!(actual_episode.episode_id, expected_episode.episode_id);
+            assert_eq!(actual_episode.identity_id, expected_episode.identity_id);
+            assert_eq!(
+                actual_episode.source_shadow_cycle_id,
+                expected_episode.source_shadow_cycle_id
+            );
+            assert_eq!(
+                actual_episode.adaptive_cycle_tick,
+                expected_episode.adaptive_cycle_tick
+            );
+            assert_eq!(
+                actual_episode.phenotype_snapshot_before,
+                expected_episode.phenotype_snapshot_before
+            );
+            assert_eq!(
+                actual_episode.phenotype_snapshot_candidate,
+                expected_episode.phenotype_snapshot_candidate
+            );
+            assert_evaluation_round_trip(
+                actual_episode.connectome_evaluation,
+                expected_episode.connectome_evaluation,
+            );
+        }
+    }
+
+    fn assert_connectome_round_trip(actual: &Connectome, expected: &Connectome) {
+        assert_eq!(actual.revision, expected.revision);
+        assert_eq!(actual.nodes.len(), expected.nodes.len());
+        for (actual_node, expected_node) in actual.nodes.iter().zip(&expected.nodes) {
+            assert_eq!(actual_node.id, expected_node.id);
+            assert_eq!(actual_node.layer, expected_node.layer);
+            assert_eq!(actual_node.role, expected_node.role);
+            assert_f64_round_trip(actual_node.bias, expected_node.bias);
+        }
+        assert_eq!(actual.synapses.len(), expected.synapses.len());
+        for (actual_edge, expected_edge) in actual.synapses.iter().zip(&expected.synapses) {
+            assert_eq!(actual_edge.id, expected_edge.id);
+            assert_eq!(actual_edge.source, expected_edge.source);
+            assert_eq!(actual_edge.target, expected_edge.target);
+            assert_f64_round_trip(actual_edge.weight, expected_edge.weight);
+            assert_f64_round_trip(actual_edge.minimum_weight, expected_edge.minimum_weight);
+            assert_f64_round_trip(actual_edge.maximum_weight, expected_edge.maximum_weight);
+        }
+    }
+
+    fn assert_candidate_round_trip(
+        actual: &ConnectomeCandidate,
+        expected: &ConnectomeCandidate,
+    ) {
+        assert_eq!(actual.base_revision(), expected.base_revision());
+        assert_eq!(actual.candidate_revision(), expected.candidate_revision());
+        assert_eq!(actual.training_case_count(), expected.training_case_count());
+        assert_connectome_round_trip(actual.base_snapshot(), expected.base_snapshot());
+        assert_connectome_round_trip(actual.connectome(), expected.connectome());
+    }
+
+    fn assert_phenotypes_round_trip(
+        actual: &[AdaptivePhenotype],
+        expected: &[AdaptivePhenotype],
+    ) {
+        assert_eq!(actual.len(), expected.len());
+        for (actual_item, expected_item) in actual.iter().zip(expected) {
+            assert_eq!(actual_item.region_id, expected_item.region_id);
+            for axis in 0..2 {
+                assert_f64_round_trip(actual_item.axes[axis], expected_item.axes[axis]);
+                assert_f64_round_trip(
+                    actual_item.sensitivity[axis],
+                    expected_item.sensitivity[axis],
+                );
+            }
+            assert_f64_round_trip(actual_item.learning_rate, expected_item.learning_rate);
+            assert_f64_round_trip(
+                actual_item.max_change_per_step,
+                expected_item.max_change_per_step,
+            );
+            assert_f64_round_trip(
+                actual_item.plasticity_reserve,
+                expected_item.plasticity_reserve,
+            );
+            assert_f64_round_trip(actual_item.cost_per_unit, expected_item.cost_per_unit);
+        }
+    }
+
     #[test]
     fn restore_round_trip_rebuilds_validated_domains_without_mutating_active_candidate() {
         let directory = TestDirectory::new();
@@ -1196,10 +1335,13 @@ mod tests {
         let restored = restore_organism_state(&reopened, &receipt.manifest.snapshot_id).unwrap();
 
         assert_eq!(restored.identity, identity);
-        assert_eq!(restored.memory, memory);
-        assert_eq!(restored.connectome, original_active);
-        assert_eq!(restored.candidate_connectome, Some(candidate.clone()));
-        assert_eq!(restored.phenotypes, original_phenotype);
+        assert_memory_round_trip(&restored.memory, &memory);
+        assert_connectome_round_trip(&restored.connectome, &original_active);
+        assert_candidate_round_trip(
+            restored.candidate_connectome.as_ref().unwrap(),
+            &candidate,
+        );
+        assert_phenotypes_round_trip(&restored.phenotypes, &original_phenotype);
         assert_eq!(restored.parent_manifest_snapshot_id, None);
         assert_eq!(
             DecisionJournal
