@@ -1,7 +1,7 @@
 # BA — Estado de Implementação e Evidências
 
 **Atualizado em:** 2026-12-03  
-**Baseline da main:** `0c93d37a525e82c93556d92d5e7b5a0ca28b58f2` (PR #14 merged; PR #12 permanece como marco de integração das três frentes).  
+**Baseline da main:** `6bdba28662e108f3e6b72871a09951681b1acae0` (após merges das PRs #18, #19 e #20; PR #12 permanece como marco da primeira integração vertical das três frentes).  
 **Finalidade:** registrar estado integrado, protótipos, evidências e gates pendentes sem confundir implementação de software com validação física.  
 **Regra:** PR/branch não é integração; CI não substitui execução no host-alvo; protótipo não é capacidade operacional.
 
@@ -18,6 +18,9 @@
 - PR #10 — Adaptive Middleware v0.1: merged.
 - PR #11 — Adaptive Evidence & Approval + Shadow Mode v0.1: merged.
 - **PR #12 — Three-Front Integration v0.1: merged** em `00a3b446a3023f6e6d3be77b8ccfe9d89be38358`.
+- **PR #18 — P3 Restore read-only: merged** em `6bdba28662e108f3e6b72871a09951681b1acae0`.
+- **PR #19 — Environmental Temporal Series v0.1: merged** em `ebe10a1a7e614114ee452d783ae0fd9e9ec4a981`.
+- **PR #20 — Snapshot Reconciliation + Lease Lifecycle Journal v0.1: merged** em `68df940fc2ad7763339dc0f5316aaa288606ceab`.
 - PR #1 continua separada como proveniência documental. PR #8 foi fechada sem merge.
 
 ### PR #12 — três frentes evolutivas integradas
@@ -78,13 +81,13 @@ A série do developmental probe continua sendo um fixture sintético controlado,
 
 ### Limites transversais ainda ativos
 
-- **Autoridade:** EvidenceAuthority e HumanApprovalAuthority ainda são contratos/injeções; assinatura concreta, key store, rotação/revogação e serviço/UI operacional de aprovação permanecem pendentes.
-- **Journal/Ledger:** hash-chains e transações de Journal e Execution Ledger são domínios separados; reconciliação crash-safe entre eles permanece pendente.
-- **Leases:** persistência/reconstrução após restart permanece pendente; nenhum replay automático.
-- **Execução:** PR #12 não chama ComponentExecutor, não cria Execution Ledger intent, não aplica adaptação nem escreve em cgroups, kernel, scheduler, firmware ou hardware.
-- **Ciclo contínuo:** ainda não existe loop contínuo operacional de percepção → Self-Model → metabolismo → decisão autorizada → execução → avaliação → feedback.
-- **Desenvolvimento:** NeuralDNA, NeuralStem e BACKBONE continuam referências de especificação nesta versão; não declarar implementação nem hereditariedade.
-- **Plasticidade:** não há promoção automática, rewiring estrutural ou seleção autônoma de especialistas.
+- **Autoridade:** EvidenceAuthority e HumanApprovalAuthority continuam contratos/injeções; assinatura concreta, key store, rotação/revogação e aprovação humana operacional ainda estão pendentes.
+- **Journal/Ledger:** agora existe reconciliação read-only entre snapshots do Archive e eventos `DomainSnapshotCommitted`. Reconciliação crash-safe com operações do Execution Ledger, crash injection em todas as fronteiras e política completa de recuperação ainda estão pendentes.
+- **Leases:** `LeaseLifecycleJournal` registra grant/renew/release/cancel/expire e classifica leases sem evento terminal após restart como `InterruptedAfterRestart`. O `ExecutionLeaseManager` permanece process-local; reservas/handles não são reconstruídos nem reativados.
+- **Ambiente temporal:** `EnvironmentalSeries` mantém streams limitados, separados por provider/metric/scope/device/clock epoch e calcula tendências somente no mesmo domínio temporal. Ainda não coleta sensores por si só nem alimenta controladores.
+- **Execução:** não há autorização para executor adaptativo, promoção fenotípica, hereditariedade, rewiring, cgroup write, scheduler/kernel, firmware ou mutação de hardware. O ciclo contínuo operacional completo continua pendente.
+- **Desenvolvimento:** NeuralDNA, NeuralStem e BACKBONE continuam referências independentes `SpecificationOnly` nos fixtures; P3 restaura as referências e a maturidade armazenadas, mas não as promove.
+- **AIVP:** verificação independente, runner atestado, assinatura de recibos e Completion Gate permanecem não integrados. CI comprova somente os jobs executados no SHA informado.
 
 ## Incremento proposto — Freshness Coverage e Journal Reopen Recovery v0.2
 
@@ -100,12 +103,13 @@ Critérios de revisão: Rust 1.75 e stable, fmt, Clippy, testes BA Core/K.BA/Bri
 
 ## Próxima sequência técnica
 
-1. Repetir no Zyphon a validação Shadow integrada e o developmental probe conforme os gates acima.
-2. Desenvolver coletas reais repetidas no mesmo ciclo temporal, preservando relógios, sequências, frescor, histerese e proveniência.
-3. Reconciliar Journal ↔ Execution Ledger com recuperação após crash e sem replay automático.
-4. Implementar autoridade criptográfica concreta e aprovação humana operacional antes de qualquer executor adaptativo.
-5. Avaliar seletivamente as linhas upstream do Durable Feedback Ledger e do executor físico delimitado; não importá-las como cadeias cumulativas sem reconciliação arquitetural.
-6. Avançar NeuralDNA, NeuralStem e BACKBONE por gates independentes de identidade, memória, adaptação local, homeostase, recuperação e avaliação de linhagem.
+1. Atualizar e executar no Zyphon o runner contra o SHA `6bdba28`: Shadow real, captura P2 no mesmo Ledger, close/reopen, restauração P3 e relatório de reconciliação read-only. Manter fixtures desenvolvimentais identificadas separadamente da telemetria física.
+2. Criar um probe multi-coleta que alimente `EnvironmentalSeries` com observações Fresh/Qualified no mesmo clock domain, preservando boot epoch, sequência, rejeições, lacunas e custo.
+3. Completar P4 com crash injection antes/durante/após transações, WAL/reopen, reconciliação Journal ↔ Archive ↔ Execution Ledger e prova de ausência de replay.
+4. Integrar os receipts do `LeaseLifecycleJournal` nos pontos de admissão/execução com política fail-closed; manter leases interrompidos como não reativáveis.
+5. Criar DTOs versionados para body topology, environment, metabolism e temporal evidence, sem fundir domínios.
+6. Implementar autoridade criptográfica e aprovação humana operacional antes de qualquer executor adaptativo.
+7. Avançar NeuralDNA, NeuralStem e BACKBONE por gates independentes e evidência própria.
 
 ## 1. Histórico do snapshot de origem (não representa o estado atual do fork)
 
