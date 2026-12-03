@@ -1086,13 +1086,7 @@ mod tests {
             connectome_evaluation: evaluation,
         };
         memory.append_episode(episode.clone()).unwrap();
-        record_developmental_episode(
-            &mut ledger,
-            &DecisionJournal,
-            &identity,
-            &episode,
-        )
-        .unwrap();
+        record_developmental_episode(&mut ledger, &DecisionJournal, &identity, &episode).unwrap();
 
         let original_active = base.clone();
         let original_phenotype = phenotype();
@@ -1109,7 +1103,11 @@ mod tests {
         )
         .unwrap();
 
-        let before_events = DecisionJournal.list_page(&ledger, 0, 100).unwrap().events.len();
+        let before_events = DecisionJournal
+            .list_page(&ledger, 0, 100)
+            .unwrap()
+            .events
+            .len();
         drop(ledger);
         let reopened = ExecutionLedger::open(directory.database()).unwrap();
         let restored = restore_organism_state(&reopened, &receipt.manifest.snapshot_id).unwrap();
@@ -1121,7 +1119,11 @@ mod tests {
         assert_eq!(restored.phenotypes, original_phenotype);
         assert_eq!(restored.parent_manifest_snapshot_id, None);
         assert_eq!(
-            DecisionJournal.list_page(&reopened, 0, 100).unwrap().events.len(),
+            DecisionJournal
+                .list_page(&reopened, 0, 100)
+                .unwrap()
+                .events
+                .len(),
             before_events
         );
         assert_eq!(candidate.base_snapshot(), &original_active);
