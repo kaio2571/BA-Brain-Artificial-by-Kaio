@@ -382,15 +382,15 @@ fn parse_optional_u64(
     details: &BTreeMap<String, String>,
     key: &str,
 ) -> Result<Option<u64>, DurableLeaseJournalError> {
-    let value = details.get(key).ok_or_else(|| {
-        DurableLeaseJournalError::CorruptRecord(format!("missing {key}"))
-    })?;
+    let value = details
+        .get(key)
+        .ok_or_else(|| DurableLeaseJournalError::CorruptRecord(format!("missing {key}")))?;
     if value == "none" {
         Ok(None)
     } else {
-        let parsed = value.parse::<u64>().map_err(|_| {
-            DurableLeaseJournalError::CorruptRecord(format!("invalid {key}"))
-        })?;
+        let parsed = value
+            .parse::<u64>()
+            .map_err(|_| DurableLeaseJournalError::CorruptRecord(format!("invalid {key}")))?;
         if parsed == 0 {
             return Err(DurableLeaseJournalError::InvalidTtl);
         }
@@ -455,10 +455,8 @@ mod tests {
     impl TestDirectory {
         fn new() -> Self {
             let id = NEXT_DIRECTORY.fetch_add(1, Ordering::Relaxed);
-            let path = std::env::temp_dir().join(format!(
-                "kba-lease-journal-{}-{id}",
-                std::process::id()
-            ));
+            let path =
+                std::env::temp_dir().join(format!("kba-lease-journal-{}-{id}", std::process::id()));
             fs::create_dir_all(&path).unwrap();
             #[cfg(unix)]
             {
