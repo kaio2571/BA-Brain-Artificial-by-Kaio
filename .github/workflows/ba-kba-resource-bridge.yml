@@ -25,6 +25,10 @@ on:
       - "docs/BA_ENVIRONMENTAL_SERIES_ZYPHON_V0.1.md"
       - "docs/BA_IMPLEMENTATION_STATUS.md"
       - "docs/BA_ROADMAP.md"
+      - "docs/BA_PROMISE_VS_CODE.md"
+      - "docs/BA_CLAIMS_LEDGER.md"
+      - "scripts/generate_ba_status_header.py"
+      - "tests/unit/test_ba_status_header.py"
       - ".github/workflows/ba-kba-resource-bridge.yml"
   pull_request:
     branches:
@@ -46,6 +50,10 @@ on:
       - "docs/BA_ENVIRONMENTAL_SERIES_ZYPHON_V0.1.md"
       - "docs/BA_IMPLEMENTATION_STATUS.md"
       - "docs/BA_ROADMAP.md"
+      - "docs/BA_PROMISE_VS_CODE.md"
+      - "docs/BA_CLAIMS_LEDGER.md"
+      - "scripts/generate_ba_status_header.py"
+      - "tests/unit/test_ba_status_header.py"
       - ".github/workflows/ba-kba-resource-bridge.yml"
   workflow_dispatch:
 
