@@ -39,7 +39,7 @@ O K.BA valida o envelope, tamanho e integridade dos bytes, mas não interpreta s
 
 ## Limites de segurança
 
-- Tamanho máximo inicial: 8 MiB por snapshot. Valor conservador provisório; deve ser medido com payloads reais antes de otimização.
+- Tamanho máximo inicial: 8 MiB por snapshot e 4 snapshots por página (até 32 MiB brutos). Valores conservadores provisórios; devem ser medidos com payloads reais antes de otimização.
 - O Archive não deve receber prompts, credenciais, documentos do usuário ou conteúdo arbitrário.
 - O Journal continua metadata-only.
 - O Archive não concede permissão, não executa ações e não promove fenótipo.
