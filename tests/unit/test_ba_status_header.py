@@ -40,9 +40,12 @@ fn borrow(value: &'static str) {}
 #[test]
 """
         code = MODULE.strip_rust_comments_and_strings(source)
-        self.assertNotIn("const RAW", code)
-        self.assertNotIn("const QUOTE", code)
-        self.assertNotIn("const HEX", code)
+        self.assertIn("const RAW: &str =", code)
+        self.assertNotIn("raw closes at this quote", code)
+        self.assertIn("const QUOTE: char =", code)
+        self.assertNotIn("const QUOTE: char = '\\'';", code)
+        self.assertIn("const HEX: char =", code)
+        self.assertNotIn("const HEX: char = '\\x2F';", code)
         self.assertIn("&'static str", code)
         self.assertIn("#[test]", code)
 
