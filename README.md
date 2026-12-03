@@ -18,7 +18,7 @@ A **Brain Artificial (BA)** é uma arquitetura computacional desenvolvimental. E
 - **Separação de responsabilidades:** observação física, estimativa, planejamento, execução e enforcement não são a mesma coisa.
 - **Respeito à física:** software pode controlar e reorganizar recursos expostos por interfaces autorizadas; não altera arbitrariamente o silício nem elimina limites físicos.
 
-## 2. Arquitetura em níveis
+## 2. Arquitetura-alvo — componentes previstos, não status de implementação
 
 | Nível | Tecnologia | Papel |
 |---|---|---|
@@ -34,43 +34,38 @@ A **Brain Artificial (BA)** é uma arquitetura computacional desenvolvimental. E
 | Visualização e workflows | NeuralMap | Representação e edição de grafos e fluxos |
 | Cooperação | Swarm | Arquitetura futura de múltiplos nós autorizados |
 
-As relações entre esses níveis são uma arquitetura-alvo. Nem todas as integrações estão concluídas, e a existência de um contrato ou simulador não prova operação física equivalente.
+**Nota de baseline:** esta tabela descreve a arquitetura proposta. Não afirma que os componentes estejam implementados no snapshot `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`. A classificação comprovável por código e teste está em [BA_PROMISE_VS_CODE.md](docs/BA_PROMISE_VS_CODE.md). Para esse snapshot, PySide6, ACCA, NAPA, RAG, NeSA, NeuralModel Hub, Neural Elastic Execution, NeuralPlugin, NeuralInjector, NeuralMap e Swarm estão ausentes ou ainda são especificações, conforme a matriz.
 
-## 3. Tecnologias em desenvolvimento
+## 3. Tecnologias previstas e linhas de pesquisa
 
-### K.BA — runtime operacional
-Núcleo Rust que mantém contratos tipados, rede operacional de capacidades, planner, execução por componentes, leases lógicos, persistência e protocolo local com a aplicação Python. É a infraestrutura operacional da BA, não a BA desenvolvimental completa.
+**Todas as descrições desta seção são objetivos arquiteturais ou propostas de desenvolvimento.** Não devem ser interpretadas como funcionalidades disponíveis na baseline `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`. Consulte [BA_PROMISE_VS_CODE.md](docs/BA_PROMISE_VS_CODE.md) para o estado por componente, arquivos e testes.
 
-**Fase inicial:** K.BA 0.1–0.5 cobre runtime Rust, host persistente e ponte Python, fluxo ACCA, memória persistente e primitives iniciais de segurança de execução. Integração completa com workers e adaptadores adicionais ainda exige validação.
+### K.BA — runtime operacional (implementado parcialmente; ver matriz)
+Objetivo: runtime Rust com contratos tipados, rede operacional de capacidades, planner, execução governada por componentes, leases lógicos, persistência e protocolo local com a aplicação Python. A infraestrutura existente não equivale à BA desenvolvimental completa.
 
-### BA Core — substrato desenvolvimental
-Núcleo experimental que representa o corpo computacional: regiões, sub-regiões, unidades, conexões, sinais, ambiente e propriedades observáveis do hardware. A pesquisa inclui topologia, transporte de sinais, homeostase, alostase, telemetria e custo de execução.
+### BA Core — substrato desenvolvimental (implementado parcialmente; ver matriz)
+Objetivo: representar o corpo computacional — regiões, sub-regiões, unidades, conexões, sinais, ambiente e propriedades observáveis do hardware. A pesquisa abrange topologia, transporte de sinais, homeostase, alostase, telemetria e custo de execução.
 
-**Fase inicial:** estabelecer identidade e invariantes do substrato, observar o host, validar topologia e medir workloads em modo observacional. Medições não autorizam por si só alteração de clocks, tensão, firmware, kernel ou hardware.
+### ACCA — Adaptive Cognitive Computation Architecture (previsto; não implementado na baseline)
+Objetivo arquitetural: formalizar seleção de estratégias, orçamento, dependências, relevância, evidências e critérios de término. Deve comparar rotas com qualidade equivalente e custo medido.
 
-### ACCA — Adaptive Cognitive Computation Architecture
-Formaliza seleção de estratégias, orçamento, dependências, relevância, evidências e critérios de término. Deve comparar rotas com qualidade equivalente e custo medido.
+### NAPA — Neural Adaptive Plasticity Architecture (previsto; não implementado na baseline)
+Objetivo arquitetural: registro e classificação multilabel de áreas/capacidades cognitivas. Classificação futura não deverá comprovar capacidade nem conceder autoridade de execução.
 
-**Fase inicial:** regras e modelos matemáticos explícitos; parâmetros heurísticos não calibrados não são probabilidades.
+### RAG e NeSA — conhecimento e atlas semântico (previstos; não implementados na baseline)
+Objetivo arquitetural: RAG deverá ingerir e recuperar documentos com proveniência. NeSA 0.1 é proposta para fichas por página com resumo extrativo, candidatos lexicais e índice FTS5; fichas futuras orientarão navegação, sem substituir trechos-fonte como evidência.
 
-### NAPA — Neural Adaptive Plasticity Architecture
-Registro e classificação multilabel de áreas/capacidades cognitivas. A versão inicial reaproveita análise semântica e vetor de capacidades; classificação não comprova capacidade e não concede autoridade de execução.
+### NeuralModel Hub e Adaptive Resource Manager (Hub não implementado; gestão de recursos limitada — ver matriz)
+Objetivo arquitetural: catálogo de modelos, descoberta local, compatibilidade, estimativa de memória e seleção condicionada aos recursos. Estimativas e reservas lógicas não equivalem a quotas físicas nem garantem placement em GPU.
 
-### RAG e NeSA — conhecimento e atlas semântico
-RAG ingere e recupera documentos com proveniência. NeSA 0.1 cria fichas por página com resumo extrativo, candidatos lexicais e índice FTS5; as fichas orientam navegação, mas não substituem trechos-fonte como evidência.
+### Neural Elastic Execution (prevista; não implementada na baseline)
+Objetivo de pesquisa: laboratório de políticas de cache e execução de especialistas. Simulação futura exigirá implementação; desempenho real exigirá traces de runtime e medições físicas.
 
-### NeuralModel Hub e Adaptive Resource Manager
-Catálogo de modelos, descoberta local, compatibilidade, estimativa de memória e seleção condicionada aos recursos. Estimativas e reservas lógicas não equivalem a quotas físicas nem garantem placement em GPU.
+### NeuralMap, NeuralPlugin e NeuralInjector (previstos; não implementados na baseline)
+Objetivos arquiteturais: NeuralMap deverá representar grafos e workflows; NeuralPlugin deverá gerenciar especializações instaláveis; NeuralInjector deverá definir um formato portátil `.neuralinjector` e a especificação NIP. A existência desses nomes ou contratos não indica implementação. O formato futuro do pacote não transfere direitos sobre os conteúdos empacotados.
 
-### Neural Elastic Execution
-Laboratório de políticas de cache e execução de especialistas. A fase inicial é simulação com traces sintéticos e políticas de referência; desempenho real exige traces de runtime e medições físicas.
-
-### NeuralMap, NeuralPlugin e NeuralInjector
-NeuralMap representa grafos e workflows. NeuralPlugin gerencia especializações instaláveis. NeuralInjector define e implementa o formato portátil `.neuralinjector` e a especificação NIP. O formato do pacote não transfere direitos sobre os conteúdos empacotados.
-
-### Pesquisa de desenvolvimento: NeuralDNA, NeuralStem e sono computacional
-São linhas conceituais para hereditariedade/blueprints, orquestração do desenvolvimento e ciclos de consolidação, simulação e reorganização. O ciclo de sono computacional ainda é proposta: não executa durante S3/S4; pode futuramente usar janelas de atividade e despertares programados se o sistema operacional e o hardware oferecerem suporte.
-
+### Pesquisa de desenvolvimento: NeuralDNA, NeuralStem e sono computacional (SpecificationOnly)
+Linhas conceituais para hereditariedade/blueprints, orquestração do desenvolvimento e ciclos de consolidação, simulação e reorganização. O ciclo de sono computacional ainda é proposta: não executa durante S3/S4; pode futuramente usar janelas de atividade e despertares programados se o sistema operacional e o hardware oferecerem suporte.
 ## 4. Arquitetura de adaptação e segurança
 
 A BA deve separar cinco operações:
