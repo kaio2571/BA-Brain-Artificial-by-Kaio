@@ -220,7 +220,7 @@ Integrar o runtime operacional K.BA como componente independente do BA Core. A B
 3. **Concluído no software / validado fisicamente em escopo limitado:** Gate C Runner 0.1 integrado pela PR #5; o ensaio físico documentado no SHA `e7145e6ba65e3a0ee7d2ff98376cc5b48cf2afd4` não deve ser generalizado.
 4. **Concluído:** Execution Ledger 0.1 integrado pela PR #6, com recuperação conservadora e testes após crash.
 5. **Concluído:** K.BA Execution Ledger 0.2 integrado ao Host JSONL e cliente Python pela PR #9, com consultas read-only, paginação, verificação de integridade e recovery conservador no startup.
-6. **Pendente:** Guardian/Journal/leases integrados e política de reconciliação externa; primeiro ciclo adaptativo controlado somente após esses contratos, sem promover reservas lógicas a enforcement físico.
+6. **Concluído no software:** Guardian, Decision Journal e Lease Lifecycle v0.1 pela PR #10; Evidence & Approval + Shadow Mode pela PR #11; primeira integração vertical de ciclo adaptativo, identidade desenvolvimental e connectome pela PR #12. Permanecem pendentes autoridade criptográfica concreta, key store, aprovação humana operacional, reconciliação Journal ↔ Execution Ledger, leases persistentes e validação física do novo tick no Zyphon.
 
 ### Critérios de saída
 
@@ -296,10 +296,10 @@ Conectar o Self-Model/orçamento cgroup temporal do BA Core ao orçamento lógic
 ### Não objetivos e sequência seguinte
 Não inclui executor físico, mmap, Gate C, daemon, scheduler, cgroup write, kernel write ou enforcement. Não substitui NeuralDNA, NeuralStem, BACKBONE nem Execution Ledger.
 
-Sequência atual: Gate C Runner 0.1 e Execution Ledger 0.1/0.2 já estão integrados pelas PRs #5, #6 e #9. O Host JSONL/cliente Python oferecem consultas read-only e recovery conservador no startup. O próximo gap arquitetural é integrar Guardian/Journal/leases e formalizar autoridade de reconciliação externa antes do primeiro ciclo adaptativo controlado.
+Sequência atual: Gate C Runner 0.1 e Execution Ledger 0.1/0.2 estão integrados pelas PRs #5, #6 e #9; Guardian/Journal/leases e Shadow Mode foram integrados pelas PRs #10 e #11; a primeira fatia vertical das três frentes foi integrada pela PR #12. O próximo gate é executar no Zyphon o novo Shadow tick integrado e o developmental probe no mesmo Journal. Depois: série temporal real multi-coleta, reconciliação Journal ↔ Execution Ledger, persistência/recuperação de leases, autoridade criptográfica/aprovação humana.
 
 
-## Continuidade de execução — Gate C e Ledger 0.1/0.2 integrados (2026-12-02)
+## Snapshot histórico — Gate C e Ledger 0.1/0.2 (2026-12-02, antes das PRs #10–#12)
 
 **Base de código da `main` após PR #9:** `2429018c3d221a15ad28798b180ecd94d1fa48cc`.
 
@@ -309,4 +309,4 @@ A PR #6 integrou Execution Ledger 0.1 ao caminho Rust `CognitiveRuntime::execute
 
 Diretórios existentes não são alterados automaticamente; o diretório final ausente é criado em modo privado. Symlinks e hard links preexistentes nos caminhos de banco/lock são recusados. Não há replay, execução de adaptadores pelo Host nem comandos de reconciliação externa.
 
-**Próxima implementação:** Guardian, Journal e leases com contratos e autoridades separados; depois, ciclo adaptativo controlado. NeuralDNA, NeuralStem e BACKBONE permanecem independentes da memória operacional SQLite e do Execution Ledger.
+**Próxima implementação:** validar fisicamente no Zyphon a ligação Shadow → IntegratedAdaptiveLoop → Journal; depois desenvolver séries multi-coleta e fechar reconciliação/persistência entre Journal, Execution Ledger e leases. Autoridade criptográfica, key store e aprovação humana operacional precedem qualquer executor adaptativo. NeuralDNA, NeuralStem e BACKBONE permanecem independentes da memória operacional SQLite e do Execution Ledger; nesta integração estão referenciados como SpecificationOnly.
