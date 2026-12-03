@@ -218,9 +218,9 @@ A implementação começa pelo P1 somente após revisão deste contrato e confir
 - Assinatura criptográfica, key store, rotação/revogação e aprovação humana operacional continuam gates separados antes de qualquer ação mutável.
 - CI não substitui ensaio físico. O Gate Zyphon permanece agendado para depois da conclusão dos incrementos de software e será executado sobre o SHA exato então aprovado.
 
-## 9. Estado de origem e rastreabilidade
+## 9. Estado histórico de origem e rastreabilidade — snapshot 0c93d37
 
-No baseline `0c93d37`:
+No snapshot histórico `0c93d37`:
 
 - `IntegratedAdaptiveLoop` conecta ecologia de sinais, receptor, plasticidade fenotípica, homeostase e alostase de forma transacional.
 - NeuralDNA, NeuralStem e BACKBONE existem como referências versionadas, ainda `SpecificationOnly` nos fixtures.
@@ -235,7 +235,7 @@ No baseline `0c93d37`:
 
 ## Histórico do incremento P1 — snapshot anterior à integração P2/P3
 
-**Branch:** `feat/ba-developmental-snapshot-archive-v0.1-impl`. **Estado:** CI aprovado no commit de código `76d8e4f`; revisão/merge pendentes; ainda não integrada.
+**Registro histórico da branch:** `feat/ba-developmental-snapshot-archive-v0.1-impl`, commit de código `76d8e4f`. P1 foi integrado posteriormente pela PR #16; P2 e P3 também foram integrados pelas PRs #17 e #18. Consulte o documento canônico para o estado vigente.
 
 A primeira fatia do Archive está implementada no K.BA Execution Ledger:
 - migração de schema v1/v2→v3 cria `developmental_snapshots` e índices sem reescrever os registros anteriores;
@@ -247,7 +247,7 @@ A primeira fatia do Archive está implementada no K.BA Execution Ledger:
 - pai ausente ou pertencente a outro organismo é rejeitado;
 - leitura individual/paginada verifica o digest; `verify_integrity` verifica a cadeia de snapshots e a faixa de sequências Journal associada.
 
-**Limites:** o payload de 8 MiB é um limite inicial conservador, ainda precisa de caracterização de tamanho/latência com snapshots reais. O Archive é genérico e não valida a semântica interna dos bytes. O Bridge ainda não serializa `DevelopmentalMemory`/Connectome para este formato; restore e reconciliação completa continuam fora do P1. A implementação não promove fenótipos nem executa ações.
+**Limites:** o payload de 8 MiB é um limite inicial conservador, ainda precisa de caracterização de tamanho/latência com snapshots reais. O Archive é genérico e não valida a semântica interna dos bytes. Neste snapshot de P1, o Bridge ainda não serializava `DevelopmentalMemory`/Connectome; essa lacuna foi tratada posteriormente pelas etapas P2/P3. P4 continua parcial, conforme o documento canônico. A implementação não promove fenótipos nem executa ações.
 
 
 ## Histórico do incremento P2 — snapshot de desenvolvimento anterior à PR #17
