@@ -96,3 +96,10 @@ The feature branch `feat/adaptive-middleware-governed-v0.1` adds a first governe
 This candidate is **not yet integrated into `main`**. See [K.BA Adaptive Middleware v0.1](../docs/KBA_ADAPTIVE_MIDDLEWARE_V0.1.md) and [PR #10](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/10).
 
 The Host JSONL query surface remains read-only. This PR defines the `EvidenceAuthority` injection contract but does not ship a production cryptographic verifier or key-management service; the fixture verifier exists only in tests. Leases remain process-local logical reservations, not kernel quotas or physical resource enforcement. This change does not collect hardware sensors or write to cgroups, kernel, firmware or hardware.
+
+
+## Rust Execution Ledger — schema v3
+
+O Rust Execution Ledger é distinto do `kba_bridge.KbaMemoryStore` Python descrito acima. O schema v3 adiciona `developmental_snapshots`, um arquivo append-only para payloads BA opacos, com schema/domain/artifact identifiers, digest SHA-256, hash-chain, referência opcional ao snapshot pai e faixa de sequências Journal. A gravação do snapshot e dos eventos `DomainSnapshotCommitted` correlacionados ocorre em uma transação SQLite; migrações v1/v2→v3 preservam as tabelas operacionais existentes.
+
+O Ledger valida envelope, limites, integridade e correlação, mas não interpreta a semântica dos bytes. Essa validação pertence ao BA Core/Bridge. A API de snapshots não é exposta pelo Host JSONL; as consultas do host continuam read-only. A implementação P2 que serializa identity, DevelopmentalMemory, Connectome e phenotype no Bridge está em PR #17 e ainda aguarda CI/revisão. O restore read-only, reconciliação global e crash injection continuam pendentes.
