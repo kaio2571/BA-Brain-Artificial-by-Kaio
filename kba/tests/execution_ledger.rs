@@ -790,7 +790,9 @@ fn developmental_snapshot_schema_migrates_existing_v2_database() {
     let directory = TestDirectory::new();
     let database = directory.database();
     let mut initial = ExecutionLedger::open(&database).unwrap();
-    initial.prepare(&sample_intent("migration-preserved")).unwrap();
+    initial
+        .prepare(&sample_intent("migration-preserved"))
+        .unwrap();
     drop(initial);
 
     let connection = Connection::open(&database).unwrap();
@@ -862,5 +864,9 @@ fn developmental_snapshot_page_and_payload_limits_are_bounded() {
             vec![snapshot_commit_event("snapshot-oversized")],
         )
         .is_err());
-    assert!(ledger.list_journal_events_page(0, 100).unwrap().events.is_empty());
+    assert!(ledger
+        .list_journal_events_page(0, 100)
+        .unwrap()
+        .events
+        .is_empty());
 }
