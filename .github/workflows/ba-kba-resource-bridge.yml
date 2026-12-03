@@ -13,21 +13,8 @@ on:
       - "ba_core/**"
       - "kba/**"
       - "scripts/ba_validation_suite.sh"
-# Copyright (C) 2026 K410Sh4
-# SPDX-License-Identifier: GPL-3.0-only
-name: BA Core K.BA Resource Bridge
-
-on:
-  push:
-    branches:
-      - main
-      - integration/ba-kba-resource-bridge-v0.1
-      - 'feat/**'
-    paths:
-      - "ba-kba-bridge/**"
-      - "ba_core/**"
-      - "kba/**"
-      - "scripts/ba_validation_suite.sh"
+      - "scripts/ba_continuity_35_validation.sh"
+      - "scripts/ba_environmental_series_zyphon.sh"
       - "scripts/ba_gate_c_runner.sh"
       - "scripts/ba_gate_c_memory_probe.py"
       - "tests/unit/test_ba_gate_c_runner.py"
@@ -35,43 +22,8 @@ on:
       - "docs/ARCHITECTURE.md"
       - "docs/BA_AUTOMATED_VALIDATION.md"
       - "docs/BA_ERROR_HANDLING_STANDARD.md"
-# Copyright (C) 2026 K410Sh4
-# SPDX-License-Identifier: GPL-3.0-only
-name: BA Core K.BA Resource Bridge
-
-on:
-  push:
-    branches:
-      - main
-      - integration/ba-kba-resource-bridge-v0.1
-      - 'feat/**'
-    paths:
-      - "ba-kba-bridge/**"
-      - "ba_core/**"
-      - "kba/**"
-      - "scripts/ba_validation_suite.sh"
-# Copyright (C) 2026 K410Sh4
-# SPDX-License-Identifier: GPL-3.0-only
-name: BA Core K.BA Resource Bridge
-
-on:
-  push:
-    branches:
-      - main
-      - integration/ba-kba-resource-bridge-v0.1
-      - 'feat/**'
-    paths:
-      - "ba-kba-bridge/**"
-      - "ba_core/**"
-      - "kba/**"
-      - "scripts/ba_validation_suite.sh"
-      - "scripts/ba_gate_c_runner.sh"
-      - "scripts/ba_gate_c_memory_probe.py"
-      - "tests/unit/test_ba_gate_c_runner.py"
-      - "README.md"
-      - "docs/ARCHITECTURE.md"
-      - "docs/BA_AUTOMATED_VALIDATION.md"
-      - "docs/BA_ERROR_HANDLING_STANDARD.md"
+      - "docs/BA_ENVIRONMENTAL_SERIES_ZYPHON_V0.1.md"
+      - "docs/BA_IMPLEMENTATION_STATUS.md"
       - "docs/BA_ROADMAP.md"
       - ".github/workflows/ba-kba-resource-bridge.yml"
   pull_request:
@@ -91,8 +43,8 @@ on:
       - "docs/ARCHITECTURE.md"
       - "docs/BA_AUTOMATED_VALIDATION.md"
       - "docs/BA_ERROR_HANDLING_STANDARD.md"
-      - "docs/BA_IMPLEMENTATION_STATUS.md"
       - "docs/BA_ENVIRONMENTAL_SERIES_ZYPHON_V0.1.md"
+      - "docs/BA_IMPLEMENTATION_STATUS.md"
       - "docs/BA_ROADMAP.md"
       - ".github/workflows/ba-kba-resource-bridge.yml"
   workflow_dispatch:
@@ -135,6 +87,8 @@ jobs:
         run: cargo clippy --manifest-path ba-kba-bridge/Cargo.toml --all-targets --all-features -- -D warnings
       - name: Test Bridge
         run: cargo test --manifest-path ba-kba-bridge/Cargo.toml --all-targets
+      - name: Exercise EnvironmentalSeries probe help without host collection
+        run: cargo run --manifest-path ba-kba-bridge/Cargo.toml --release --example environmental_series_capture_probe -- --help
 
       # Exercises syntax and fail-closed helper contracts only; no physical host probe runs in CI.
       - name: Check Gate C runner shell syntax
@@ -143,7 +97,6 @@ jobs:
         run: bash -n scripts/ba_validation_suite.sh
       - name: Check integrated continuity validation shell syntax
         run: bash -n scripts/ba_continuity_35_validation.sh
-
       - name: Check Zyphon environmental validation runner shell syntax
         run: bash -n scripts/ba_environmental_series_zyphon.sh
       - name: Test Gate C runner safety contracts
