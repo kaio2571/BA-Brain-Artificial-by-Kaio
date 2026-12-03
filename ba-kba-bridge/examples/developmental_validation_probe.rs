@@ -21,7 +21,10 @@ use ba_core::integrated_adaptive_loop::{
     AdaptivePhenotype, IntegratedAdaptiveLoop, RegionalAdaptivePolicy,
 };
 use ba_core::signal_ecology::{SignalEcology, SignalReceptor, SignalRegion};
-use ba_kba_resource_bridge::record_developmental_episode;
+use ba_kba_resource_bridge::{
+    persist_organism_state, record_developmental_episode, restore_organism_state,
+    OrganismStateCapture,
+};
 use kba_cognitive_runtime::{DecisionJournal, ExecutionLedger};
 use std::collections::BTreeMap;
 use std::error::Error;
@@ -270,6 +273,23 @@ fn run(journal_directory: &Path, source_shadow_cycle_id: &str) -> Result<(), Box
     memory.append_episode(episode.clone())?;
 
     let receipt = record_developmental_episode(&mut ledger, &journal, &identity, &episode)?;
+
+    // The developmental fixture is intentionally kept separate from physical
+    // sensor evidence. Persist it through P2 in the same Ledger that contains
+    // the accepted real Shadow cycle and its integrated-cycle provenance.
+    let developmental_phenotypes = build_integrated_loop().phenotypes;
+    let capture_id = format!("capture-{source_shadow_cycle_id}");
+    let archive_receipt = persist_organism_state(
+        &mut ledger,
+        OrganismStateCapture {
+            capture_id: &capture_id,
+            memory: &memory,
+            connectome: &connectome,
+            candidate: Some(&candidate),
+            phenotypes: &developmental_phenotypes,
+            parent_manifest_snapshot_id: None,
+        },
+    )?;
     ledger.verify_integrity()?;
 
     // Exercise a real storage-boundary reopen before reporting durable success.
@@ -277,6 +297,19 @@ fn run(journal_directory: &Path, source_shadow_cycle_id: &str) -> Result<(), Box
     drop(ledger);
     let reopened_ledger = ExecutionLedger::open(database)?;
     reopened_ledger.verify_integrity()?;
+    let restored = restore_organism_state(&reopened_ledger, &archive_receipt.manifest.snapshot_id)?;
+    if restored.identity != identity
+        || restored.memory != memory
+        || restored.connectome != connectome
+        || restored.candidate_connectome.as_ref() != Some(&candidate)
+        || restored.phenotypes != developmental_phenotypes
+    {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::Other,
+            "organism-state restore round-trip differs from the captured developmental state",
+        )
+        .into());
+    }
     let mut after_sequence = 0_i64;
     let mut recovered_episode = false;
     loop {
@@ -351,6 +384,13 @@ fn run(journal_directory: &Path, source_shadow_cycle_id: &str) -> Result<(), Box
     println!("journal_integrity=verified");
     println!("journal_reopen_integrity=verified");
     println!("developmental_episode_recovered_after_reopen=true");
+    println!(
+        "organism_manifest_snapshot_id={}",
+        archive_receipt.manifest.snapshot_id
+    );
+    println!("organism_state_restore_round_trip=verified");
+    println!("organism_state_restore_read_only=true");
+    println!("organism_state_active_phenotype_promoted=false");
     println!("recovery_scope=close_reopen_not_crash_injection");
     println!("runtime_execution=false");
     println!("host_resource_mutations=none");
