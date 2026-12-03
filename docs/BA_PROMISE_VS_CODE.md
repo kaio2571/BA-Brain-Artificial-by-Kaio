@@ -3,7 +3,7 @@
 Copyright (C) 2026 K410Sh4  
 SPDX-License-Identifier: GPL-3.0-only
 
-**Snapshot auditado:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` (baseline de `main`)  
+**Snapshot de código auditado:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` (HEAD de `main` imediatamente antes da PR #32; baseline funcional desta Stage 0)  
 **Escopo:** código e documentação presentes na árvore desse SHA. Uma branch não integrada não conta como capacidade da `main`.
 
 ## Critério de classificação
