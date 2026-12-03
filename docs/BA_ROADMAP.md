@@ -7,9 +7,9 @@
 
 Priorizar fundamentos integrados, observáveis e reversíveis. Cada fase precisa de contratos, testes determinísticos, evidências, documentação e critérios de saída. Fases podem se sobrepor quando isso não comprometer a integridade dos contratos.
 
-## Estado integrado e próxima sequência (2026-12-02)
+## Estado integrado e próxima sequência (2026-12-03)
 
-**Baseline confirmada:** `main` = `00a3b446a3023f6e6d3be77b8ccfe9d89be38358`, merge squash da PR #12. As PRs #2–#6, #9–#12 estão merged. A PR #1 permanece separada como proveniência documental; PR #8 foi fechada sem merge.
+**Baseline histórica da integração de três frentes:** `00a3b446a3023f6e6d3be77b8ccfe9d89be38358` (PR #12). Snapshot atual após PR #14: `0c93d37a525e82c93556d92d5e7b5a0ca28b58f2`. As PRs #2–#6, #9–#12 estão merged. A PR #1 permanece separada como proveniência documental; PR #8 foi fechada sem merge.
 
 **PR #12 — Three-Front Integration v0.1 — integrada:** conecta:
 1. BA Core `IntegratedAdaptiveLoop`: SignalEcology → SignalReceptor → plasticidade fenotípica → Homeostasis → Allostasis. Alvo defendido de propriedade única, candidatos clonados, feedback metabólico e tick temporal com commit integral.
@@ -310,3 +310,20 @@ A PR #6 integrou Execution Ledger 0.1 ao caminho Rust `CognitiveRuntime::execute
 Diretórios existentes não são alterados automaticamente; o diretório final ausente é criado em modo privado. Symlinks e hard links preexistentes nos caminhos de banco/lock são recusados. Não há replay, execução de adaptadores pelo Host nem comandos de reconciliação externa.
 
 **Próxima implementação:** validar fisicamente no Zyphon a ligação Shadow → IntegratedAdaptiveLoop → Journal; depois desenvolver séries multi-coleta e fechar reconciliação/persistência entre Journal, Execution Ledger e leases. Autoridade criptográfica, key store e aprovação humana operacional precedem qualquer executor adaptativo. NeuralDNA, NeuralStem e BACKBONE permanecem independentes da memória operacional SQLite e do Execution Ledger; nesta integração estão referenciados como SpecificationOnly.
+
+
+## Atualização integrada — 2026-12-03
+
+**Baseline atual:** `main` = `0c93d37a525e82c93556d92d5e7b5a0ca28b58f2` (PR #14 merged).
+
+**PR #14 — Freshness Coverage e Journal Reopen Recovery v0.2 — integrada:**
+- políticas de frescor ampliadas para métricas procfs/cgroup emitidas pelo Shadow probe;
+- recibo Allostasis passa a distinguir alvo anterior, desejado, posterior, delta e memória de persistência;
+- developmental probe fecha/reabre SQLite, verifica integridade e recupera episódio por paginação;
+- ID de episódio incorpora o Shadow de origem para evitar colisões entre execuções.
+
+**CI pré-merge do HEAD `03b750efccd8d9dc1c124bd7721d434f525fe5aa`:** License Policy, K.BA Runtime (Rust 1.75/stable e Python) e Bridge (Rust 1.75, fmt, Clippy, testes e safety contracts) passaram. A validação close/reopen não é crash injection. Os workflows pós-merge do commit `0c93d37` devem ser registrados separadamente.
+
+**Próximo incremento arquitetural:** [BA Persistent Organism State v0.1](BA_PERSISTENT_ORGANISM_STATE_V0.1.md). A proposta separa BA Core como autoridade semântica do estado do organismo, K.BA como autoridade operacional, Journal como trilha de eventos e Developmental Snapshot Archive como persistência de snapshots. O próximo trabalho deve implementar a menor fatia vertical: armazenamento append-only de snapshots + eventos Journal na mesma transação SQLite, com digest, schema, idempotência e testes de falha. Não transformar o Journal em armazenamento de blobs nem fazer BA Core depender de K.BA.
+
+**Gate Zyphon:** permanece planejado para depois dos incrementos de software. Nenhuma validação física nova foi executada nesta atualização.
