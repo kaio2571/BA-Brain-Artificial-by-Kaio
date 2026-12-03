@@ -11,9 +11,9 @@
 use crate::hardware_telemetry::{
     MetricKind, MetricObservation, MetricScope, MetricUnit, ObservationStatus, SampleTime,
 };
+use crate::temporal_evidence::TemporalSequenceAssessment;
 use crate::temporal_evidence::{TemporalEvidenceSnapshot, TemporalObservationEvidence};
 use crate::temporal_regulation::TemporalAssessment;
-use crate::temporal_evidence::TemporalSequenceAssessment;
 use std::collections::{BTreeMap, VecDeque};
 
 pub const MAX_ENVIRONMENTAL_SERIES_SAMPLES: usize = 4096;
@@ -97,9 +97,7 @@ pub struct EnvironmentalSeries {
 }
 
 impl EnvironmentalSeries {
-    pub fn new(
-        policy: EnvironmentalSeriesPolicy,
-    ) -> Result<Self, EnvironmentalSeriesError> {
+    pub fn new(policy: EnvironmentalSeriesPolicy) -> Result<Self, EnvironmentalSeriesError> {
         policy.validate()?;
         Ok(Self {
             policy,
@@ -116,7 +114,10 @@ impl EnvironmentalSeries {
         let mut receipt = EnvironmentalSeriesIngestReceipt::default();
 
         for evidence in &snapshot.observations {
-            if !matches!(evidence.temporal_assessment, TemporalAssessment::Fresh { .. }) {
+            if !matches!(
+                evidence.temporal_assessment,
+                TemporalAssessment::Fresh { .. }
+            ) {
                 receipt.rejected_not_fresh += 1;
                 continue;
             }
@@ -277,9 +278,7 @@ fn stream_key(observation: &MetricObservation<f64>, clock_domain: &str) -> Strin
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::temporal_evidence::{
-        TemporalEvidenceSnapshot, TemporalSequenceAssessment,
-    };
+    use crate::temporal_evidence::{TemporalEvidenceSnapshot, TemporalSequenceAssessment};
     use crate::temporal_regulation::TemporalAssessment;
 
     fn evidence(
