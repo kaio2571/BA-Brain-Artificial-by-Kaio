@@ -12,6 +12,9 @@ use ba_core::cgroup_memory_budget::{
     CgroupBudgetTemporalAssessment, CgroupBudgetUnavailableReason, CgroupCurrentState,
     CgroupLimitHeadroom, CgroupMemoryBudget,
 };
+use ba_core::developmental_memory::{
+    DevelopmentalEpisode, DevelopmentalIdentityManifest, DevelopmentalPillar,
+};
 use ba_core::hardware_telemetry::{MetricKind, MetricScope};
 use ba_core::metabolic_model::{
     BudgetEnforcement, EvidenceQuality, MetabolicBudgetPolicy, SelfModelComposition, SelfModelError,
@@ -705,6 +708,325 @@ pub fn record_shadow_adaptive_cycle(
         adaptation_rate_basis_points: rate_basis_points,
         journal_first_sequence: first.sequence,
         journal_last_sequence: last.sequence,
+    })
+}
+
+/// Durable receipt for one developmental episode recorded in the K.BA Journal.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DevelopmentalEpisodeJournalReceipt {
+    pub episode_id: String,
+    pub source_shadow_cycle_id: String,
+    pub integrated_cycle_sequence: i64,
+    pub first_sequence: i64,
+    pub last_sequence: i64,
+}
+
+/// Errors returned while linking a developmental episode to accepted Shadow evidence.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DevelopmentalJournalError {
+    InvalidIdentity(String),
+    InvalidEpisode(String),
+    IdentityMismatch,
+    AcceptedShadowCycleMissing(String),
+    IntegratedAdaptiveCycleMissing(String),
+    DuplicateEpisode(String),
+    Journal(String),
+}
+
+impl Display for DevelopmentalJournalError {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "{self:?}")
+    }
+}
+
+impl std::error::Error for DevelopmentalJournalError {}
+
+/// Persist a metadata-only developmental episode after finding both its accepted
+/// Shadow source and integrated-cycle record in the same integrity-checked Journal.
+///
+/// This records an experimental result. It does not promote a phenotype,
+/// mutate NeuralDNA/NeuralStem/BACKBONE, create a descendant, execute a
+/// component or authorize runtime changes.
+pub fn record_developmental_episode(
+    ledger: &mut ExecutionLedger,
+    journal: &DecisionJournal,
+    identity: &DevelopmentalIdentityManifest,
+    episode: &DevelopmentalEpisode,
+) -> Result<DevelopmentalEpisodeJournalReceipt, DevelopmentalJournalError> {
+    identity
+        .validate()
+        .map_err(|error| DevelopmentalJournalError::InvalidIdentity(error.to_string()))?;
+    episode
+        .validate()
+        .map_err(|error| DevelopmentalJournalError::InvalidEpisode(error.to_string()))?;
+    if identity.identity_id != episode.identity_id
+        || identity.active_phenotype_snapshot_ref != episode.phenotype_snapshot_before
+    {
+        return Err(DevelopmentalJournalError::IdentityMismatch);
+    }
+
+    ledger
+        .verify_integrity()
+        .map_err(|error| DevelopmentalJournalError::Journal(error.to_string()))?;
+
+    let mut after_sequence = 0_i64;
+    let mut accepted_source_sequence = None;
+    let mut integrated_cycle_sequence = None;
+    let mut episode_already_recorded = false;
+    loop {
+        let page = journal
+            .list_page(ledger, after_sequence, 100)
+            .map_err(|error| DevelopmentalJournalError::Journal(error.to_string()))?;
+        for event in &page.events {
+            if event.payload.subject_id == episode.source_shadow_cycle_id
+                && event.payload.kind == JournalEventKind::AdaptationAccepted
+                && event.payload.details.get("reason").map(String::as_str)
+                    == Some("shadow_candidate_accepted")
+            {
+                accepted_source_sequence.get_or_insert(event.sequence);
+            }
+            if event.payload.subject_id == episode.source_shadow_cycle_id
+                && event.payload.kind == JournalEventKind::AdaptationEvaluated
+                && event.payload.details.get("record_type").map(String::as_str)
+                    == Some("integrated_adaptive_cycle")
+                && event
+                    .payload
+                    .details
+                    .get("shadow_cycle_id")
+                    .map(String::as_str)
+                    == Some(episode.source_shadow_cycle_id.as_str())
+                && event.payload.details.get("source_kind").map(String::as_str)
+                    == Some("live_linux_shadow_report")
+                && event
+                    .payload
+                    .details
+                    .get("component_executor_invoked")
+                    .map(String::as_str)
+                    == Some("false")
+                && event
+                    .payload
+                    .details
+                    .get("host_resource_mutations")
+                    .map(String::as_str)
+                    == Some("none")
+                && event
+                    .payload
+                    .details
+                    .get("dt_ns")
+                    .and_then(|value| value.parse::<u128>().ok())
+                    .map_or(false, |dt_ns| dt_ns > 0)
+            {
+                integrated_cycle_sequence.get_or_insert(event.sequence);
+            }
+            if event.payload.subject_id == episode.episode_id
+                && event.payload.kind == JournalEventKind::AdaptationEvaluated
+                && event.payload.details.get("record_type").map(String::as_str)
+                    == Some("developmental_episode_recorded")
+            {
+                episode_already_recorded = true;
+            }
+        }
+        match page.next_after_sequence {
+            Some(next) => after_sequence = next,
+            None => break,
+        }
+    }
+
+    if episode_already_recorded {
+        return Err(DevelopmentalJournalError::DuplicateEpisode(
+            episode.episode_id.clone(),
+        ));
+    }
+
+    let source_sequence = accepted_source_sequence.ok_or_else(|| {
+        DevelopmentalJournalError::AcceptedShadowCycleMissing(
+            episode.source_shadow_cycle_id.clone(),
+        )
+    })?;
+    let integrated_sequence = integrated_cycle_sequence.ok_or_else(|| {
+        DevelopmentalJournalError::IntegratedAdaptiveCycleMissing(
+            episode.source_shadow_cycle_id.clone(),
+        )
+    })?;
+    if integrated_sequence <= source_sequence {
+        return Err(DevelopmentalJournalError::IntegratedAdaptiveCycleMissing(
+            episode.source_shadow_cycle_id.clone(),
+        ));
+    }
+
+    let evaluation = episode.connectome_evaluation;
+    let mut candidate_details = std::collections::BTreeMap::new();
+    candidate_details.insert(
+        "record_type".to_owned(),
+        "connectome_candidate_evaluated".to_owned(),
+    );
+    candidate_details.insert("episode_id".to_owned(), episode.episode_id.clone());
+    candidate_details.insert("identity_id".to_owned(), episode.identity_id.clone());
+    candidate_details.insert(
+        "source_shadow_cycle_id".to_owned(),
+        episode.source_shadow_cycle_id.clone(),
+    );
+    candidate_details.insert(
+        "source_shadow_sequence".to_owned(),
+        source_sequence.to_string(),
+    );
+    candidate_details.insert(
+        "integrated_cycle_sequence".to_owned(),
+        integrated_sequence.to_string(),
+    );
+    candidate_details.insert(
+        "connectome_base_revision".to_owned(),
+        evaluation.base_revision.to_string(),
+    );
+    candidate_details.insert(
+        "connectome_candidate_revision".to_owned(),
+        evaluation.candidate_revision.to_string(),
+    );
+    candidate_details.insert(
+        "plasticity_decision".to_owned(),
+        format!("{:?}", evaluation.decision).to_lowercase(),
+    );
+    candidate_details.insert(
+        "training_case_count".to_owned(),
+        evaluation.training_case_count.to_string(),
+    );
+    candidate_details.insert(
+        "validation_case_count".to_owned(),
+        evaluation.validation.case_count.to_string(),
+    );
+    candidate_details.insert(
+        "baseline_mean_squared_error".to_owned(),
+        evaluation.baseline.mean_squared_error.to_string(),
+    );
+    candidate_details.insert(
+        "candidate_mean_squared_error".to_owned(),
+        evaluation.validation.mean_squared_error.to_string(),
+    );
+    candidate_details.insert(
+        "baseline_worst_case_squared_error".to_owned(),
+        evaluation.baseline.worst_case_squared_error.to_string(),
+    );
+    candidate_details.insert(
+        "candidate_worst_case_squared_error".to_owned(),
+        evaluation.validation.worst_case_squared_error.to_string(),
+    );
+    candidate_details.insert(
+        "mean_error_improvement".to_owned(),
+        evaluation.mean_error_improvement.to_string(),
+    );
+    candidate_details.insert(
+        "worst_case_regression".to_owned(),
+        evaluation.worst_case_regression.to_string(),
+    );
+    candidate_details.insert(
+        "minimum_mean_error_improvement".to_owned(),
+        evaluation.minimum_mean_error_improvement.to_string(),
+    );
+    candidate_details.insert(
+        "maximum_worst_case_regression".to_owned(),
+        evaluation.maximum_worst_case_regression.to_string(),
+    );
+
+    // Keep the two journal records complementary instead of duplicating all
+    // connectome metrics in the episode record. Journal metadata has a strict
+    // 32-entry limit; the candidate event above owns the evaluation metrics,
+    // while this event owns developmental identity and snapshot provenance.
+    let mut episode_details = std::collections::BTreeMap::new();
+    episode_details.insert(
+        "record_type".to_owned(),
+        "developmental_episode_recorded".to_owned(),
+    );
+    episode_details.insert("episode_id".to_owned(), episode.episode_id.clone());
+    episode_details.insert("identity_id".to_owned(), episode.identity_id.clone());
+    episode_details.insert(
+        "source_shadow_cycle_id".to_owned(),
+        episode.source_shadow_cycle_id.clone(),
+    );
+    episode_details.insert(
+        "source_shadow_sequence".to_owned(),
+        source_sequence.to_string(),
+    );
+    episode_details.insert(
+        "integrated_cycle_sequence".to_owned(),
+        integrated_sequence.to_string(),
+    );
+    episode_details.insert(
+        "adaptive_cycle_tick".to_owned(),
+        episode.adaptive_cycle_tick.to_string(),
+    );
+    episode_details.insert(
+        "phenotype_snapshot_before".to_owned(),
+        episode.phenotype_snapshot_before.clone(),
+    );
+    episode_details.insert(
+        "phenotype_snapshot_candidate".to_owned(),
+        episode.phenotype_snapshot_candidate.clone(),
+    );
+    episode_details.insert("active_phenotype_promoted".to_owned(), "false".to_owned());
+    episode_details.insert("hereditary_state_mutated".to_owned(), "false".to_owned());
+
+    for pillar in [
+        DevelopmentalPillar::NeuralDna,
+        DevelopmentalPillar::NeuralStem,
+        DevelopmentalPillar::Backbone,
+    ] {
+        let reference = identity.pillar(pillar).ok_or_else(|| {
+            DevelopmentalJournalError::InvalidIdentity(format!("missing pillar {pillar:?}"))
+        })?;
+        let prefix = format!("pillar_{:?}", pillar).to_lowercase();
+        episode_details.insert(
+            format!("{prefix}_maturity"),
+            format!("{:?}", reference.maturity).to_lowercase(),
+        );
+        episode_details.insert(format!("{prefix}_revision"), reference.revision.clone());
+        episode_details.insert(format!("{prefix}_source_ref"), reference.source_ref.clone());
+        if let Some(digest) = &reference.content_sha256 {
+            // The Ledger intentionally rejects metadata keys containing
+            // "content"; retain the SHA-256 provenance under a policy-safe key.
+            episode_details.insert(format!("{prefix}_sha256"), digest.clone());
+        }
+        if let Some(validation_ref) = &reference.validation_ref {
+            episode_details.insert(format!("{prefix}_validation_ref"), validation_ref.clone());
+        }
+    }
+
+    let appended = journal
+        .append_batch(
+            ledger,
+            vec![
+                JournalEventInput {
+                    subject_id: episode.episode_id.clone(),
+                    correlation_id: Some(episode.source_shadow_cycle_id.clone()),
+                    kind: JournalEventKind::AdaptationEvaluated,
+                    details: candidate_details,
+                },
+                JournalEventInput {
+                    subject_id: episode.episode_id.clone(),
+                    correlation_id: Some(episode.source_shadow_cycle_id.clone()),
+                    kind: JournalEventKind::AdaptationEvaluated,
+                    details: episode_details,
+                },
+            ],
+        )
+        .map_err(|error| DevelopmentalJournalError::Journal(error.to_string()))?;
+
+    ledger
+        .verify_integrity()
+        .map_err(|error| DevelopmentalJournalError::Journal(error.to_string()))?;
+
+    let first = appended
+        .first()
+        .ok_or_else(|| DevelopmentalJournalError::Journal("empty journal batch".to_owned()))?;
+    let last = appended
+        .last()
+        .ok_or_else(|| DevelopmentalJournalError::Journal("empty journal batch".to_owned()))?;
+
+    Ok(DevelopmentalEpisodeJournalReceipt {
+        episode_id: episode.episode_id.clone(),
+        source_shadow_cycle_id: episode.source_shadow_cycle_id.clone(),
+        integrated_cycle_sequence: integrated_sequence,
+        first_sequence: first.sequence,
+        last_sequence: last.sequence,
     })
 }
 

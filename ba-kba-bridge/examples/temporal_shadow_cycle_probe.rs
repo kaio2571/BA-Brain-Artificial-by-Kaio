@@ -22,6 +22,82 @@
 //! machine-independent policy defaults. The allostatic region is an in-memory
 //! diagnostic fixture, not a host actuator or an instruction to change the OS.
 
+// Journal metadata is intentionally narrower than Rust Debug output. Keep
+// persisted values stable and compatible with the Ledger's ASCII allowlist.
+#[cfg(target_os = "linux")]
+fn journal_resource_state_label(
+    state: Option<ba_core::allostatic_resource_feedback::AllostaticResourceState>,
+) -> &'static str {
+    use ba_core::allostatic_resource_feedback::AllostaticResourceState;
+
+    match state {
+        Some(AllostaticResourceState::Available) => "available",
+        Some(AllostaticResourceState::Pressure) => "pressure",
+        Some(AllostaticResourceState::Scarcity) => "scarcity",
+        Some(AllostaticResourceState::Unknown(_)) => "unknown",
+        None => "none",
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn journal_clock_domain_value(domain: &ba_core::temporal_regulation::ClockDomain) -> String {
+    // ClockDomain::encoded() uses '@'; the Journal metadata contract excludes it.
+    domain.encoded().replace('@', ":")
+}
+
+#[cfg(target_os = "linux")]
+fn journal_phenotype_axes_value(axes: [f64; 2]) -> String {
+    format!("{},{}", axes[0], axes[1])
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod journal_metadata_tests {
+    use super::*;
+
+    fn assert_ledger_value(value: &str) {
+        assert!(value.len() <= 256);
+        assert!(value.chars().all(|character| {
+            character.is_ascii_alphanumeric()
+                || matches!(character, '-' | '_' | '.' | ':' | ',' | '/')
+        }));
+    }
+
+    #[test]
+    fn integrated_cycle_metadata_uses_ledger_safe_encodings() {
+        let domain = ba_core::temporal_regulation::ClockDomain {
+            source: "linux-clock-monotonic".to_owned(),
+            epoch: "boot@namespace:pid-42".to_owned(),
+        };
+        let encoded_domain = journal_clock_domain_value(&domain);
+        assert_eq!(
+            encoded_domain,
+            "linux-clock-monotonic:boot:namespace:pid-42"
+        );
+        assert_ledger_value(&encoded_domain);
+
+        let axes = journal_phenotype_axes_value([0.5, 0.75]);
+        assert_eq!(axes, "0.5,0.75");
+        assert_ledger_value(&axes);
+
+        use ba_core::allostatic_resource_feedback::{
+            AllostaticResourceFeedbackUnavailable, AllostaticResourceState,
+        };
+
+        let labels = [
+            journal_resource_state_label(Some(AllostaticResourceState::Available)),
+            journal_resource_state_label(Some(AllostaticResourceState::Pressure)),
+            journal_resource_state_label(Some(AllostaticResourceState::Scarcity)),
+            journal_resource_state_label(Some(AllostaticResourceState::Unknown(
+                AllostaticResourceFeedbackUnavailable::TemporalEvidenceUnavailable,
+            ))),
+            journal_resource_state_label(None),
+        ];
+        for label in labels {
+            assert_ledger_value(label);
+        }
+    }
+}
+
 #[cfg(target_os = "linux")]
 fn main() -> Result<(), String> {
     use ba_core::allostasis::{AllostasisSystem, AllostaticRegion};
@@ -29,10 +105,15 @@ fn main() -> Result<(), String> {
     use ba_core::body_survey::BodySurvey;
     use ba_core::cgroup_memory_budget::CgroupBudgetFreshnessPolicy;
     use ba_core::hardware_telemetry::{BodyTelemetryProvider, MetricKind};
+    use ba_core::homeostasis::{HomeostasisSystem, HomeostaticRegion};
+    use ba_core::integrated_adaptive_loop::{
+        AdaptivePhenotype, IntegratedAdaptiveLoop, RegionalAdaptivePolicy,
+    };
     use ba_core::linux_clock::{boottime_reference, LinuxActiveClock};
     use ba_core::linux_proc_telemetry::LinuxProcTelemetryProvider;
     use ba_core::linux_process_memory_telemetry::LinuxProcessMemoryTelemetryProvider;
     use ba_core::metabolic_model::MetabolicBudgetPolicy;
+    use ba_core::signal_ecology::{SignalEcology, SignalReceptor, SignalRegion};
     use ba_core::temporal_adaptive_cycle::{
         CpuBudgetRequirement, MemoryBudgetRequirement, TemporalAdaptiveCycle,
         TemporalAdaptiveCyclePolicy, TemporalAdaptiveCycleProviderInput,
@@ -42,12 +123,13 @@ fn main() -> Result<(), String> {
         ProviderClockReference, ProviderMetricFreshnessPolicy, TemporalEvidenceConfiguration,
     };
     use ba_core::temporal_regulation::{
-        FreshnessPolicy, TemporalHysteresisPolicy, TemporalStepPolicy,
+        FreshnessPolicy, TemporalHysteresisPolicy, TemporalStepClock, TemporalStepPolicy,
     };
     use ba_kba_resource_bridge::record_shadow_adaptive_cycle;
     use kba_cognitive_runtime::{
         DecisionJournal, ExecutionLedger, Guardian, GuardianPolicy, ResourceVector,
     };
+    use std::collections::BTreeMap;
     use std::fs;
     #[cfg(unix)]
     use std::os::unix::fs::PermissionsExt;
@@ -460,6 +542,216 @@ fn main() -> Result<(), String> {
         &report,
     )
     .map_err(|error| format!("record Shadow cycle: {error}"))?;
+
+    // The three-front integrated cycle consumes the exact effective feedback
+    // and active-clock sample produced above by real Linux providers. The
+    // normalized inverse scale is an explicit local signal proxy, not a raw
+    // sensor measurement or a calibrated biological variable.
+    let mut integrated_journal_sequence = None;
+    if shadow.accepted_for_shadow_comparison {
+        let resource_pressure_signal =
+            (1.0 - report.effective_adaptation_rate_scale).clamp(0.0, 1.0);
+        let mut integrated = IntegratedAdaptiveLoop {
+            signals: SignalEcology {
+                regions: vec![SignalRegion {
+                    id: 1,
+                    volume: 1.0,
+                    concentration: resource_pressure_signal,
+                    production_rate: 0.0,
+                    uptake_rate: 0.0,
+                    degradation_rate: 0.0,
+                }],
+                edges: Vec::new(),
+            },
+            homeostasis: HomeostasisSystem {
+                regions: vec![HomeostaticRegion {
+                    id: 1,
+                    state: 0.5,
+                    target: 0.5,
+                    lower_bound: 0.0,
+                    upper_bound: 1.0,
+                    gain: 0.5,
+                    max_adjustment_rate: 0.25,
+                    energy_reserve: 10.0,
+                    energy_cost_per_unit: 0.1,
+                }],
+            },
+            allostasis: AllostasisSystem {
+                regions: vec![AllostaticRegion {
+                    id: 1,
+                    target: 0.5,
+                    reference_target: 0.5,
+                    desired_target: 0.5,
+                    lower_target_bound: 0.0,
+                    upper_target_bound: 1.0,
+                    persistence_tau: 0.5,
+                    persistence_memory: 0.0,
+                    activation_threshold: 0.04,
+                    deactivation_threshold: 0.01,
+                    adaptation_active: false,
+                    adaptation_gain: 1.0,
+                    max_target_change_rate: 0.2,
+                    adaptation_reserve: 10.0,
+                    adaptation_cost_per_unit: 0.1,
+                    allostatic_load: 0.0,
+                    maintenance_load_rate: 0.01,
+                    load_recovery_rate: 0.1,
+                }],
+            },
+            phenotypes: vec![AdaptivePhenotype {
+                region_id: 1,
+                axes: [0.5, 0.5],
+                sensitivity: [1.0, 1.0],
+                learning_rate: 0.5,
+                max_change_per_step: 0.1,
+                plasticity_reserve: 10.0,
+                cost_per_unit: 0.2,
+            }],
+            policies: vec![RegionalAdaptivePolicy {
+                region_id: 1,
+                allostatic_target_offset: 0.5,
+                allostatic_target_gain: 0.5,
+                phenotype_target_offset: [0.5, 0.5],
+                phenotype_target_gain: [0.5, -0.5],
+                homeostatic_disturbance_rate: 0.0,
+                homeostatic_tolerance: 0.01,
+            }],
+            receptor: SignalReceptor {
+                half_saturation: 0.5,
+                cooperativity: 1.0,
+                sensitivity: 1.0,
+            },
+            tick: 0,
+        };
+        let mut integrated_clock = TemporalStepClock::default();
+        integrated_clock
+            .reset(&active_initial)
+            .map_err(|error| format!("integrated active-clock baseline: {error:?}"))?;
+        let integrated_report = integrated
+            .step_with_temporal_resource_feedback(
+                &mut integrated_clock,
+                &active_reference,
+                TemporalStepPolicy { max_step_ns },
+                &report.cycle.resource_feedback,
+            )
+            .map_err(|error| format!("integrated adaptive cycle: {error:?}"))?;
+
+        let region = integrated_report
+            .regions
+            .first()
+            .ok_or_else(|| "integrated adaptive cycle returned no region report".to_owned())?;
+        let temporal = integrated_report
+            .temporal
+            .as_ref()
+            .ok_or_else(|| "integrated adaptive cycle omitted temporal evidence".to_owned())?;
+        let mut details = BTreeMap::new();
+        let resource_state_label = journal_resource_state_label(integrated_report.resource_state);
+        details.insert(
+            "record_type".to_owned(),
+            "integrated_adaptive_cycle".to_owned(),
+        );
+        details.insert(
+            "source_kind".to_owned(),
+            "live_linux_shadow_report".to_owned(),
+        );
+        details.insert("shadow_cycle_id".to_owned(), cycle_id.clone());
+        details.insert("resource_state".to_owned(), resource_state_label.to_owned());
+        details.insert(
+            "effective_adaptation_rate_scale".to_owned(),
+            integrated_report.adaptation_rate_scale.to_string(),
+        );
+        details.insert(
+            "resource_pressure_signal_proxy".to_owned(),
+            resource_pressure_signal.to_string(),
+        );
+        details.insert(
+            "active_clock_domain".to_owned(),
+            journal_clock_domain_value(&temporal.clock_domain),
+        );
+        details.insert(
+            "active_clock_ticks_ns".to_owned(),
+            temporal.clock_ticks_ns.to_string(),
+        );
+        details.insert("dt_ns".to_owned(), temporal.dt_ns.to_string());
+        details.insert(
+            "homeostasis_state_before".to_owned(),
+            region.homeostasis.state_before.to_string(),
+        );
+        details.insert(
+            "homeostasis_state_after".to_owned(),
+            region.homeostasis.state_after.to_string(),
+        );
+        details.insert(
+            "allostatic_target_before".to_owned(),
+            region.allostasis.target_before.to_string(),
+        );
+        details.insert(
+            "allostatic_target_after".to_owned(),
+            region.allostasis.target_after.to_string(),
+        );
+        details.insert(
+            "phenotype_axes_before".to_owned(),
+            journal_phenotype_axes_value(region.phenotype.axes_before),
+        );
+        details.insert(
+            "phenotype_axes_after".to_owned(),
+            journal_phenotype_axes_value(region.phenotype.axes_after),
+        );
+        details.insert(
+            "phenotype_plasticity_cost".to_owned(),
+            region.phenotype.applied_cost.to_string(),
+        );
+        details.insert("host_resource_mutations".to_owned(), "none".to_owned());
+        details.insert("component_executor_invoked".to_owned(), "false".to_owned());
+        details.insert("active_phenotype_promoted".to_owned(), "false".to_owned());
+        details.insert("hereditary_state_mutated".to_owned(), "false".to_owned());
+        details.insert(
+            "structural_connectome_rewiring".to_owned(),
+            "false".to_owned(),
+        );
+
+        let integrated_event = journal
+            .append(
+                &mut ledger,
+                kba_cognitive_runtime::JournalEventInput {
+                    subject_id: cycle_id.clone(),
+                    correlation_id: Some(cycle_id.clone()),
+                    kind: kba_cognitive_runtime::JournalEventKind::AdaptationEvaluated,
+                    details,
+                },
+            )
+            .map_err(|error| format!("record integrated adaptive cycle: {error}"))?;
+        integrated_journal_sequence = Some(integrated_event.sequence);
+
+        println!("integrated_cycle_recorded=true");
+        println!(
+            "integrated_cycle_resource_state={:?}",
+            integrated_report.resource_state
+        );
+        println!(
+            "integrated_cycle_rate_scale={}",
+            integrated_report.adaptation_rate_scale
+        );
+        println!(
+            "integrated_cycle_pressure_signal_proxy={}",
+            resource_pressure_signal
+        );
+        println!("integrated_cycle_dt_ns={}", temporal.dt_ns);
+        println!(
+            "integrated_allostatic_target_change={}",
+            region.allostasis.target_change
+        );
+        println!(
+            "integrated_phenotype_axes_after={:?}",
+            region.phenotype.axes_after
+        );
+        println!("integrated_active_clock_committed=true");
+        println!("integrated_host_resource_mutations=none");
+    } else {
+        println!("integrated_cycle_recorded=false");
+        println!("integrated_cycle_skipped_reason=shadow_candidate_not_accepted");
+    }
+
     ledger
         .verify_integrity()
         .map_err(|error| format!("verify Shadow Journal integrity: {error}"))?;
@@ -482,6 +774,10 @@ fn main() -> Result<(), String> {
         shadow.journal_last_sequence
     );
     println!("shadow_journal_integrity=verified");
+    println!(
+        "integrated_journal_sequence={:?}",
+        integrated_journal_sequence
+    );
     println!("shadow_adaptation_applied=false");
     println!("execution_ledger_intent_created=false");
     println!("component_executor_invoked=false");
