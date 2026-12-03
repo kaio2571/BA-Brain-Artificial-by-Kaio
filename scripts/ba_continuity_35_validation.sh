@@ -172,7 +172,7 @@ run_step "BA Core K.BA Bridge full test suite" \
 run_step "Continuity script shell syntax" \
     bash -n "$WORKTREE/scripts/ba_continuity_35_validation.sh"
 run_step "GPL-3.0-only license policy" \
-    bash "$WORKTREE/scripts/check-license-policy.sh"
+    bash -c 'cd "$1" && bash scripts/check-license-policy.sh' _ "$WORKTREE"
 
 printf '\n=== BUILD RELEASE PROBES ===\n'
 run_step "Build live Linux Shadow probe" \
