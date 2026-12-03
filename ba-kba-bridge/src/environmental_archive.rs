@@ -550,7 +550,11 @@ mod tests {
         assert!(!first.already_present);
         assert!(second.already_present);
         assert_eq!(
-            DecisionJournal.list_page(&ledger, 0, 100).unwrap().events.len(),
+            DecisionJournal
+                .list_page(&ledger, 0, 100)
+                .unwrap()
+                .events
+                .len(),
             1
         );
         ledger.verify_integrity().unwrap();
