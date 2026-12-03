@@ -7,66 +7,83 @@
 
 ## Snapshot atual e evidências do fork Kaio (2026-12-02)
 
-Esta seção é a fonte operacional do estado integrado. As seções numeradas seguintes preservam o histórico da origem e do desenvolvimento anterior; não substituem o estado atual da `main`.
+Esta seção descreve a baseline integrada, a evidência física reportada e a candidata de integração das três frentes. As seções numeradas seguintes preservam o histórico da origem; não devem ser confundidas com capacidades atuais da main.
 
-### Linha principal e integrações confirmadas
+### Linha principal confirmada
 
-- Base da `main` após o merge da PR #10: `da3bee6be14eed954daf8fc0cb1149d414ae7b65`.
+- main atual: 86ee311058edfba50ce3472a859168f0d4506f10.
 - PR #2 — BA Core / Phase 5.3: merged.
 - PR #3 — K.BA Runtime 0.5: merged.
 - PR #4 — Bridge tipado BA Core ↔ K.BA: merged.
-- PR #5 — Gate C Runner 0.1 e suíte de validação: merged, merge commit `9668040d5440e56af63c35c06161fe7676fb2cda`.
-- PR #6 — K.BA Execution Ledger 0.1: merged, merge commit `489311318032904a9a9150bd7ff2b41206e2e154`.
-- PR #9 — K.BA Execution Ledger 0.2: merged, merge commit `2429018c3d221a15ad28798b180ecd94d1fa48cc`.
-- PR #10 — K.BA Adaptive Middleware v0.1: merged, merge commit `da3bee6be14eed954daf8fc0cb1149d414ae7b65`.
-- PR #7 contém a consolidação documental anterior; PR #8 foi fechada sem merge. A PR #1 de proveniência continua separada e ainda não altera a baseline de código.
+- PR #5 — Gate C Runner 0.1: merged.
+- PR #6 — K.BA Execution Ledger 0.1: merged.
+- PR #9 — K.BA Execution Ledger 0.2: merged.
+- PR #10 — K.BA Adaptive Middleware v0.1: merged.
+- PR #11 — Adaptive Evidence & Approval + Shadow Mode v0.1: merged em 86ee311058edfba50ce3472a859168f0d4506f10.
+- A PR #1 de proveniência permanece separada. PRs #8 e #7 não substituem a baseline de código atual.
 
-### K.BA Adaptive Middleware v0.1 — PR #10 integrada
+### Evidência física Shadow — Zyphon
 
-- PR #10: [feat(kba): integrate governed adaptive middleware v0.1](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/10), merged.
-- Branch original: `feat/adaptive-middleware-governed-v0.1`; HEAD auditado `868b94e96308496ccbb24aa7b425ecaca79367ba`.
-- Guardian v0.1: avaliação determinística Permit/Deny/RequireHuman; limites de recursos/duração; allow/deny rules; mutações exigem referências Fresh e uma `EvidenceAuthority` injetada; `Guardian::new` sem autoridade falha fechada para mutações; irreversíveis são negadas e privilegiadas exigem aprovação humana.
-- Journal v0.1: domínio append-only separado do Execution Ledger no mesmo SQLite privado/lock; sequência e hash-chain próprias; paginação e verificação de integridade; migração de schema v1→v2.
-- Lease Lifecycle v0.1: IDs, TTL, renovação e cancelamento cooperativo. Cada lease finita fornece ao adapter um `ExecutionControl` próprio com deadline; o controle do chamador é propagado como pai sem ser cancelado pela expiração da lease. A renovação atualiza o deadline compartilhado. A expiração do manager continua lazy, e a reserva permanece contabilizada até o handle ser descartado.
-- Integração: `CognitiveRuntime::execute_governed_with_ledger` registra proposta/decisão, bloqueia deny/require-human antes do adapter, executa com leases TTL, registra concessão/liberação e persiste receipt no Ledger.
-- Validação automatizada no HEAD `868b94e96308496ccbb24aa7b425ecaca79367ba`: Rust 1.75/stable, cliente Python, Bridge e License Policy — **todos success** conforme execução da PR #10. Esta é CI de software, não validação física. Validação no Zyphon: **NOT RUN / não aplicável**, pois a PR não alterou enforcement físico.
-- Limites mantidos: não há verificador criptográfico de produção/gestão de chaves, UI de aprovação humana, persistência de leases ou enforcement físico; Host JSONL continua read-only.
+O operador reportou uma execução read-only concluída em 2026-12-02 no log ba-shadow-zyphon-20261202-213619.log.
 
-### Candidata seguinte — Adaptive Evidence & Approval + Shadow Mode v0.1
+- Providers Linux procfs e cgroup v2 retornaram observações.
+- As seis evidências críticas ficaram Fresh e sequenciadas.
+- CPU headroom consultivo: 0,10.
+- RAM headroom consultivo: 268.435.456 bytes (256 MiB).
+- Cgroup memory.current: 774.144 bytes; memory.high: 3 GiB; memory.max: 4 GiB; swap max: 0.
+- CPU/RAM passaram a elegibilidade metabólica configurada; cgroup_state=Available e effective_scale=1.
+- shadow_candidate_accepted=true e shadow_journal_integrity=verified.
+- shadow_adaptation_applied=false; execution_ledger_intent_created=false; component_executor_invoked=false; os_hardware_mutations=none.
 
-- Branch: `feat/phase-5-7-governed-shadow-cycle-v0.1`, baseada na baseline `da3bee6be14eed954daf8fc0cb1149d414ae7b65`.
-- Objetivo: conectar um relatório real `TemporalAdaptiveCycleProviderReport` da BA Core ao Bridge, Guardian e Journal sem executar adaptadores ou aplicar mudanças de recursos.
-- Escopo da candidata: pisos de risco por tipo de ação e componente selecionado; contratos tipados para evidência e aprovação com escopo/política/validade; append atômico de lotes no Journal; preservação de ExecutionReport quando a gravação de auditoria pós-execução falhar; avaliação shadow com evidência sequenciada, CPU/RAM exigidos pela política e cgroup fresco.
-- Gate Shadow: seis evidências críticas de admissão (CPU utilization, RAM used/capacity e cgroup current/hard/soft) exigidas exatamente uma vez, por provider/escopo/device, com frescor e sequência qualificados. Telemetria complementar (swap/PSI/RSS/storage) permanece no relatório sem ser promovida a evidência fresca.
-- Entrada operacional: exemplo `ba-kba-bridge/examples/temporal_shadow_cycle_probe.rs` reutiliza providers Linux procfs/cgroup read-only, exige 18 parâmetros de política e grava apenas os eventos Shadow em Journal SQLite dentro de diretório privado 0700. Não chama executor, não cria Execution Ledger intent e não aplica alterações do sistema.
-- Estado: implementação em branch, CI aprovada no HEAD `2450668b874a4333e8c8c47ad1284112cf807832`; fixtures paralelos do Journal agora criam diretórios temporários exclusivos com contador atômico e criação exclusiva. Validação física no Zyphon ainda não realizada. PR #11 permanece Draft e não foi integrada à `main`.
-- Limites: EvidenceAuthority e HumanApprovalAuthority permanecem interfaces injetáveis; não há implementação criptográfica concreta, gestão de chaves ou UI de aprovação. Journal e Ledger continuam transações separadas; o batch do Journal só garante atomicidade dentro do próprio domínio. Eventos de renovação/expiração/cancelamento de leases e recuperação persistente continuam pendentes. Shadow Mode não executa adaptação nem prova benefício causal.
+Classificação: uma execução física pontual de Shadow Mode. Não comprova uma série temporal persistente, benefício causal, adaptação aplicada nem comportamento em outros hosts.
 
-### K.BA Execution Ledger 0.2 — Host JSONL e cliente Python
+### Candidata de integração das três frentes
 
-- O Host passa a possuir uma instância/lock exclusivo do Ledger quando configurado por `KBA_EXECUTION_LEDGER_PATH`; sem configuração, continua funcional e as consultas retornam `ledger_not_configured`.
-- O startup marca operações que ficaram em `executing` como `reconciliation_required`; não repete operações, não tenta inferir efeitos externos e não faz replay.
-- O Host expõe apenas `ledger_get_operation`, `ledger_recovery_queue`, `ledger_list_events` e `ledger_verify_integrity`; a paginação é limitada a 100 itens.
-- O cliente Python oferece métodos tipados correspondentes e configura o caminho apenas no processo Host filho, quando fornecido.
-- Não há comando Host para executar adaptadores, iniciar/encerrar operações, ou reconciliar efeitos externos. A autoridade de reconciliação permanece no componente que verifica o sistema externo.
-- Segurança de arquivos: o diretório final do banco, se ausente, é criado com modo Unix `0700`; diretórios existentes precisam já ser privados e nunca têm permissões alteradas automaticamente. Caminhos de banco/lock que apontem a symlinks ou hard links são recusados.
-- A CI da PR #9 passou no HEAD `55dbe18f3937ddbec06cf782cf7e62ca20288709`: Rust 1.75, Rust stable, Python, Bridge e GPL-3.0-only. A CI cobre contratos automatizados; não substitui validação física no Zyphon, que não era parte deste escopo read-only.
+Branch: feat/three-front-integrated-development-v0.1, derivada da baseline 86ee311. Ainda não integrada à main e com CI pendente.
 
-### Gate C Runner 0.1 — software integrado; prova física delimitada
+**Frente A — ciclo adaptativo regional**
+- Novo IntegratedAdaptiveLoop conecta SignalEcology, SignalReceptor, plasticidade fenotípica, Homeostasis e Allostasis por região.
+- Allostasis é a única proprietária do alvo defendido; Homeostasis recebe o alvo atual somente como entrada.
+- Cada tick é calculado em candidatos clonados; falha em um subsistema impede o commit dos outros.
+- AllostaticResourceFeedback escala a plasticidade e a alostase; Scarcity/Unknown bloqueiam adaptação opcional sem bloquear correção homeostática.
+- step_with_temporal_resource_feedback deriva dt de relógio monotônico e só comita o relógio após sucesso completo.
+- Limite atual: a série do exemplo ainda usa sinais sintéticos controlados; é um protótipo acionado pelo chamador, não um daemon nem uma série de providers físicos.
 
-- O runner e a suíte de validação foram incorporados à `main` pela PR #5.
-- A prova física reportada no Zyphon foi executada no commit `e7145e6ba65e3a0ee7d2ff98376cc5b48cf2afd4`, no escopo systemd `ba-gate-c-20261202-071934.scope`.
-- Limites confirmados nesse ensaio: `MemoryHigh=3 GiB`, `MemoryMax=4 GiB`, `MemorySwapMax=0`.
-- A alocação mmap de 16 MiB foi contabilizada integralmente; após liberação, `memory.current` retornou ao baseline; contadores OOM não aumentaram.
-- A evidência valida somente esse ensaio/commit e cenário cgroup v2. Não demonstra enforcement geral do Bridge, controle de CPU/GPU, leases físicos ou validação física de todo o HEAD atual.
+**Frente B — identidade e memória desenvolvimental**
+- Manifesto versionado exige referências independentes NeuralDNA, NeuralStem e BACKBONE.
+- Maturidade IndependentlyValidated exige digest SHA-256 e referência de validação.
+- Episódios validam identidade, Shadow de origem, snapshot ativo, snapshot candidato e avaliação.
+- K.BA Journal recebe metadados do episódio em lote atômico, após encontrar o AdaptationAccepted correspondente e verificar a hash-chain.
+- NeuralDNA, NeuralStem e BACKBONE são SpecificationOnly nesta candidata; não há genoma, hereditariedade, linhagem mutável ou persistência desenvolvimental completa após restart.
 
-### Estado arquitetural e próximos limites
+**Frente C — connectome e plasticidade funcional**
+- Connectome dirigido em camadas com validação de nós e conexões.
+- Geração de candidato versionado com ajuste supervisionado de pesos que chegam aos nós de saída.
+- Treino e validação separados; métrica de erro médio e pior caso; rejeição de candidato obsoleto ou regressão.
+- AcceptedForReview não equivale a promoção. Não há rewiring estrutural nem seleção autônoma de especialistas.
 
-- BA Core continua responsável pelo substrato, sinais, topologia, observações, metabolismo, homeostase e alostase.
-- K.BA continua sendo runtime operacional separado; Bridge tipado não duplica providers, relógios ou controladores.
-- NeuralDNA, NeuralStem e BACKBONE permanecem pilares independentes: não são substituídos por `KbaMemoryStore` ou Execution Ledger.
-- Guardian/Journal/leases integrados e o primeiro ciclo adaptativo controlado ainda são etapas posteriores.
-- Permanecem fora do escopo do Ledger 0.2 a execução de adaptadores pelo Host, reconciliação remota de efeitos externos e enforcement físico.
+**Integração e proveniência**
+- Bridge relaciona episódio ao ciclo Shadow previamente aceito no mesmo Journal.
+- ConnectomeCandidateEvaluated e DevelopmentalEpisodeRecorded são gravados em lote atômico e a integridade é revalidada.
+- Hash-chain íntegra não é uma assinatura criptográfica nem uma autoridade de produção.
+- O armazenamento episódico do BA Core ainda é in-memory; o Journal guarda metadados de proveniência, não o estado integral do connectome ou da memória desenvolvimental.
+
+### Validação pendente da candidata
+
+Antes de qualquer promoção:
+1. executar CI Rust 1.75/stable, format, Clippy -D warnings e testes dos três crates no SHA exato;
+2. rodar novamente o temporal_shadow_cycle_probe desta branch, confirmar integrated_cycle_recorded=true, e só depois usar o novo shadow_cycle_id no developmental_validation_probe contra o mesmo banco privado;
+3. distinguir a série controlada sintética da coleta física de origem;
+4. desenvolver série real com novas coletas e os mesmos guards/relógios/histerese entre ticks;
+5. manter sem executor, sem promoção e sem alteração física até que autoridade, rollback, reconciliação e recuperação sejam gates satisfeitos.
+
+### Limites transversais ainda ativos
+
+- Authority: interfaces EvidenceAuthority e HumanApprovalAuthority permanecem injetáveis; assinatura, key store, rotação/revogação e UI/serviço operacional de aprovação não estão concluídos.
+- Journal/Ledger: hash-chains e transações são separadas; reconciliação cross-domain após crash permanece pendente.
+- Leases: persistência e recuperação após restart permanecem pendentes; nenhum replay automático.
+- Ciclo operacional: ainda não existe loop contínuo de perception → Self-Model → metabolism → authorized action → evaluation → feedback.
+- NeuralDNA/NeuralStem/BACKBONE: referências de especificação nesta branch não devem ser descritas como implementação.
 
 ## 1. Histórico do snapshot de origem (não representa o estado atual do fork)
 

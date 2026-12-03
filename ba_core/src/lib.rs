@@ -16,6 +16,9 @@ pub mod build_provenance;
 pub mod cgroup_memory_budget;
 pub mod execution_cost;
 pub mod execution_cost_shadow;
+pub mod connectome;
+pub mod developmental_memory;
+pub mod integrated_adaptive_loop;
 pub mod hardware_telemetry;
 pub mod homeostasis;
 #[cfg(target_os = "linux")]

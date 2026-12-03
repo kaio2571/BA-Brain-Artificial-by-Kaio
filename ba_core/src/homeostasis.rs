@@ -92,15 +92,34 @@ impl HomeostaticRegion {
     /// gain * dt <= 1. Disturbance and correction are recorded as amounts.
     /// Any state clipped at a physical bound is exposed as boundary_exchange,
     /// rather than silently disappearing from the accounting.
+    /// Apply the legacy region-owned target. Kept for standalone compatibility.
     pub fn step(
         &mut self,
         dt: f64,
         disturbance_rate: f64,
         tolerance: f64,
     ) -> Result<RegionHomeostasisReport, HomeostasisError> {
+        let defended_target = self.target;
+        self.step_with_target(dt, disturbance_rate, tolerance, defended_target)
+    }
+
+    /// Apply fast homeostatic correction around a read-only defended target.
+    ///
+    /// The supplied target is not copied into this region. Integrated cycles use
+    /// this entrypoint so Allostasis remains the single owner of the defended target.
+    pub fn step_with_target(
+        &mut self,
+        dt: f64,
+        disturbance_rate: f64,
+        tolerance: f64,
+        defended_target: f64,
+    ) -> Result<RegionHomeostasisReport, HomeostasisError> {
         self.validate()?;
         if !dt.is_finite()
             || dt <= 0.0
+            || !defended_target.is_finite()
+            || defended_target < self.lower_bound
+            || defended_target > self.upper_bound
             || !disturbance_rate.is_finite()
             || !tolerance.is_finite()
             || tolerance < 0.0
@@ -112,7 +131,7 @@ impl HomeostaticRegion {
         }
 
         let state_before = self.state;
-        let raw_requested_rate = (self.target - self.state) * self.gain;
+        let raw_requested_rate = (defended_target - self.state) * self.gain;
         if !raw_requested_rate.is_finite() {
             return Err(HomeostasisError::InvalidValue("step_overflow"));
         }
@@ -156,7 +175,7 @@ impl HomeostaticRegion {
             boundary_exchange,
             energy_spent,
             energy_remaining: self.energy_reserve,
-            within_target: (state_after - self.target).abs() <= tolerance,
+            within_target: (state_after - defended_target).abs() <= tolerance,
         })
     }
 }
