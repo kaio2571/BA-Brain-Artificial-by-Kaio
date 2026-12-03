@@ -161,7 +161,6 @@ impl LeaseLifecycleJournal {
         &self,
         ledger: &ExecutionLedger,
     ) -> Result<DurableLeaseRecoveryReport, DurableLeaseJournalError> {
-        ledger.verify_integrity()?;
         let mut records = read_records(ledger)?;
         let mut interrupted_count = 0;
         for record in records.values_mut() {
@@ -189,6 +188,9 @@ impl LeaseLifecycleJournal {
             .get(lease_id)
             .ok_or_else(|| DurableLeaseJournalError::LeaseNotFound(lease_id.to_owned()))?;
         require_active(record, action)?;
+        if kind == JournalEventKind::LeaseExpired && record.ttl_ms.is_none() {
+            return Err(DurableLeaseJournalError::InvalidTtl);
+        }
         self.append(
             ledger,
             lease_id,
