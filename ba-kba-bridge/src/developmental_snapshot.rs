@@ -178,11 +178,27 @@ pub fn persist_organism_state(
         None => None,
     };
 
-    let mut committed = Vec::new();
-    let capture_id = capture.capture_id;
-
+    // Serialize every domain payload before the first write. A codec failure
+    // therefore cannot leave a partial set of immutable snapshots.
     let identity_payload = serde_json::to_vec(&identity_json(identity))
         .map_err(|error| OrganismStateArchiveError::Serialization(error.to_string()))?;
+    let memory_payload = serde_json::to_vec(&memory_json(capture.memory))
+        .map_err(|error| OrganismStateArchiveError::Serialization(error.to_string()))?;
+    let connectome_payload = serde_json::to_vec(&connectome_json(capture.connectome))
+        .map_err(|error| OrganismStateArchiveError::Serialization(error.to_string()))?;
+    let candidate_payload = capture
+        .candidate
+        .map(|candidate| serde_json::to_vec(&candidate_json(candidate)))
+        .transpose()
+        .map_err(|error| OrganismStateArchiveError::Serialization(error.to_string()))?;
+    let phenotype_payload = serde_json::to_vec(&phenotype_json(
+        identity.active_phenotype_snapshot_ref.as_str(),
+        capture.phenotypes,
+    ))
+    .map_err(|error| OrganismStateArchiveError::Serialization(error.to_string()))?;
+
+    let mut committed = Vec::new();
+    let capture_id = capture.capture_id;
     let identity_receipt = store_artifact(
         ledger,
         identity.identity_id.as_str(),
@@ -194,9 +210,6 @@ pub fn persist_organism_state(
         None,
         &mut committed,
     )?;
-
-    let memory_payload = serde_json::to_vec(&memory_json(capture.memory))
-        .map_err(|error| OrganismStateArchiveError::Serialization(error.to_string()))?;
     let memory_receipt = store_artifact(
         ledger,
         identity.identity_id.as_str(),
@@ -208,9 +221,6 @@ pub fn persist_organism_state(
         None,
         &mut committed,
     )?;
-
-    let connectome_payload = serde_json::to_vec(&connectome_json(capture.connectome))
-        .map_err(|error| OrganismStateArchiveError::Serialization(error.to_string()))?;
     let connectome_receipt = store_artifact(
         ledger,
         identity.identity_id.as_str(),
@@ -222,10 +232,7 @@ pub fn persist_organism_state(
         None,
         &mut committed,
     )?;
-
-    let candidate_receipt = if let Some(candidate) = capture.candidate {
-        let payload = serde_json::to_vec(&candidate_json(candidate))
-            .map_err(|error| OrganismStateArchiveError::Serialization(error.to_string()))?;
+    let candidate_receipt = if let Some(payload) = candidate_payload {
         Some(store_artifact(
             ledger,
             identity.identity_id.as_str(),
@@ -240,12 +247,6 @@ pub fn persist_organism_state(
     } else {
         None
     };
-
-    let phenotype_payload = serde_json::to_vec(&phenotype_json(
-        identity.active_phenotype_snapshot_ref.as_str(),
-        capture.phenotypes,
-    ))
-    .map_err(|error| OrganismStateArchiveError::Serialization(error.to_string()))?;
     let phenotype_receipt = store_artifact(
         ledger,
         identity.identity_id.as_str(),
@@ -279,8 +280,9 @@ pub fn persist_organism_state(
         "host_resource_mutations": "none",
         "capture_scope": "developmental_connectome_phenotype"
     });
-    let manifest_payload = serde_json::to_vec(&manifest)
-        .map_err(|error| OrganismStateArchiveError::Serialization(error.to_string()))?;
+    let manifest_payload = serde_json::to_vec(&manifest).map_err(|error| {
+        archive_error("organism_state_manifest", committed.clone(), error)
+    })?;
     let manifest_receipt = store_artifact(
         ledger,
         identity.identity_id.as_str(),
@@ -368,10 +370,10 @@ fn validate_episode_journal_provenance(
     if memory.episodes().is_empty() {
         return Ok(());
     }
-    let mut accepted_cycles = BTreeSet::new();
-    let mut integrated_cycles = BTreeSet::new();
-    let mut candidate_episodes = BTreeSet::new();
-    let mut recorded_episodes = BTreeSet::new();
+    let mut accepted_cycles = BTreeMap::new();
+    let mut integrated_cycles = BTreeMap::new();
+    let mut candidate_episodes = BTreeMap::new();
+    let mut recorded_episodes = BTreeMap::new();
     let journal = DecisionJournal;
     let mut after_sequence = 0_i64;
     loop {
@@ -383,7 +385,7 @@ fn validate_episode_journal_provenance(
                 && event.payload.details.get("reason").map(String::as_str)
                     == Some("shadow_candidate_accepted")
             {
-                accepted_cycles.insert(event.payload.subject_id.clone());
+                accepted_cycles.entry(event.payload.subject_id.clone()).or_insert(event.sequence);
             }
             if event.payload.kind == JournalEventKind::AdaptationEvaluated
                 && event.payload.details.get("record_type").map(String::as_str)
@@ -415,15 +417,15 @@ fn validate_episode_journal_provenance(
                     .and_then(|value| value.parse::<u128>().ok())
                     .map_or(false, |dt_ns| dt_ns > 0)
             {
-                integrated_cycles.insert(event.payload.subject_id.clone());
+                integrated_cycles.entry(event.payload.subject_id.clone()).or_insert(event.sequence);
             }
             if event.payload.kind == JournalEventKind::AdaptationEvaluated {
                 match event.payload.details.get("record_type").map(String::as_str) {
                     Some("connectome_candidate_evaluated") => {
-                        candidate_episodes.insert(event.payload.subject_id.clone());
+                        candidate_episodes.entry(event.payload.subject_id.clone()).or_insert(event.sequence);
                     }
                     Some("developmental_episode_recorded") => {
-                        recorded_episodes.insert(event.payload.subject_id.clone());
+                        recorded_episodes.entry(event.payload.subject_id.clone()).or_insert(event.sequence);
                     }
                     _ => {}
                 }
@@ -436,10 +438,13 @@ fn validate_episode_journal_provenance(
     }
 
     for episode in memory.episodes() {
-        if !accepted_cycles.contains(&episode.source_shadow_cycle_id)
-            || !integrated_cycles.contains(&episode.source_shadow_cycle_id)
-            || !candidate_episodes.contains(&episode.episode_id)
-            || !recorded_episodes.contains(&episode.episode_id)
+        let accepted = accepted_cycles.get(&episode.source_shadow_cycle_id);
+        let integrated = integrated_cycles.get(&episode.source_shadow_cycle_id);
+        let candidate = candidate_episodes.get(&episode.episode_id);
+        let recorded = recorded_episodes.get(&episode.episode_id);
+        if accepted.zip(integrated).map_or(true, |(accepted, integrated)| accepted >= integrated)
+            || integrated.zip(candidate).map_or(true, |(integrated, candidate)| integrated >= candidate)
+            || candidate.zip(recorded).map_or(true, |(candidate, recorded)| candidate >= recorded)
         {
             return Err(OrganismStateArchiveError::MissingEpisodeJournalRecord(
                 episode.episode_id.clone(),
@@ -679,6 +684,7 @@ fn archive_error(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::record_developmental_episode;
     use ba_core::connectome::{
         ConnectomeCase, ConnectomeNode, ConnectomeNodeRole, PlasticityPolicy, Synapse,
     };
