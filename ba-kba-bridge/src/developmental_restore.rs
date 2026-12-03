@@ -870,7 +870,10 @@ fn number_f64(
         invalid_artifact(artifact_kind, format!("{key} is missing or not numeric"))
     })?;
     if !number.is_finite() {
-        return Err(invalid_artifact(artifact_kind, format!("{key} is non-finite")));
+        return Err(invalid_artifact(
+            artifact_kind,
+            format!("{key} is non-finite"),
+        ));
     }
     Ok(number)
 }
@@ -882,16 +885,22 @@ fn number_pair(
 ) -> Result<[f64; 2], OrganismStateRestoreError> {
     let values = array(value, key, artifact_kind)?;
     if values.len() != 2 {
-        return Err(invalid_artifact(artifact_kind, format!("{key} must have two axes")));
+        return Err(invalid_artifact(
+            artifact_kind,
+            format!("{key} must have two axes"),
+        ));
     }
-    let first = values[0].as_f64().ok_or_else(|| {
-        invalid_artifact(artifact_kind, format!("{key}[0] is not numeric"))
-    })?;
-    let second = values[1].as_f64().ok_or_else(|| {
-        invalid_artifact(artifact_kind, format!("{key}[1] is not numeric"))
-    })?;
+    let first = values[0]
+        .as_f64()
+        .ok_or_else(|| invalid_artifact(artifact_kind, format!("{key}[0] is not numeric")))?;
+    let second = values[1]
+        .as_f64()
+        .ok_or_else(|| invalid_artifact(artifact_kind, format!("{key}[1] is not numeric")))?;
     if !first.is_finite() || !second.is_finite() {
-        return Err(invalid_artifact(artifact_kind, format!("{key} contains non-finite axes")));
+        return Err(invalid_artifact(
+            artifact_kind,
+            format!("{key} contains non-finite axes"),
+        ));
     }
     Ok([first, second])
 }
