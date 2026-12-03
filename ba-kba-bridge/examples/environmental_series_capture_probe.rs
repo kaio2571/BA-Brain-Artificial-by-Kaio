@@ -262,7 +262,11 @@ fn main() -> Result<(), String> {
         let receipt = series.ingest(&evidence);
         sequence_guard = candidate_guard;
 
-        checked_add(&mut accepted_samples, receipt.accepted_samples, "accepted_samples")?;
+        checked_add(
+            &mut accepted_samples,
+            receipt.accepted_samples,
+            "accepted_samples",
+        )?;
         checked_add(
             &mut rejected_not_fresh,
             receipt.rejected_not_fresh,
@@ -293,7 +297,11 @@ fn main() -> Result<(), String> {
             receipt.rejected_stream_capacity,
             "rejected_stream_capacity",
         )?;
-        checked_add(&mut evicted_samples, receipt.evicted_samples, "evicted_samples")?;
+        checked_add(
+            &mut evicted_samples,
+            receipt.evicted_samples,
+            "evicted_samples",
+        )?;
 
         println!(
             "sample={} batches={} observations={} accepted={} rejected_not_fresh={} rejected_unqualified={} rejected_invalid={} rejected_out_of_order={}",
@@ -366,7 +374,10 @@ fn main() -> Result<(), String> {
     println!("evicted_samples={evicted_samples}");
     println!("environmental_stream_count={}", restored.stream_count());
     println!("environmental_trend_count={}", restored.trends().len());
-    println!("environmental_archive_already_present={}", receipt.already_present);
+    println!(
+        "environmental_archive_already_present={}",
+        receipt.already_present
+    );
     println!("environmental_archive_round_trip=verified");
     println!("journal_integrity=verified");
     println!("restore_read_only=true");
