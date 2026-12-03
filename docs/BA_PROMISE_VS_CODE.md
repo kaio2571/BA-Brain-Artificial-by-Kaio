@@ -3,7 +3,7 @@
 Copyright (C) 2026 K410Sh4  
 SPDX-License-Identifier: GPL-3.0-only
 
-**Snapshot auditado:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` (HEAD de `main)  
+**Snapshot auditado:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` (baseline de `main`)  
 **Escopo:** código e documentação presentes na árvore desse SHA. Uma branch não integrada não conta como capacidade da `main`.
 
 ## Critério de classificação
@@ -22,11 +22,11 @@ SPDX-License-Identifier: GPL-3.0-only
 | ACCA | **Missing** | Nenhum módulo ACCA ou teste correspondente na árvore auditada | A descrição no README é arquitetura-alvo, não prova de código |
 | NAPA | **Missing** | Nenhum módulo NAPA ou teste correspondente na árvore auditada | Não declarar classificação/capacidades NAPA operacionais |
 | RAG | **Missing** | Nenhum pipeline de ingestão/recuperação ou teste RAG identificado na árvore auditada | O cliente/memória K.BA não é RAG |
-| NeSA | **Missing** | Nenhum indexador NeSA/FTS de páginas ou teste identificado na árvore auditada | Não declarar atlas semântico implementado |
-| NeuralModel Hub e catálogo de especialistas | **Missing** | Nenhum Hub, registro de modelos ou teste de catálogo identificado na árvore auditada | Não há descoberta/seleção de modelos integrada demonstrada |
+| NeSA | **Missing** | Nenhum indexador NeSA/FTS de páginas ou teste identificado na árvore auditada | A descrição de fichas por página e índice FTS5 no README é proposta futura, não funcionalidade disponível |
+| NeuralModel Hub e catálogo de especialistas | **Missing** | Nenhum Hub, registro de modelos ou teste de catálogo identificado na árvore auditada | A descrição de catálogo e descoberta no README é objetivo arquitetural futuro, não funcionalidade disponível |
 | Adaptadores de modelos / Ollama | **Missing** | `kba/src/executor.rs` fornece a fronteira genérica de execução; não foi identificado adaptador Ollama nem teste de timeout/cancelamento de Ollama | Executor genérico não equivale a adapter funcional |
 | Adaptive Resource Manager | **SpecificationOnly** | Há primitivas consultivas: `ba_core/src/cgroup_memory_budget.rs`, `ba_core/src/allostatic_resource_feedback.rs`; teste `ba_core/src/linux_process_memory_telemetry.rs::finite_cgroup_provider_snapshot_flows_into_advisory_memory_budget` e `allostatic_resource_feedback.rs::every_feedback_is_advisory_only` | Existe orçamento/feedback limitado, não um gerenciador geral de CPU/RAM/GPU/armazenamento com enforcement |
-| Neural Elastic Execution | **Missing** | Nenhum motor/cache de especialistas ou teste de execução elástica identificado na árvore auditada | Não declarar simulação ou execução especializada como disponível nesta snapshot |
+| Neural Elastic Execution | **Missing** | Nenhum motor/cache de especialistas, simulador ou teste de execução elástica identificado na árvore auditada | A fase inicial descrita no README não está implementada; não há simulação disponível nesta baseline |
 | BA Core — substrato e ciclo adaptativo | **Implemented** | `ba_core/src/integrated_adaptive_loop.rs`, `allostasis.rs`, `homeostasis.rs`, `signal_ecology.rs`, `topology.rs`; testes `integrated_adaptive_loop.rs::persistent_local_signal_drives_slow_allostasis_and_local_phenotype` e `...::downstream_allostasis_overflow_rolls_back_state_and_active_clock` | Loop local e tipos existem; não comprovam por si sós o fluxo e2e físico/modelo descrito na Etapa 3 |
 | Telemetria Linux procfs | **Implemented** | `ba_core/src/linux_proc_telemetry.rs`; teste `provider_is_query_only_and_declares_supported_scopes` e `cpu_and_disk_rates_require_two_samples_and_handle_counter_reset` | Métricas têm escopos e limitações próprios; ausência não vira zero |
 | Telemetria Linux hwmon | **Implemented** | `ba_core/src/linux_hwmon_telemetry.rs`; teste `provider_is_query_only_and_has_no_privilege_requirement` e `malformed_or_implausible_temperature_is_faulted` | Não prova cobertura de todos os sensores ou GPUs |
