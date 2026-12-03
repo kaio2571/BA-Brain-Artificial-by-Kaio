@@ -768,25 +768,20 @@ impl ExecutionLedger {
         }
 
         if let Some(parent_id) = &input.parent_snapshot_id {
-            let parent_organism: Option<String> = tx
-                .query_row(
-                    "SELECT organism_id FROM developmental_snapshots WHERE snapshot_id=?1",
-                    params![parent_id],
-                    |row| row.get(0),
-                )
-                .optional()?;
-            match parent_organism {
-                None => {
-                    return Err(ExecutionLedgerError::SnapshotParentMissing(
-                        parent_id.clone(),
-                    ));
-                }
-                Some(organism) if organism != input.organism_id => {
-                    return Err(ExecutionLedgerError::SnapshotParentIdentityMismatch(
-                        parent_id.clone(),
-                    ));
-                }
-                Some(_) => {}
+            let parent = read_domain_snapshot(&tx, parent_id)?.ok_or_else(|| {
+                ExecutionLedgerError::SnapshotParentMissing(parent_id.clone())
+            })?;
+            verify_domain_snapshot_payload(&parent)?;
+            if calculate_domain_snapshot_hash(&parent)? != parent.snapshot_hash {
+                return Err(ExecutionLedgerError::SnapshotCorrupt(format!(
+                    "Parent snapshot hash mismatch for {}.",
+                    parent.snapshot_id
+                )));
+            }
+            if parent.organism_id != input.organism_id {
+                return Err(ExecutionLedgerError::SnapshotParentIdentityMismatch(
+                    parent_id.clone(),
+                ));
             }
         }
 
