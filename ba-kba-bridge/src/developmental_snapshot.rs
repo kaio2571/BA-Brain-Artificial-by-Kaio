@@ -985,8 +985,8 @@ mod tests {
         assert_eq!(value["temporal_evidence"], Value::Null);
         assert_eq!(value["pillar_maturity"].as_array().unwrap().len(), 3);
         assert_eq!(
-            value["identity"]["snapshot_id"],
-            receipt.identity.snapshot_id
+            value["identity"]["snapshot_id"].as_str(),
+            Some(receipt.identity.snapshot_id.as_str())
         );
         ledger.verify_integrity().unwrap();
 
@@ -1068,8 +1068,8 @@ mod tests {
             .unwrap();
         let value: Value = serde_json::from_slice(&child_manifest.payload).unwrap();
         assert_eq!(
-            value["parent_manifest"]["snapshot_id"],
-            first.manifest.snapshot_id
+            value["parent_manifest"]["snapshot_id"].as_str(),
+            Some(first.manifest.snapshot_id.as_str())
         );
         ledger.verify_integrity().unwrap();
     }
