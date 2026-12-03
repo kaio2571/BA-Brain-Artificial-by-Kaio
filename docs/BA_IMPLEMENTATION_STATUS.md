@@ -77,7 +77,7 @@ SPDX-License-Identifier: GPL-3.0-only
 - **K.BA Runtime / Rust stable + 1.75 e Python 3.11:** NOT RUN nesse SHA; o workflow não foi disparado pelo conjunto de caminhos alterados do merge #31.
 - **BA Core workflow isolado / Rust stable + 1.75:** NOT RUN nesse SHA; o Bridge run acima só executou BA Core no job Rust 1.75.
 - **Gate 1 completo conforme a meta desta entrega:** ainda não aprovado até os workflows faltantes executarem no mesmo HEAD.
-- **Auditoria independente Gate 2:** NOT RUN.
+- **Auditoria independente Gate 2:** FAIL no HEAD `da386e3280e7764750df4f344e334535e7260a34` — 1 major (contradição README↔matriz) e 2 minor (links relativos e precisão da contagem). Correções documentais e do contador estão em branch de revisão; auditoria independente do HEAD corrigido ainda pendente.
 - **Benchmark de overhead e RSS Gate 3:** NOT RUN.
 
 A CI do PR ou de outro commit não substitui a execução no SHA desta seção. Os runs são repetidos no próximo commit de validação da Etapa 0.
