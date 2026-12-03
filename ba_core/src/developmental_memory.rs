@@ -101,15 +101,15 @@ impl DevelopmentalIdentityManifest {
                 return Err(DevelopmentalMemoryError::DuplicatePillar(reference.pillar));
             }
             if reference.revision.trim().is_empty() || reference.source_ref.trim().is_empty() {
-                return Err(DevelopmentalMemoryError::InvalidPillarReference(reference.pillar));
+                return Err(DevelopmentalMemoryError::InvalidPillarReference(
+                    reference.pillar,
+                ));
             }
             if let Some(digest) = &reference.content_sha256 {
-                if digest.len() != 64
-                    || !digest
-                        .bytes()
-                        .all(|byte| byte.is_ascii_hexdigit())
-                {
-                    return Err(DevelopmentalMemoryError::InvalidContentDigest(reference.pillar));
+                if digest.len() != 64 || !digest.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+                    return Err(DevelopmentalMemoryError::InvalidContentDigest(
+                        reference.pillar,
+                    ));
                 }
             }
             if matches!(
@@ -117,12 +117,19 @@ impl DevelopmentalIdentityManifest {
                 PillarMaturity::Implemented | PillarMaturity::IndependentlyValidated
             ) && reference.content_sha256.is_none()
             {
-                return Err(DevelopmentalMemoryError::InvalidContentDigest(reference.pillar));
+                return Err(DevelopmentalMemoryError::InvalidContentDigest(
+                    reference.pillar,
+                ));
             }
             if reference.maturity == PillarMaturity::IndependentlyValidated
-                && reference.validation_ref.as_deref().map_or(true, |value| value.trim().is_empty())
+                && reference
+                    .validation_ref
+                    .as_deref()
+                    .map_or(true, |value| value.trim().is_empty())
             {
-                return Err(DevelopmentalMemoryError::InvalidPillarReference(reference.pillar));
+                return Err(DevelopmentalMemoryError::InvalidPillarReference(
+                    reference.pillar,
+                ));
             }
         }
 
@@ -139,7 +146,9 @@ impl DevelopmentalIdentityManifest {
     }
 
     pub fn pillar(&self, pillar: DevelopmentalPillar) -> Option<&DevelopmentalPillarReference> {
-        self.pillars.iter().find(|reference| reference.pillar == pillar)
+        self.pillars
+            .iter()
+            .find(|reference| reference.pillar == pillar)
     }
 }
 
@@ -181,9 +190,8 @@ impl DevelopmentalEpisode {
 
         let expected_mean_improvement =
             evaluation.baseline.mean_squared_error - evaluation.validation.mean_squared_error;
-        let expected_worst_regression =
-            evaluation.validation.worst_case_squared_error
-                - evaluation.baseline.worst_case_squared_error;
+        let expected_worst_regression = evaluation.validation.worst_case_squared_error
+            - evaluation.baseline.worst_case_squared_error;
         if (expected_mean_improvement - evaluation.mean_error_improvement).abs() > 1e-9
             || (expected_worst_regression - evaluation.worst_case_regression).abs() > 1e-9
         {
@@ -247,8 +255,14 @@ impl DevelopmentalMemory {
         if episode.phenotype_snapshot_before != self.identity.active_phenotype_snapshot_ref {
             return Err(DevelopmentalMemoryError::ActivePhenotypeMismatch);
         }
-        if self.episodes.iter().any(|item| item.episode_id == episode.episode_id) {
-            return Err(DevelopmentalMemoryError::DuplicateEpisode(episode.episode_id));
+        if self
+            .episodes
+            .iter()
+            .any(|item| item.episode_id == episode.episode_id)
+        {
+            return Err(DevelopmentalMemoryError::DuplicateEpisode(
+                episode.episode_id,
+            ));
         }
         self.episodes.push(episode);
         Ok(self.episodes.len() - 1)
@@ -341,8 +355,15 @@ mod tests {
     fn identity_requires_all_three_independently_versioned_pillars() {
         assert!(identity().validate().is_ok());
         let mut missing = identity();
-        missing.pillars.retain(|item| item.pillar != DevelopmentalPillar::Backbone);
-        assert_eq!(missing.validate(), Err(DevelopmentalMemoryError::MissingPillar(DevelopmentalPillar::Backbone)));
+        missing
+            .pillars
+            .retain(|item| item.pillar != DevelopmentalPillar::Backbone);
+        assert_eq!(
+            missing.validate(),
+            Err(DevelopmentalMemoryError::MissingPillar(
+                DevelopmentalPillar::Backbone
+            ))
+        );
     }
 
     #[test]
@@ -373,7 +394,10 @@ mod tests {
         let mut memory = DevelopmentalMemory::new(identity()).unwrap();
         memory.append_episode(episode()).unwrap();
         assert_eq!(memory.episodes().len(), 1);
-        assert_eq!(memory.active_phenotype_snapshot_ref(), "phenotype:active-v1");
+        assert_eq!(
+            memory.active_phenotype_snapshot_ref(),
+            "phenotype:active-v1"
+        );
         assert_eq!(
             memory.episodes()[0].connectome_evaluation.decision,
             PlasticityDecision::AcceptedForReview
@@ -385,16 +409,24 @@ mod tests {
         let mut memory = DevelopmentalMemory::new(identity()).unwrap();
         let mut wrong_identity = episode();
         wrong_identity.identity_id = "other-organism".to_owned();
-        assert_eq!(memory.append_episode(wrong_identity), Err(DevelopmentalMemoryError::IdentityMismatch));
+        assert_eq!(
+            memory.append_episode(wrong_identity),
+            Err(DevelopmentalMemoryError::IdentityMismatch)
+        );
 
         let mut wrong_parent = episode();
         wrong_parent.phenotype_snapshot_before = "phenotype:other".to_owned();
-        assert_eq!(memory.append_episode(wrong_parent), Err(DevelopmentalMemoryError::ActivePhenotypeMismatch));
+        assert_eq!(
+            memory.append_episode(wrong_parent),
+            Err(DevelopmentalMemoryError::ActivePhenotypeMismatch)
+        );
 
         memory.append_episode(episode()).unwrap();
         assert_eq!(
             memory.append_episode(episode()),
-            Err(DevelopmentalMemoryError::DuplicateEpisode("episode-001".to_owned()))
+            Err(DevelopmentalMemoryError::DuplicateEpisode(
+                "episode-001".to_owned()
+            ))
         );
     }
 
@@ -403,6 +435,9 @@ mod tests {
         let mut invalid = episode();
         invalid.connectome_evaluation.decision = PlasticityDecision::AcceptedForReview;
         invalid.connectome_evaluation.mean_error_improvement = -0.1;
-        assert_eq!(invalid.validate(), Err(DevelopmentalMemoryError::InvalidEvaluation));
+        assert_eq!(
+            invalid.validate(),
+            Err(DevelopmentalMemoryError::InvalidEvaluation)
+        );
     }
 }

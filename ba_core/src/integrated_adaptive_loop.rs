@@ -13,15 +13,9 @@
 use crate::allostasis::{
     AllostasisError, AllostasisRegionId, AllostasisStepReport, AllostasisSystem,
 };
-use crate::allostatic_resource_feedback::{
-    AllostaticResourceFeedback, AllostaticResourceState,
-};
-use crate::homeostasis::{
-    HomeostasisError, RegionHomeostasisReport,
-};
-use crate::signal_ecology::{
-    SignalEcology, SignalError, SignalReceptor, SignalStepReport,
-};
+use crate::allostatic_resource_feedback::{AllostaticResourceFeedback, AllostaticResourceState};
+use crate::homeostasis::{HomeostasisError, RegionHomeostasisReport};
+use crate::signal_ecology::{SignalEcology, SignalError, SignalReceptor, SignalStepReport};
 use crate::temporal_regulation::{
     ClockDomain, SuspendSemantics, TemporalError, TemporalReference, TemporalStepClock,
     TemporalStepPolicy,
@@ -54,7 +48,9 @@ impl AdaptivePhenotype {
             || !self.cost_per_unit.is_finite()
             || self.cost_per_unit <= 0.0
         {
-            return Err(IntegratedAdaptiveLoopError::InvalidPhenotype(self.region_id));
+            return Err(IntegratedAdaptiveLoopError::InvalidPhenotype(
+                self.region_id,
+            ));
         }
         Ok(())
     }
@@ -86,9 +82,7 @@ impl RegionalAdaptivePolicy {
             self.homeostatic_disturbance_rate,
             self.homeostatic_tolerance,
         ];
-        if values.iter().any(|value| !value.is_finite())
-            || self.homeostatic_tolerance < 0.0
-        {
+        if values.iter().any(|value| !value.is_finite()) || self.homeostatic_tolerance < 0.0 {
             return Err(IntegratedAdaptiveLoopError::InvalidPolicy(self.region_id));
         }
         Ok(())
@@ -193,11 +187,34 @@ impl IntegratedAdaptiveLoop {
             .validate()
             .map_err(IntegratedAdaptiveLoopError::Allostasis)?;
 
-        let signal_ids = self.signals.regions.iter().map(|region| region.id).collect::<BTreeSet<_>>();
-        let homeostasis_ids = self.homeostasis.regions.iter().map(|region| region.id).collect::<BTreeSet<_>>();
-        let allostasis_ids = self.allostasis.regions.iter().map(|region| region.id).collect::<BTreeSet<_>>();
-        let phenotype_ids = self.phenotypes.iter().map(|region| region.region_id).collect::<BTreeSet<_>>();
-        let policy_ids = self.policies.iter().map(|region| region.region_id).collect::<BTreeSet<_>>();
+        let signal_ids = self
+            .signals
+            .regions
+            .iter()
+            .map(|region| region.id)
+            .collect::<BTreeSet<_>>();
+        let homeostasis_ids = self
+            .homeostasis
+            .regions
+            .iter()
+            .map(|region| region.id)
+            .collect::<BTreeSet<_>>();
+        let allostasis_ids = self
+            .allostasis
+            .regions
+            .iter()
+            .map(|region| region.id)
+            .collect::<BTreeSet<_>>();
+        let phenotype_ids = self
+            .phenotypes
+            .iter()
+            .map(|region| region.region_id)
+            .collect::<BTreeSet<_>>();
+        let policy_ids = self
+            .policies
+            .iter()
+            .map(|region| region.region_id)
+            .collect::<BTreeSet<_>>();
 
         if signal_ids.is_empty()
             || signal_ids.len() != self.signals.regions.len()
@@ -265,16 +282,18 @@ impl IntegratedAdaptiveLoop {
         feedback: &AllostaticResourceFeedback,
     ) -> Result<IntegratedAdaptiveCycleReport, IntegratedAdaptiveLoopError> {
         let mut candidate_clock = clock.clone();
-        let previous_ticks_ns = candidate_clock
-            .last_ticks_ns()
-            .ok_or(IntegratedAdaptiveLoopError::Temporal(TemporalError::InvalidClockDomain))?;
+        let previous_ticks_ns =
+            candidate_clock
+                .last_ticks_ns()
+                .ok_or(IntegratedAdaptiveLoopError::Temporal(
+                    TemporalError::InvalidClockDomain,
+                ))?;
         let dt = candidate_clock
             .advance(reference, step_policy)
             .map_err(IntegratedAdaptiveLoopError::Temporal)?;
-        let dt_ns = reference
-            .ticks_ns
-            .checked_sub(previous_ticks_ns)
-            .ok_or(IntegratedAdaptiveLoopError::Temporal(TemporalError::ClockRegression))?;
+        let dt_ns = reference.ticks_ns.checked_sub(previous_ticks_ns).ok_or(
+            IntegratedAdaptiveLoopError::Temporal(TemporalError::ClockRegression),
+        )?;
 
         let mut report = self.step_internal(dt, Some(feedback))?;
         report.temporal = Some(IntegratedAdaptiveTemporalReport {
@@ -764,8 +783,7 @@ mod tests {
     #[test]
     fn temporal_feedback_report_preserves_domain_and_commits_clock_after_success() {
         use crate::temporal_regulation::{
-            ClockDomain, SuspendSemantics, TemporalReference, TemporalStepClock,
-            TemporalStepPolicy,
+            ClockDomain, SuspendSemantics, TemporalReference, TemporalStepClock, TemporalStepPolicy,
         };
 
         let mut organism = region(1, 0.9, 0.5);

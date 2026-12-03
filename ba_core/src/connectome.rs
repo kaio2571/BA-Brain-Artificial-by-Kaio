@@ -206,7 +206,10 @@ impl Connectome {
         Ok(())
     }
 
-    pub fn evaluate(&self, inputs: &BTreeMap<ConnectomeNodeId, f64>) -> Result<BTreeMap<ConnectomeNodeId, f64>, ConnectomeError> {
+    pub fn evaluate(
+        &self,
+        inputs: &BTreeMap<ConnectomeNodeId, f64>,
+    ) -> Result<BTreeMap<ConnectomeNodeId, f64>, ConnectomeError> {
         self.validate()?;
         let expected_inputs = self
             .nodes
@@ -273,7 +276,10 @@ impl Connectome {
         }
         validate_dataset(self, training_cases)?;
         validate_dataset(self, validation_cases)?;
-        if training_cases.iter().any(|training| validation_cases.contains(training)) {
+        if training_cases
+            .iter()
+            .any(|training| validation_cases.contains(training))
+        {
             return Err(ConnectomeError::TrainingValidationOverlap);
         }
 
@@ -305,8 +311,8 @@ impl Connectome {
                         -policy.maximum_absolute_weight_change,
                         policy.maximum_absolute_weight_change,
                     );
-                    synapse.weight =
-                        (synapse.weight + delta).clamp(synapse.minimum_weight, synapse.maximum_weight);
+                    synapse.weight = (synapse.weight + delta)
+                        .clamp(synapse.minimum_weight, synapse.maximum_weight);
                 }
             }
         }
@@ -332,7 +338,11 @@ impl Connectome {
         self.validate()?;
         validate_policy(policy)?;
         if candidate.base_revision != self.revision
-            || candidate.connectome.revision != self.revision.checked_add(1).ok_or(ConnectomeError::RevisionOverflow)?
+            || candidate.connectome.revision
+                != self
+                    .revision
+                    .checked_add(1)
+                    .ok_or(ConnectomeError::RevisionOverflow)?
         {
             return Err(ConnectomeError::StaleCandidate);
         }
@@ -429,7 +439,10 @@ fn validate_policy(policy: PlasticityPolicy) -> Result<(), ConnectomeError> {
     Ok(())
 }
 
-fn validate_dataset(connectome: &Connectome, cases: &[ConnectomeCase]) -> Result<(), ConnectomeError> {
+fn validate_dataset(
+    connectome: &Connectome,
+    cases: &[ConnectomeCase],
+) -> Result<(), ConnectomeError> {
     let output_ids = connectome
         .nodes
         .iter()
@@ -445,8 +458,14 @@ fn validate_dataset(connectome: &Connectome, cases: &[ConnectomeCase]) -> Result
     for case in cases {
         if case.inputs.keys().copied().collect::<BTreeSet<_>>() != input_ids
             || case.targets.keys().copied().collect::<BTreeSet<_>>() != output_ids
-            || case.inputs.values().any(|value| !unit_interval_signed(*value))
-            || case.targets.values().any(|value| !unit_interval_signed(*value))
+            || case
+                .inputs
+                .values()
+                .any(|value| !unit_interval_signed(*value))
+            || case
+                .targets
+                .values()
+                .any(|value| !unit_interval_signed(*value))
         {
             return Err(ConnectomeError::InvalidExample);
         }
@@ -454,7 +473,10 @@ fn validate_dataset(connectome: &Connectome, cases: &[ConnectomeCase]) -> Result
     Ok(())
 }
 
-fn evaluate_cases(connectome: &Connectome, cases: &[ConnectomeCase]) -> Result<ErrorMetrics, ConnectomeError> {
+fn evaluate_cases(
+    connectome: &Connectome,
+    cases: &[ConnectomeCase],
+) -> Result<ErrorMetrics, ConnectomeError> {
     let output_ids = connectome
         .nodes
         .iter()
@@ -502,8 +524,18 @@ mod tests {
         Connectome {
             revision: 7,
             nodes: vec![
-                ConnectomeNode { id: 1, layer: 0, role: ConnectomeNodeRole::Input, bias: 0.0 },
-                ConnectomeNode { id: 2, layer: 1, role: ConnectomeNodeRole::Output, bias: 0.0 },
+                ConnectomeNode {
+                    id: 1,
+                    layer: 0,
+                    role: ConnectomeNodeRole::Input,
+                    bias: 0.0,
+                },
+                ConnectomeNode {
+                    id: 2,
+                    layer: 1,
+                    role: ConnectomeNodeRole::Output,
+                    bias: 0.0,
+                },
             ],
             synapses: vec![Synapse {
                 id: 10,
@@ -573,14 +605,21 @@ mod tests {
             .unwrap();
         assert!(evaluation.mean_error_improvement > 0.0);
         assert!(evaluation.worst_case_regression > 0.0);
-        assert_eq!(evaluation.decision, PlasticityDecision::RejectedWorstCaseRegression);
+        assert_eq!(
+            evaluation.decision,
+            PlasticityDecision::RejectedWorstCaseRegression
+        );
     }
 
     #[test]
     fn candidate_is_rejected_after_active_revision_changes() {
         let active = base_connectome();
         let candidate = active
-            .propose_weight_plasticity(&[case(0.4, 0.8)], &[case(0.5, 0.8), case(0.9, 0.8)], policy())
+            .propose_weight_plasticity(
+                &[case(0.4, 0.8)],
+                &[case(0.5, 0.8), case(0.9, 0.8)],
+                policy(),
+            )
             .unwrap();
         let mut changed = active.clone();
         changed.revision += 1;
@@ -595,7 +634,11 @@ mod tests {
         let active = base_connectome();
         let shared = case(0.5, 0.8);
         assert_eq!(
-            active.propose_weight_plasticity(&[shared.clone()], &[shared, case(0.9, 0.8)], policy()),
+            active.propose_weight_plasticity(
+                &[shared.clone()],
+                &[shared, case(0.9, 0.8)],
+                policy()
+            ),
             Err(ConnectomeError::TrainingValidationOverlap)
         );
     }
@@ -605,6 +648,9 @@ mod tests {
         let mut invalid = base_connectome();
         invalid.synapses[0].source = 2;
         invalid.synapses[0].target = 1;
-        assert_eq!(invalid.validate(), Err(ConnectomeError::NonForwardConnection(10)));
+        assert_eq!(
+            invalid.validate(),
+            Err(ConnectomeError::NonForwardConnection(10))
+        );
     }
 }
