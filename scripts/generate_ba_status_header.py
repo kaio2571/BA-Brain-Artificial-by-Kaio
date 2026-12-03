@@ -27,7 +27,7 @@ def _mask_range(chars: list[str], start: int, end: int) -> None:
 
 
 def _quoted_end(source: str, quote_at: int, quote: str = '"', raw_hashes: int = 0) -> int:
-    if raw_hashes:
+    if raw_hashes or (quote_at > 0 and source[quote_at - 1] == "r"):
         terminator = quote + ("#" * raw_hashes)
         found = source.find(terminator, quote_at + 1)
         return len(source) if found < 0 else found + len(terminator)
@@ -105,6 +105,8 @@ def strip_rust_comments_and_strings(source: str) -> str:
                 if cursor + 1 < length and source[cursor + 1] == "u" and cursor + 2 < length and source[cursor + 2] == "{":
                     close_brace = source.find("}", cursor + 3)
                     cursor = length if close_brace < 0 else close_brace + 1
+                elif cursor + 1 < length and source[cursor + 1] == "x":
+                    cursor += 4
                 else:
                     cursor += 2
             else:
