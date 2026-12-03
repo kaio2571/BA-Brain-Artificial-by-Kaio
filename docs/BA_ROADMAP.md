@@ -7,11 +7,15 @@
 
 Priorizar fundamentos integrados, observáveis e reversíveis. Cada fase precisa de contratos, testes determinísticos, evidências, documentação e critérios de saída. Fases podem se sobrepor quando isso não comprometer a integridade dos contratos.
 
-## Estado atual — continuidade integrada e frentes do marco 45% (2026-12-03)
+## Estado do roadmap e próximas entregas (2026-12-03)
 
-**Baseline atual da main:** `aaf29912285674ed8a39d487e3ecc67908ccfbe3`. A continuidade 35% foi fechada separadamente no Zyphon no SHA `392b425307ce0591e53f4d6d63792597405ebec6`; o resultado físico desse ensaio não deve ser atribuído automaticamente ao novo baseline.
+**Fonte única do estado atual:** [BA_IMPLEMENTATION_STATUS.md](BA_IMPLEMENTATION_STATUS.md). **Baseline de código auditada:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`. O gate histórico de continuidade foi aprovado exclusivamente no Zyphon/SHA `392b425307ce0591e53f4d6d63792597405ebec6`; nenhuma evidência física é transferida para o baseline atual.
 
-### Quatro frentes integradas em paralelo
+### Entregas integradas depois da base P3
+
+As PRs #25–#28 adicionaram crash injection limitado ao processo, persistência bounded de EnvironmentalSeries, grant durável antes da execução e DevelopmentProgram com revisão/rollback. PR #29 adicionou o probe físico sequencial; #30 sincronizou documentos e #31 corrigiu o runner. Todos esses incrementos estão integrados na baseline indicada no topo. Evidência de CI e limites por entrega constam em [BA_IMPLEMENTATION_STATUS.md](BA_IMPLEMENTATION_STATUS.md) e [BA_CLAIMS_LEDGER.md](BA_CLAIMS_LEDGER.md).
+
+### Quatro frentes integradas em paralelo (registro histórico)
 
 | PR | Incremento | Estado e evidência | Limite que permanece |
 |---|---|---|---|
@@ -33,13 +37,13 @@ A CI pós-merge do baseline `cd2d09a` também passou: BA Core, Bridge e License 
 
 ### Próximo gate físico do marco
 
-A captura ambiental multi-amostra no host ainda está pendente. A **PR #29 está merged** no SHA `aaf29912285674ed8a39d487e3ecc67908ccfbe3`; o probe e o runner estão disponíveis na `main`. O HEAD pré-merge `79dbf15fe51d9d3633f8b08f80d9565b9f3640e6` passou K.BA Rust 1.75/stable, BA Core, Bridge/Clippy/testes, `--help` release, shell syntax, safety contracts e License Policy. Runs: Bridge `47112634078`, K.BA `47112634191`, License `47112634053`. A execução física no Zyphon permanece pendente. Até esse ensaio passar, **não declarar 45% de conclusão global certificado**; a evidência física multi-amostra e a ligação da série ao manifesto/controlador continuam abertas.
+A captura ambiental multi-amostra no host ainda está pendente no baseline auditado `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`. As PRs #29 e #31 integraram o probe e o runner corrigido à `main`; o CI de sintaxe e help não é coleta física. A ligação da série ao manifesto/controlador também permanece fora do escopo implementado.
 
 Documento do ensaio: [BA EnvironmentalSeries — validação sequencial no Zyphon v0.1](BA_ENVIRONMENTAL_SERIES_ZYPHON_V0.1.md).  
 Continuidade anterior: [BA Continuidade Integrada v0.1](BA_CONTINUITY_INTEGRATED_V0.1.md).
 
 
-## Estado integrado e próxima sequência (2026-12-03)
+## Histórico — integração anterior à linha de persistência (snapshot de 0c93d37)
 
 **Baseline histórica da integração de três frentes:** `00a3b446a3023f6e6d3be77b8ccfe9d89be38358` (PR #12). Snapshot atual após PR #14: `0c93d37a525e82c93556d92d5e7b5a0ca28b58f2`. As PRs #2–#6, #9–#12 estão merged. A PR #1 permanece separada como proveniência documental; PR #8 foi fechada sem merge.
 
@@ -361,14 +365,14 @@ Diretórios existentes não são alterados automaticamente; o diretório final a
 **Gate Zyphon:** permanece planejado para depois dos incrementos de software. Nenhuma validação física nova foi executada nesta atualização.
 
 
-## Próxima implementação em curso — Developmental Snapshot Archive P1
+## Histórico — proposta anterior à implementação do Developmental Snapshot Archive P1
 
 A PR de implementação adiciona ao K.BA schema v3 (migração v1/v2→v3) um Archive append-only de payloads de estado opacos, com SHA-256, hash-chain, idempotência, relação pai/filho e escrita transacional conjunta com lote de eventos do Journal. O limite inicial é 8 MiB por snapshot e ainda requer benchmark representativo. O Bridge não está integrado ao Archive nesta fatia; BA Core continua independente de K.BA. Restore, reconciliação e crash injection permanecem próximos gates. O Zyphon continua adiado até a conclusão das etapas de software.
 
 
-## P2 em curso — Bridge tipado do estado do organismo
+## Histórico — proposta anterior à integração do Bridge tipado P2
 
-A próxima fatia conecta o Archive ao domínio real da BA sem dependência BA Core → K.BA: snapshots separados de identidade, DevelopmentalMemory, Connectome ativo/candidato e fenótipos; manifesto composto publicado por último; proveniência Journal validada antes da persistência. O manifesto deixa ausentes (null) body topology, ambiente, metabolismo e temporal evidence até seus DTOs serem implementados. Restore read-only e reconciliação permanecem P3. A branch `feat/ba-organism-state-bridge-v0.1` passou CI no commit de código `76d8e4f` e aguarda revisão/merge.
+A próxima fatia conecta o Archive ao domínio real da BA sem dependência BA Core → K.BA: snapshots separados de identidade, DevelopmentalMemory, Connectome ativo/candidato e fenótipos; manifesto composto publicado por último; proveniência Journal validada antes da persistência. O manifesto deixa ausentes (null) body topology, ambiente, metabolismo e temporal evidence até seus DTOs serem implementados. Restore read-only e reconciliação permanecem P3. A integração P2 foi concluída pela PR #17; a branch e o commit citados aqui são apenas o registro histórico do desenvolvimento.
 
 
 **Fronteira de segurança:** o adaptador P2 é interno à persistência BA Core ↔ K.BA. O Browser–Repository Bridge Protocol v0 permanece read-only (ADR-0003); não há escrita/execução externa. AIVP independente e runner confiável ainda não estão integrados.
