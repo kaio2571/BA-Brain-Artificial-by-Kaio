@@ -14,6 +14,7 @@ mod guardian;
 mod host;
 mod ids;
 mod journal;
+mod snapshot_reconciliation;
 mod network;
 mod planner;
 mod resources;
@@ -43,6 +44,10 @@ pub use host::{
     HOST_PROTOCOL_VERSION, MAX_REQUEST_BYTES,
 };
 pub use ids::{CapabilityId, ComponentId};
+pub use snapshot_reconciliation::{
+    reconcile_domain_snapshots, SnapshotReconciliationFinding, SnapshotReconciliationKind,
+    SnapshotReconciliationReport,
+};
 pub use journal::{
     DecisionJournal, JournalEvent, JournalEventInput, JournalEventKind, JournalEventPayload,
     JournalEventsPage,
