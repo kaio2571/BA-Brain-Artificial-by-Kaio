@@ -168,7 +168,7 @@ impl EnvironmentalSeries {
                 }
             });
 
-            let sequence_or_clock_regressed = stream.samples.back().map_or(false, |previous| {
+            let sequence_or_clock_regressed = stream.samples.back().is_some_and(|previous| {
                 let previous_sequence = previous.sampled_at.sequence.unwrap_or(0);
                 sequence <= previous_sequence
                     || sampled_at.monotonic_ticks < previous.sampled_at.monotonic_ticks
