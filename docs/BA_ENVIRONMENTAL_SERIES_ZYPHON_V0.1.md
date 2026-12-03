@@ -3,7 +3,7 @@
 Copyright (C) 2026 K410Sh4  
 SPDX-License-Identifier: GPL-3.0-only
 
-**Estado:** probe implementado; validação de software depende da PR que o introduz; execução física no Zyphon pendente.  
+**Estado:** PR #29 merged na main (`aaf29912285674ed8a39d487e3ecc67908ccfbe3`); CI pré-merge aprovada; execução física no Zyphon pendente.  
 **Escopo:** amostragem Linux read-only, qualificação temporal, série bounded, persistência Archive/Journal e restore read-only.
 
 ## 1. Objetivo e fronteiras
