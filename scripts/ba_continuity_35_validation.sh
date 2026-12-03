@@ -70,7 +70,7 @@ mkdir -p "$DOWNLOADS" "$STATE_DIR" || {
 exec 3>&1
 exec >>"$LOG" 2>&1
 
-printf '=== BA CONTINUITY 35% — ZYPHON VALIDATION ===\n'
+printf '%s\n' '=== BA CONTINUITY 35% — ZYPHON VALIDATION ==='
 printf 'started_at=%s\n' "$(date --iso-8601=seconds)"
 printf 'host=%s\n' "$(hostname)"
 printf 'kernel=%s\n' "$(uname -srmo)"
