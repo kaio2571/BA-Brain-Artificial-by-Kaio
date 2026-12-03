@@ -25,6 +25,21 @@
 // Journal metadata is intentionally narrower than Rust Debug output. Keep
 // persisted values stable and compatible with the Ledger's ASCII allowlist.
 #[cfg(target_os = "linux")]
+fn journal_resource_state_label(
+    state: Option<ba_core::allostatic_resource_feedback::AllostaticResourceState>,
+) -> &'static str {
+    use ba_core::allostatic_resource_feedback::AllostaticResourceState;
+
+    match state {
+        Some(AllostaticResourceState::Available) => "available",
+        Some(AllostaticResourceState::Pressure) => "pressure",
+        Some(AllostaticResourceState::Scarcity) => "scarcity",
+        Some(AllostaticResourceState::Unknown(_)) => "unknown",
+        None => "none",
+    }
+}
+
+#[cfg(target_os = "linux")]
 fn journal_clock_domain_value(domain: &ba_core::temporal_regulation::ClockDomain) -> String {
     // ClockDomain::encoded() uses '@'; the Journal metadata contract excludes it.
     domain.encoded().replace('@', ":")
@@ -61,7 +76,20 @@ mod journal_metadata_tests {
         assert_eq!(axes, "0.5,0.75");
         assert_ledger_value(&axes);
 
-        for label in ["available", "pressure", "scarcity", "unknown", "none"] {
+        use ba_core::allostatic_resource_feedback::{
+            AllostaticResourceFeedbackUnavailable, AllostaticResourceState,
+        };
+
+        let labels = [
+            journal_resource_state_label(Some(AllostaticResourceState::Available)),
+            journal_resource_state_label(Some(AllostaticResourceState::Pressure)),
+            journal_resource_state_label(Some(AllostaticResourceState::Scarcity)),
+            journal_resource_state_label(Some(AllostaticResourceState::Unknown(
+                AllostaticResourceFeedbackUnavailable::TemporalEvidenceUnavailable,
+            ))),
+            journal_resource_state_label(None),
+        ];
+        for label in labels {
             assert_ledger_value(label);
         }
     }
@@ -70,9 +98,7 @@ mod journal_metadata_tests {
 #[cfg(target_os = "linux")]
 fn main() -> Result<(), String> {
     use ba_core::allostasis::{AllostasisSystem, AllostaticRegion};
-    use ba_core::allostatic_resource_feedback::{
-        AllostaticResourceFeedbackPolicy, AllostaticResourceState,
-    };
+    use ba_core::allostatic_resource_feedback::AllostaticResourceFeedbackPolicy;
     use ba_core::body_survey::BodySurvey;
     use ba_core::cgroup_memory_budget::CgroupBudgetFreshnessPolicy;
     use ba_core::hardware_telemetry::{BodyTelemetryProvider, MetricKind};
@@ -616,13 +642,8 @@ fn main() -> Result<(), String> {
             .as_ref()
             .ok_or_else(|| "integrated adaptive cycle omitted temporal evidence".to_owned())?;
         let mut details = BTreeMap::new();
-        let resource_state_label = match integrated_report.resource_state {
-            Some(AllostaticResourceState::Available) => "available",
-            Some(AllostaticResourceState::Pressure) => "pressure",
-            Some(AllostaticResourceState::Scarcity) => "scarcity",
-            Some(AllostaticResourceState::Unknown(_)) => "unknown",
-            None => "none",
-        };
+        let resource_state_label =
+            journal_resource_state_label(integrated_report.resource_state);
         details.insert(
             "record_type".to_owned(),
             "integrated_adaptive_cycle".to_owned(),
