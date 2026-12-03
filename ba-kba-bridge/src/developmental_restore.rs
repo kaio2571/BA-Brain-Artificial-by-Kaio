@@ -765,11 +765,7 @@ fn require_schema(value: &Value, artifact_kind: &str) -> Result<(), OrganismStat
     Ok(())
 }
 
-fn require_bool(
-    value: &Value,
-    key: &str,
-    expected: bool,
-) -> Result<(), OrganismStateRestoreError> {
+fn require_bool(value: &Value, key: &str, expected: bool) -> Result<(), OrganismStateRestoreError> {
     if value.get(key).and_then(Value::as_bool) != Some(expected) {
         return Err(OrganismStateRestoreError::InvalidManifest(format!(
             "{key} must be {expected}"
@@ -783,9 +779,10 @@ fn array<'a>(
     key: &str,
     artifact_kind: &str,
 ) -> Result<&'a Vec<Value>, OrganismStateRestoreError> {
-    value.get(key).and_then(Value::as_array).ok_or_else(|| {
-        invalid_artifact(artifact_kind, format!("{key} is missing or not an array"))
-    })
+    value
+        .get(key)
+        .and_then(Value::as_array)
+        .ok_or_else(|| invalid_artifact(artifact_kind, format!("{key} is missing or not an array")))
 }
 
 fn string<'a>(
@@ -793,9 +790,10 @@ fn string<'a>(
     key: &str,
     artifact_kind: &str,
 ) -> Result<&'a str, OrganismStateRestoreError> {
-    value.get(key).and_then(Value::as_str).ok_or_else(|| {
-        invalid_artifact(artifact_kind, format!("{key} is missing or not a string"))
-    })
+    value
+        .get(key)
+        .and_then(Value::as_str)
+        .ok_or_else(|| invalid_artifact(artifact_kind, format!("{key} is missing or not a string")))
 }
 
 fn optional_string(
@@ -819,7 +817,10 @@ fn number_u64(
     artifact_kind: &str,
 ) -> Result<u64, OrganismStateRestoreError> {
     value.get(key).and_then(Value::as_u64).ok_or_else(|| {
-        invalid_artifact(artifact_kind, format!("{key} is missing or not an unsigned integer"))
+        invalid_artifact(
+            artifact_kind,
+            format!("{key} is missing or not an unsigned integer"),
+        )
     })
 }
 
@@ -832,7 +833,6 @@ fn number_i64(
         invalid_artifact(artifact_kind, format!("{key} is missing or not an integer"))
     })
 }
-
 
 fn number_u32(
     value: &Value,
