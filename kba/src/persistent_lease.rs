@@ -267,11 +267,9 @@ fn read_records(
                     );
                 }
                 JournalEventKind::LeaseRenewed => {
-                    let record = records
-                        .get_mut(lease_id)
-                        .ok_or_else(|| DurableLeaseJournalError::LeaseNotFound(
-                            lease_id.to_owned(),
-                        ))?;
+                    let record = records.get_mut(lease_id).ok_or_else(|| {
+                        DurableLeaseJournalError::LeaseNotFound(lease_id.to_owned())
+                    })?;
                     require_active(record, "renew")?;
                     let ttl_ms = parse_optional_u64(&event.payload.details, "ttl_ms")?;
                     if ttl_ms.is_none() {
