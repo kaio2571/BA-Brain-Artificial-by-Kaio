@@ -13,7 +13,7 @@ Este registro vincula cada afirmação técnica a um SHA e a evidência localiza
 
 | Alegação | SHA de referência | Evidência | Resultado / limite |
 |---|---|---|---|
-| `main` aponta para o snapshot auditado | `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` | GitHub branch `main`, commit de merge da PR #31 | Confirmado |
+| Snapshot base usado pela Stage 0 | `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` | SHA-base da PR #32, que era o HEAD de `main` imediatamente antes desta baseline documental | Confirmado; não significa que `main` permaneça nesse SHA após o merge da PR #32 |
 | PRs #25–#31 estão integradas | `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` | Merge commits #25 `6094b72f6edfb442264acb0ccd73e149a733e966`; #26 `cd2d09a6a5ca20f9ebc9b1c9222aad8a4dd6c7ef`; #27 `1670f7dfc61a911df3780f26c9f6e522fbfdabfd`; #28 `3b25684d4052221519e89183eb2355403514edc8`; #29 `aaf29912285674ed8a39d487e3ecc67908ccfbe3`; #30 `2fc694232c9a4bd480d89d21882f357b165704de`; #31 `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` | Confirmado por API do GitHub |
 | License Policy passou no HEAD auditado | `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` | [Run 47116829156](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47116829156) | SUCCESS |
 | Bridge / BA Core / K.BA Rust 1.75 passou no HEAD auditado | `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` | [Run 47116829034](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47116829034) | SUCCESS; inclui fmt, Clippy, testes das três crates, probe `--help`, sintaxe do runner e safety contracts |
