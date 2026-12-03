@@ -15,9 +15,11 @@ mod host;
 mod ids;
 mod journal;
 mod network;
+mod persistent_lease;
 mod planner;
 mod resources;
 mod runtime;
+mod snapshot_reconciliation;
 mod types;
 
 pub use execution_control::{
@@ -48,6 +50,10 @@ pub use journal::{
     JournalEventsPage,
 };
 pub use network::{AdaptiveCognitiveNetwork, NetworkError, PlasticityUpdate};
+pub use persistent_lease::{
+    DurableLeaseJournalError, DurableLeaseRecord, DurableLeaseRecoveryReport, DurableLeaseState,
+    LeaseLifecycleJournal,
+};
 pub use planner::{plan_with_executor_ids, ExecutionPlan, PlannedComponent};
 pub use resources::{
     ExecutionTarget, ProcessingProfile, ResourceBudget, ResourceError, ResourceSnapshot,
@@ -56,6 +62,10 @@ pub use resources::{
 pub use runtime::{
     CognitiveRuntime, ComponentFailure, ComponentOutput, ExecutionEvent, ExecutionReport,
     ExecutionStatus, GovernedExecutionContext, RuntimeError,
+};
+pub use snapshot_reconciliation::{
+    reconcile_domain_snapshots, SnapshotReconciliationFinding, SnapshotReconciliationKind,
+    SnapshotReconciliationReport,
 };
 pub use types::{
     CognitiveCapability, CognitiveConnection, CognitiveFeedback, CognitiveRequest, ConnectionKind,
