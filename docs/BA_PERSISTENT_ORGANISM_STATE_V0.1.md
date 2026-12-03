@@ -264,3 +264,7 @@ O Bridge passa a oferecer `persist_organism_state`, que valida BA Core antes de 
 A função exige proveniência Journal dos episódios (Shadow aceito → ciclo integrado → avaliação de candidato → episódio registrado), valida a ordem das sequências, e verifica a cadeia antes e depois da captura. O manifesto é gravado por último e funciona como ponto de publicação da captura. Se uma gravação intermediária falhar, os snapshots anteriores permanecem imutáveis e os receipts concluídos são devolvidos no erro; não há rollback destrutivo nem limpeza automática.
 
 **Limites explícitos:** body topology, environment, metabolismo e temporal evidence aparecem como refs nulas no manifesto até terem DTOs/contratos próprios. Ainda não existe restore de BA Core a partir dos snapshots. Não há promoção fenotípica, hereditariedade, rewiring, execução de componentes ou mutação do host. O limite é 8 MiB por artefato e 32 MiB por captura; ambos precisam de benchmark representativo.
+
+
+**Conformidade de fronteira:** a API P2 é interna ao Bridge BA Core ↔ K.BA. Não é exposta pelo Browser–Repository Bridge Protocol v0. O broker externo continua read-only conforme ADR-0003; nenhuma capability de escrita/execução foi adicionada.
+**Nível de evidência:** CI do branch é evidência de execução dos jobs/testes listados, não validação AIVP independente nem prontidão de produção. Não há sandbox/runner atestado/Completion Gate integrado nesta fatia.
