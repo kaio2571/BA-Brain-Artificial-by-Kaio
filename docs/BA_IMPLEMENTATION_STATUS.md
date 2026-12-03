@@ -5,7 +5,7 @@ SPDX-License-Identifier: GPL-3.0-only
 
 **Fonte única do estado atual do repositório.** Outros documentos podem definir contratos técnicos ou registrar evidências históricas, mas não devem publicar uma baseline concorrente.
 
-**Snapshot funcional de referência:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` (baseline `main`, 2026-12-03). A PR #32 e seus commits posteriores são alterações documentais propostas, ainda não integradas.  
+**Snapshot funcional de referência:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` (HEAD de `main` imediatamente antes da PR #32, 2026-12-03). A PR #32 atualiza documentação, workflows e ferramenta de status, sem alterar código Rust, manifestos Cargo ou as capacidades funcionais descritas nesta baseline.  
 **Cabeçalho dinâmico:** executar `python3 scripts/generate_ba_status_header.py` no checkout para produzir branch, HEAD, estado do worktree e contagens lexicais de atributos de teste Rust em código, excluindo comentários e strings.  
 **Matriz promessa↔código:** [BA_PROMISE_VS_CODE.md](BA_PROMISE_VS_CODE.md).  
 **Alegações vinculadas a SHA:** [BA_CLAIMS_LEDGER.md](BA_CLAIMS_LEDGER.md).  
