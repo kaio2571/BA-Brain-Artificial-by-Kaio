@@ -696,7 +696,7 @@ fn decision_journal_is_append_only_persistent_and_keyset_paginated() {
 }
 
 #[test]
-fn ledger_v1_database_migrates_to_v2_without_losing_execution_rows() {
+fn ledger_v1_database_migrates_to_v3_without_losing_execution_rows() {
     let directory = TestDirectory::new();
     let database = directory.database();
     {
@@ -754,7 +754,7 @@ fn ledger_v1_database_migrates_to_v2_without_losing_execution_rows() {
         .unwrap()
         .pragma_query_value(None, "user_version", |row| row.get(0))
         .unwrap();
-    assert_eq!(version, 2);
+    assert_eq!(version, 3);
 
     // Migration retains the existing operation row. Its intentionally synthetic digest
     // is detected as corrupt on read; the schema migration itself must not delete it.
