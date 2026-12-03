@@ -33,16 +33,12 @@ class StatusHeaderTests(unittest.TestCase):
             self.assertEqual(MODULE.count_test_attributes(root), 2)
 
     def test_raw_strings_and_escaped_char_literals_are_lexed(self):
-        source = (
-            r'''const RAW: &str = r"raw terminates at this quote \"'''
-            + ";\\n"
-            + r'''const QUOTE: char = '\\'';'''
-            + "\\n"
-            + r'''const HEX: char = '\\x2F';'''
-            + "\\n"
-            + "fn borrow(value: &'static str) {}\\n"
-            + "#[test]\\n"
-        )
+        source = r"""const RAW: &str = r"raw closes at this quote \";
+const QUOTE: char = '\'';
+const HEX: char = '\x2F';
+fn borrow(value: &'static str) {}
+#[test]
+"""
         code = MODULE.strip_rust_comments_and_strings(source)
         self.assertNotIn("const RAW", code)
         self.assertNotIn("const QUOTE", code)
