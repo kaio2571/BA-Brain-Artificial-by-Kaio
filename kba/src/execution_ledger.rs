@@ -3,9 +3,11 @@
 
 //! Durable execution intent and receipt ledger.
 //!
-//! The ledger stores operational metadata only. It deliberately rejects prompt,
-//! input, output, document, credential and free-form content fields. A process
-//! restart never replays an interrupted operation: it marks it for reconciliation.
+//! Operational intents and receipts remain metadata-only and reject prompt,
+//! input, output, document, credential and free-form content fields. A separate,
+//! bounded archive stores opaque versioned domain snapshots supplied by trusted
+//! adapters; the Ledger verifies bytes and hashes but does not interpret payloads.
+//! A process restart never replays an interrupted operation: it marks it for reconciliation.
 
 use fs2::FileExt;
 use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
@@ -17,7 +19,9 @@ use std::fs::{self, OpenOptions};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-const SCHEMA_VERSION: i64 = 2;
+const SCHEMA_VERSION: i64 = 3;
+pub const MAX_DOMAIN_SNAPSHOT_BYTES: usize = 8 * 1024 * 1024;
+pub const MAX_DOMAIN_SNAPSHOT_PAGE_SIZE: usize = 4;
 const ZERO_HASH: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 const MAX_METADATA_ENTRIES: usize = 32;
 const MAX_JSON_BYTES: usize = 16 * 1024;
@@ -164,6 +168,59 @@ pub struct LedgerEventsPage {
     pub next_after_sequence: Option<i64>,
 }
 
+/// Opaque, versioned state artifact. K.BA validates its envelope and integrity;
+/// the BA-K.BA Bridge remains responsible for domain semantics.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DomainSnapshotInput {
+    pub snapshot_id: String,
+    pub organism_id: String,
+    pub domain: String,
+    pub artifact_kind: String,
+    pub schema_version: u16,
+    pub source_revision: String,
+    pub parent_snapshot_id: Option<String>,
+    pub payload: Vec<u8>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DomainSnapshot {
+    pub sequence: i64,
+    pub snapshot_id: String,
+    pub organism_id: String,
+    pub domain: String,
+    pub artifact_kind: String,
+    pub schema_version: u16,
+    pub source_revision: String,
+    pub parent_snapshot_id: Option<String>,
+    pub payload: Vec<u8>,
+    pub payload_sha256: String,
+    pub created_at_unix_ms: i64,
+    pub journal_first_sequence: i64,
+    pub journal_last_sequence: i64,
+    pub previous_hash: String,
+    pub snapshot_hash: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DomainSnapshotReceipt {
+    pub sequence: i64,
+    pub snapshot_id: String,
+    pub organism_id: String,
+    pub domain: String,
+    pub schema_version: u16,
+    pub payload_sha256: String,
+    pub snapshot_hash: String,
+    pub journal_first_sequence: i64,
+    pub journal_last_sequence: i64,
+    pub already_present: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DomainSnapshotsPage {
+    pub snapshots: Vec<DomainSnapshot>,
+    pub next_after_sequence: Option<i64>,
+}
+
 #[derive(Debug)]
 pub enum ExecutionLedgerError {
     Sqlite(String),
@@ -177,6 +234,10 @@ pub enum ExecutionLedgerError {
     },
     NotFound(String),
     Corrupt(String),
+    SnapshotConflict(String),
+    SnapshotParentMissing(String),
+    SnapshotParentIdentityMismatch(String),
+    SnapshotCorrupt(String),
     ClockUnavailable,
 }
 
@@ -200,6 +261,18 @@ impl Display for ExecutionLedgerError {
             Self::NotFound(id) => write!(formatter, "Operação não encontrada: {id}"),
             Self::Corrupt(message) => {
                 write!(formatter, "Integridade do Ledger inválida: {message}")
+            }
+            Self::SnapshotConflict(id) => {
+                write!(formatter, "Snapshot ID já existe com outro conteúdo: {id}")
+            }
+            Self::SnapshotParentMissing(id) => {
+                write!(formatter, "Snapshot pai não encontrado: {id}")
+            }
+            Self::SnapshotParentIdentityMismatch(id) => {
+                write!(formatter, "Snapshot pai pertence a outro organismo: {id}")
+            }
+            Self::SnapshotCorrupt(message) => {
+                write!(formatter, "Integridade do snapshot inválida: {message}")
             }
             Self::ClockUnavailable => write!(formatter, "Relógio do sistema indisponível."),
         }
@@ -317,6 +390,25 @@ impl ExecutionLedger {
                 previous_hash TEXT NOT NULL,
                 event_hash TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS developmental_snapshots (
+                sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+                snapshot_id TEXT NOT NULL UNIQUE,
+                organism_id TEXT NOT NULL,
+                domain TEXT NOT NULL,
+                artifact_kind TEXT NOT NULL,
+                schema_version INTEGER NOT NULL,
+                source_revision TEXT NOT NULL,
+                parent_snapshot_id TEXT REFERENCES developmental_snapshots(snapshot_id),
+                payload BLOB NOT NULL,
+                payload_sha256 TEXT NOT NULL,
+                created_at_unix_ms INTEGER NOT NULL,
+                journal_first_sequence INTEGER NOT NULL,
+                journal_last_sequence INTEGER NOT NULL,
+                previous_hash TEXT NOT NULL,
+                snapshot_hash TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_developmental_snapshots_organism_domain
+                ON developmental_snapshots(organism_id, domain, sequence);
             CREATE TRIGGER IF NOT EXISTS execution_ledger_events_no_update
                 BEFORE UPDATE ON execution_ledger_events
                 BEGIN
@@ -354,6 +446,16 @@ impl ExecutionLedger {
                 BEFORE DELETE ON decision_journal_events
                 BEGIN
                     SELECT RAISE(ABORT, 'decision journal events are immutable');
+                END;
+            CREATE TRIGGER IF NOT EXISTS developmental_snapshots_no_update
+                BEFORE UPDATE ON developmental_snapshots
+                BEGIN
+                    SELECT RAISE(ABORT, 'developmental snapshots are immutable');
+                END;
+            CREATE TRIGGER IF NOT EXISTS developmental_snapshots_no_delete
+                BEFORE DELETE ON developmental_snapshots
+                BEGIN
+                    SELECT RAISE(ABORT, 'developmental snapshots are immutable');
                 END;",
         )?;
         Ok(())
@@ -622,6 +724,196 @@ impl ExecutionLedger {
         tx.commit()?;
         self.get_operation(operation_id)?
             .ok_or_else(|| ExecutionLedgerError::NotFound(operation_id.to_owned()))
+    }
+
+    /// Atomically persist an opaque developmental snapshot and its Journal events.
+    /// Repeating an identical snapshot ID is idempotent and never duplicates events.
+    pub fn store_domain_snapshot_with_journal_events(
+        &mut self,
+        input: DomainSnapshotInput,
+        events: Vec<crate::journal::JournalEventInput>,
+    ) -> Result<DomainSnapshotReceipt, ExecutionLedgerError> {
+        let payload_sha256 = validate_domain_snapshot_input(&input)?;
+        let prepared_events = prepare_journal_events(events)?;
+        if prepared_events.iter().any(|(payload, _)| {
+            payload.correlation_id.as_deref() != Some(input.snapshot_id.as_str())
+        }) || !prepared_events.iter().any(|(payload, _)| {
+            payload.kind == crate::journal::JournalEventKind::DomainSnapshotCommitted
+                && payload.subject_id == input.snapshot_id
+        }) {
+            return Err(ExecutionLedgerError::InvalidField(
+                "snapshot.journal_correlation",
+            ));
+        }
+        let tx = self
+            .connection
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+
+        let existing = read_domain_snapshot(&tx, &input.snapshot_id)?;
+        if let Some(snapshot) = existing {
+            verify_domain_snapshot_payload(&snapshot)?;
+            if calculate_domain_snapshot_hash(&snapshot)? != snapshot.snapshot_hash {
+                return Err(ExecutionLedgerError::SnapshotCorrupt(format!(
+                    "Snapshot hash mismatch for {}.",
+                    snapshot.snapshot_id
+                )));
+            }
+            if !snapshot_matches_input(&snapshot, &input, &payload_sha256) {
+                return Err(ExecutionLedgerError::SnapshotConflict(
+                    input.snapshot_id.clone(),
+                ));
+            }
+            let receipt = snapshot_receipt(&snapshot, true);
+            tx.commit()?;
+            return Ok(receipt);
+        }
+
+        if let Some(parent_id) = &input.parent_snapshot_id {
+            let parent = read_domain_snapshot(&tx, parent_id)?
+                .ok_or_else(|| ExecutionLedgerError::SnapshotParentMissing(parent_id.clone()))?;
+            verify_domain_snapshot_payload(&parent)?;
+            if calculate_domain_snapshot_hash(&parent)? != parent.snapshot_hash {
+                return Err(ExecutionLedgerError::SnapshotCorrupt(format!(
+                    "Parent snapshot hash mismatch for {}.",
+                    parent.snapshot_id
+                )));
+            }
+            if parent.organism_id != input.organism_id {
+                return Err(ExecutionLedgerError::SnapshotParentIdentityMismatch(
+                    parent_id.clone(),
+                ));
+            }
+        }
+
+        let appended = append_journal_events_in_transaction(&tx, prepared_events)?;
+        let first_event = appended.first().ok_or_else(|| {
+            ExecutionLedgerError::Corrupt("Snapshot commit has no Journal event.".to_owned())
+        })?;
+        let last_event = appended.last().ok_or_else(|| {
+            ExecutionLedgerError::Corrupt("Snapshot commit has no Journal event.".to_owned())
+        })?;
+        let created_at_unix_ms = now_ms()?;
+        let sequence: i64 = tx.query_row(
+            "SELECT COALESCE(MAX(sequence), 0) + 1 FROM developmental_snapshots",
+            [],
+            |row| row.get(0),
+        )?;
+        let previous_hash: String = tx
+            .query_row(
+                "SELECT snapshot_hash FROM developmental_snapshots ORDER BY sequence DESC LIMIT 1",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?
+            .unwrap_or_else(|| ZERO_HASH.to_owned());
+
+        let mut snapshot = DomainSnapshot {
+            sequence,
+            snapshot_id: input.snapshot_id,
+            organism_id: input.organism_id,
+            domain: input.domain,
+            artifact_kind: input.artifact_kind,
+            schema_version: input.schema_version,
+            source_revision: input.source_revision,
+            parent_snapshot_id: input.parent_snapshot_id,
+            payload: input.payload,
+            payload_sha256,
+            created_at_unix_ms,
+            journal_first_sequence: first_event.sequence,
+            journal_last_sequence: last_event.sequence,
+            previous_hash,
+            snapshot_hash: String::new(),
+        };
+        snapshot.snapshot_hash = calculate_domain_snapshot_hash(&snapshot)?;
+
+        tx.execute(
+            "INSERT INTO developmental_snapshots(
+                sequence, snapshot_id, organism_id, domain, artifact_kind,
+                schema_version, source_revision, parent_snapshot_id, payload,
+                payload_sha256, created_at_unix_ms, journal_first_sequence,
+                journal_last_sequence, previous_hash, snapshot_hash
+             ) VALUES (
+                ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15
+             )",
+            params![
+                snapshot.sequence,
+                snapshot.snapshot_id,
+                snapshot.organism_id,
+                snapshot.domain,
+                snapshot.artifact_kind,
+                i64::from(snapshot.schema_version),
+                snapshot.source_revision,
+                snapshot.parent_snapshot_id,
+                snapshot.payload,
+                snapshot.payload_sha256,
+                snapshot.created_at_unix_ms,
+                snapshot.journal_first_sequence,
+                snapshot.journal_last_sequence,
+                snapshot.previous_hash,
+                snapshot.snapshot_hash,
+            ],
+        )?;
+        tx.commit()?;
+        set_private_file_permissions(&self.path)?;
+        Ok(snapshot_receipt(&snapshot, false))
+    }
+
+    /// Read one snapshot and verify its payload digest before returning it.
+    pub fn get_domain_snapshot(
+        &self,
+        snapshot_id: &str,
+    ) -> Result<Option<DomainSnapshot>, ExecutionLedgerError> {
+        validate_identifier(snapshot_id, "snapshot_id", 128)?;
+        let snapshot = read_domain_snapshot(&self.connection, snapshot_id)?;
+        if let Some(snapshot) = snapshot {
+            verify_domain_snapshot_payload(&snapshot)?;
+            Ok(Some(snapshot))
+        } else {
+            Ok(None)
+        }
+    }
+
+    /// Read a bounded page of snapshots in append order.
+    pub fn list_domain_snapshots_page(
+        &self,
+        after_sequence: i64,
+        limit: usize,
+    ) -> Result<DomainSnapshotsPage, ExecutionLedgerError> {
+        validate_domain_snapshot_page_limit(limit)?;
+        if after_sequence < 0 {
+            return Err(ExecutionLedgerError::InvalidField(
+                "snapshot.after_sequence",
+            ));
+        }
+        let rows = {
+            let mut statement = self.connection.prepare(
+                "SELECT sequence, snapshot_id, organism_id, domain, artifact_kind,
+                        schema_version, source_revision, parent_snapshot_id, payload,
+                        payload_sha256, created_at_unix_ms, journal_first_sequence,
+                        journal_last_sequence, previous_hash, snapshot_hash
+                 FROM developmental_snapshots
+                 WHERE sequence > ?1 ORDER BY sequence LIMIT ?2",
+            )?;
+            let rows = statement.query_map(
+                params![after_sequence, (limit + 1) as i64],
+                row_to_domain_snapshot,
+            )?;
+            rows.collect::<Result<Vec<_>, _>>()?
+        };
+        let has_more = rows.len() > limit;
+        let snapshots = rows.into_iter().take(limit).collect::<Vec<_>>();
+        for snapshot in &snapshots {
+            verify_domain_snapshot_payload(snapshot)?;
+        }
+        let next_after_sequence = if has_more {
+            snapshots.last().map(|snapshot| snapshot.sequence)
+        } else {
+            None
+        };
+        Ok(DomainSnapshotsPage {
+            snapshots,
+            next_after_sequence,
+        })
     }
 
     pub fn get_operation(
@@ -934,66 +1226,11 @@ impl ExecutionLedger {
         &mut self,
         inputs: Vec<crate::journal::JournalEventInput>,
     ) -> Result<Vec<crate::journal::JournalEvent>, ExecutionLedgerError> {
-        const MAX_JOURNAL_BATCH_SIZE: usize = 32;
-        if inputs.is_empty() || inputs.len() > MAX_JOURNAL_BATCH_SIZE {
-            return Err(ExecutionLedgerError::InvalidField("journal.batch_size"));
-        }
-
-        // Validate and serialize the complete batch before opening the transaction.
-        let mut payloads = Vec::with_capacity(inputs.len());
-        let mut serialized = Vec::with_capacity(inputs.len());
-        for input in inputs {
-            validate_identifier(&input.subject_id, "journal.subject_id", 128)?;
-            if let Some(correlation_id) = &input.correlation_id {
-                validate_identifier(correlation_id, "journal.correlation_id", 128)?;
-            }
-            validate_metadata(&input.details, "journal.details")?;
-            let payload = crate::journal::JournalEventPayload {
-                subject_id: input.subject_id,
-                correlation_id: input.correlation_id,
-                kind: input.kind,
-                occurred_at_unix_ms: now_ms()?,
-                details: input.details,
-            };
-            let event_json = serde_json::to_string(&payload)
-                .map_err(|error| ExecutionLedgerError::Serialization(error.to_string()))?;
-            if event_json.len() > MAX_JSON_BYTES {
-                return Err(ExecutionLedgerError::InvalidField("journal.event_size"));
-            }
-            payloads.push(payload);
-            serialized.push(event_json);
-        }
-
+        let prepared = prepare_journal_events(inputs)?;
         let tx = self
             .connection
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let mut previous_hash: String = tx
-            .query_row(
-                "SELECT event_hash FROM decision_journal_events ORDER BY sequence DESC LIMIT 1",
-                [],
-                |row| row.get(0),
-            )
-            .optional()?
-            .unwrap_or_else(|| ZERO_HASH.to_owned());
-        let mut appended = Vec::with_capacity(payloads.len());
-
-        for (payload, event_json) in payloads.into_iter().zip(serialized) {
-            let event_hash = chained_hash(&previous_hash, &event_json);
-            tx.execute(
-                "INSERT INTO decision_journal_events(event_json, previous_hash, event_hash)
-                 VALUES (?1, ?2, ?3)",
-                params![event_json, previous_hash, event_hash],
-            )?;
-            let sequence = tx.last_insert_rowid();
-            appended.push(crate::journal::JournalEvent {
-                sequence,
-                payload,
-                previous_hash: previous_hash.clone(),
-                event_hash: event_hash.clone(),
-            });
-            previous_hash = event_hash;
-        }
-
+        let appended = append_journal_events_in_transaction(&tx, prepared)?;
         tx.commit()?;
         Ok(appended)
     }
@@ -1122,8 +1359,331 @@ impl ExecutionLedger {
                 None => break,
             }
         }
+        let mut snapshot_previous = ZERO_HASH.to_owned();
+        let mut snapshot_cursor = 0_i64;
+        loop {
+            let page =
+                self.list_domain_snapshots_page(snapshot_cursor, MAX_DOMAIN_SNAPSHOT_PAGE_SIZE)?;
+            for snapshot in page.snapshots {
+                if snapshot.previous_hash != snapshot_previous {
+                    return Err(ExecutionLedgerError::SnapshotCorrupt(format!(
+                        "Snapshot hash chain interrupted at sequence {}.",
+                        snapshot.sequence
+                    )));
+                }
+                let expected = calculate_domain_snapshot_hash(&snapshot)?;
+                if expected != snapshot.snapshot_hash {
+                    return Err(ExecutionLedgerError::SnapshotCorrupt(format!(
+                        "Snapshot hash mismatch at sequence {}.",
+                        snapshot.sequence
+                    )));
+                }
+                let journal_events = {
+                    let mut statement = self.connection.prepare(
+                        "SELECT event_json FROM decision_journal_events
+                         WHERE sequence BETWEEN ?1 AND ?2 ORDER BY sequence",
+                    )?;
+                    let rows = statement.query_map(
+                        params![
+                            snapshot.journal_first_sequence,
+                            snapshot.journal_last_sequence
+                        ],
+                        |row| row.get::<_, String>(0),
+                    )?;
+                    rows.collect::<Result<Vec<_>, _>>()?
+                };
+                let expected_count =
+                    snapshot.journal_last_sequence - snapshot.journal_first_sequence + 1;
+                if journal_events.len() as i64 != expected_count || expected_count <= 0 {
+                    return Err(ExecutionLedgerError::SnapshotCorrupt(format!(
+                        "Journal sequence range mismatch for snapshot {}.",
+                        snapshot.snapshot_id
+                    )));
+                }
+                let mut commit_event_found = false;
+                for event_json in journal_events {
+                    let payload: crate::journal::JournalEventPayload =
+                        serde_json::from_str(&event_json)
+                            .map_err(|error| ExecutionLedgerError::Corrupt(error.to_string()))?;
+                    if payload.correlation_id.as_deref() != Some(snapshot.snapshot_id.as_str()) {
+                        return Err(ExecutionLedgerError::SnapshotCorrupt(format!(
+                            "Journal correlation mismatch for snapshot {}.",
+                            snapshot.snapshot_id
+                        )));
+                    }
+                    commit_event_found |= payload.subject_id == snapshot.snapshot_id
+                        && payload.kind
+                            == crate::journal::JournalEventKind::DomainSnapshotCommitted;
+                }
+                if !commit_event_found {
+                    return Err(ExecutionLedgerError::SnapshotCorrupt(format!(
+                        "Journal commit event missing for snapshot {}.",
+                        snapshot.snapshot_id
+                    )));
+                }
+                snapshot_previous = snapshot.snapshot_hash;
+            }
+            match page.next_after_sequence {
+                Some(next) => snapshot_cursor = next,
+                None => break,
+            }
+        }
         Ok(())
     }
+}
+
+const MAX_JOURNAL_BATCH_SIZE: usize = 32;
+
+#[derive(Serialize)]
+struct DomainSnapshotHashMetadata<'a> {
+    sequence: i64,
+    snapshot_id: &'a str,
+    organism_id: &'a str,
+    domain: &'a str,
+    artifact_kind: &'a str,
+    schema_version: u16,
+    source_revision: &'a str,
+    parent_snapshot_id: Option<&'a str>,
+    payload_sha256: &'a str,
+    created_at_unix_ms: i64,
+    journal_first_sequence: i64,
+    journal_last_sequence: i64,
+}
+
+fn validate_domain_snapshot_input(
+    input: &DomainSnapshotInput,
+) -> Result<String, ExecutionLedgerError> {
+    validate_identifier(&input.snapshot_id, "snapshot_id", 128)?;
+    validate_identifier(&input.organism_id, "snapshot.organism_id", 128)?;
+    validate_domain_label(&input.domain, "snapshot.domain")?;
+    validate_domain_label(&input.artifact_kind, "snapshot.artifact_kind")?;
+    validate_identifier(&input.source_revision, "snapshot.source_revision", 128)?;
+    if input.schema_version == 0 {
+        return Err(ExecutionLedgerError::InvalidField(
+            "snapshot.schema_version",
+        ));
+    }
+    if let Some(parent_id) = &input.parent_snapshot_id {
+        validate_identifier(parent_id, "snapshot.parent_snapshot_id", 128)?;
+        if parent_id == &input.snapshot_id {
+            return Err(ExecutionLedgerError::InvalidField(
+                "snapshot.parent_snapshot_id",
+            ));
+        }
+    }
+    if input.payload.is_empty() || input.payload.len() > MAX_DOMAIN_SNAPSHOT_BYTES {
+        return Err(ExecutionLedgerError::InvalidField("snapshot.payload_size"));
+    }
+    Ok(sha256_bytes(&input.payload))
+}
+
+fn validate_domain_label(value: &str, field: &'static str) -> Result<(), ExecutionLedgerError> {
+    if value.is_empty()
+        || value.len() > 64
+        || !value.bytes().all(|byte| {
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'_' | b'-')
+        })
+    {
+        return Err(ExecutionLedgerError::InvalidField(field));
+    }
+    Ok(())
+}
+
+fn prepare_journal_events(
+    inputs: Vec<crate::journal::JournalEventInput>,
+) -> Result<Vec<(crate::journal::JournalEventPayload, String)>, ExecutionLedgerError> {
+    if inputs.is_empty() || inputs.len() > MAX_JOURNAL_BATCH_SIZE {
+        return Err(ExecutionLedgerError::InvalidField("journal.batch_size"));
+    }
+    let mut prepared = Vec::with_capacity(inputs.len());
+    for input in inputs {
+        validate_identifier(&input.subject_id, "journal.subject_id", 128)?;
+        if let Some(correlation_id) = &input.correlation_id {
+            validate_identifier(correlation_id, "journal.correlation_id", 128)?;
+        }
+        validate_metadata(&input.details, "journal.details")?;
+        let payload = crate::journal::JournalEventPayload {
+            subject_id: input.subject_id,
+            correlation_id: input.correlation_id,
+            kind: input.kind,
+            occurred_at_unix_ms: now_ms()?,
+            details: input.details,
+        };
+        let event_json = serde_json::to_string(&payload)
+            .map_err(|error| ExecutionLedgerError::Serialization(error.to_string()))?;
+        if event_json.len() > MAX_JSON_BYTES {
+            return Err(ExecutionLedgerError::InvalidField("journal.event_size"));
+        }
+        prepared.push((payload, event_json));
+    }
+    Ok(prepared)
+}
+
+fn append_journal_events_in_transaction(
+    tx: &Transaction<'_>,
+    prepared: Vec<(crate::journal::JournalEventPayload, String)>,
+) -> Result<Vec<crate::journal::JournalEvent>, ExecutionLedgerError> {
+    let mut previous_hash: String = tx
+        .query_row(
+            "SELECT event_hash FROM decision_journal_events ORDER BY sequence DESC LIMIT 1",
+            [],
+            |row| row.get(0),
+        )
+        .optional()?
+        .unwrap_or_else(|| ZERO_HASH.to_owned());
+    let mut appended = Vec::with_capacity(prepared.len());
+    for (payload, event_json) in prepared {
+        let event_hash = chained_hash(&previous_hash, &event_json);
+        tx.execute(
+            "INSERT INTO decision_journal_events(event_json, previous_hash, event_hash)
+             VALUES (?1, ?2, ?3)",
+            params![event_json, previous_hash, event_hash],
+        )?;
+        let sequence = tx.last_insert_rowid();
+        appended.push(crate::journal::JournalEvent {
+            sequence,
+            payload,
+            previous_hash: previous_hash.clone(),
+            event_hash: event_hash.clone(),
+        });
+        previous_hash = event_hash;
+    }
+    Ok(appended)
+}
+
+fn read_domain_snapshot(
+    connection: &Connection,
+    snapshot_id: &str,
+) -> Result<Option<DomainSnapshot>, ExecutionLedgerError> {
+    connection
+        .query_row(
+            "SELECT sequence, snapshot_id, organism_id, domain, artifact_kind,
+                    schema_version, source_revision, parent_snapshot_id, payload,
+                    payload_sha256, created_at_unix_ms, journal_first_sequence,
+                    journal_last_sequence, previous_hash, snapshot_hash
+             FROM developmental_snapshots WHERE snapshot_id=?1",
+            params![snapshot_id],
+            row_to_domain_snapshot,
+        )
+        .optional()
+        .map_err(ExecutionLedgerError::from)
+}
+
+fn row_to_domain_snapshot(row: &rusqlite::Row<'_>) -> rusqlite::Result<DomainSnapshot> {
+    let schema_version: i64 = row.get(5)?;
+    let schema_version = u16::try_from(schema_version).map_err(|_| {
+        rusqlite::Error::FromSqlConversionFailure(
+            5,
+            rusqlite::types::Type::Integer,
+            Box::new(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "snapshot schema version out of range",
+            )),
+        )
+    })?;
+    Ok(DomainSnapshot {
+        sequence: row.get(0)?,
+        snapshot_id: row.get(1)?,
+        organism_id: row.get(2)?,
+        domain: row.get(3)?,
+        artifact_kind: row.get(4)?,
+        schema_version,
+        source_revision: row.get(6)?,
+        parent_snapshot_id: row.get(7)?,
+        payload: row.get(8)?,
+        payload_sha256: row.get(9)?,
+        created_at_unix_ms: row.get(10)?,
+        journal_first_sequence: row.get(11)?,
+        journal_last_sequence: row.get(12)?,
+        previous_hash: row.get(13)?,
+        snapshot_hash: row.get(14)?,
+    })
+}
+
+fn verify_domain_snapshot_payload(snapshot: &DomainSnapshot) -> Result<(), ExecutionLedgerError> {
+    if snapshot.payload.is_empty() || snapshot.payload.len() > MAX_DOMAIN_SNAPSHOT_BYTES {
+        return Err(ExecutionLedgerError::SnapshotCorrupt(format!(
+            "Payload size invalid for {}.",
+            snapshot.snapshot_id
+        )));
+    }
+    if sha256_bytes(&snapshot.payload) != snapshot.payload_sha256 {
+        return Err(ExecutionLedgerError::SnapshotCorrupt(format!(
+            "Payload digest mismatch for {}.",
+            snapshot.snapshot_id
+        )));
+    }
+    Ok(())
+}
+
+fn calculate_domain_snapshot_hash(
+    snapshot: &DomainSnapshot,
+) -> Result<String, ExecutionLedgerError> {
+    let metadata = DomainSnapshotHashMetadata {
+        sequence: snapshot.sequence,
+        snapshot_id: &snapshot.snapshot_id,
+        organism_id: &snapshot.organism_id,
+        domain: &snapshot.domain,
+        artifact_kind: &snapshot.artifact_kind,
+        schema_version: snapshot.schema_version,
+        source_revision: &snapshot.source_revision,
+        parent_snapshot_id: snapshot.parent_snapshot_id.as_deref(),
+        payload_sha256: &snapshot.payload_sha256,
+        created_at_unix_ms: snapshot.created_at_unix_ms,
+        journal_first_sequence: snapshot.journal_first_sequence,
+        journal_last_sequence: snapshot.journal_last_sequence,
+    };
+    let json = serde_json::to_string(&metadata)
+        .map_err(|error| ExecutionLedgerError::Serialization(error.to_string()))?;
+    Ok(chained_hash(&snapshot.previous_hash, &json))
+}
+
+fn snapshot_matches_input(
+    snapshot: &DomainSnapshot,
+    input: &DomainSnapshotInput,
+    payload_sha256: &str,
+) -> bool {
+    snapshot.organism_id == input.organism_id
+        && snapshot.domain == input.domain
+        && snapshot.artifact_kind == input.artifact_kind
+        && snapshot.schema_version == input.schema_version
+        && snapshot.source_revision == input.source_revision
+        && snapshot.parent_snapshot_id == input.parent_snapshot_id
+        && snapshot.payload == input.payload
+        && snapshot.payload_sha256 == payload_sha256
+}
+
+fn snapshot_receipt(snapshot: &DomainSnapshot, already_present: bool) -> DomainSnapshotReceipt {
+    DomainSnapshotReceipt {
+        sequence: snapshot.sequence,
+        snapshot_id: snapshot.snapshot_id.clone(),
+        organism_id: snapshot.organism_id.clone(),
+        domain: snapshot.domain.clone(),
+        schema_version: snapshot.schema_version,
+        payload_sha256: snapshot.payload_sha256.clone(),
+        snapshot_hash: snapshot.snapshot_hash.clone(),
+        journal_first_sequence: snapshot.journal_first_sequence,
+        journal_last_sequence: snapshot.journal_last_sequence,
+        already_present,
+    }
+}
+
+fn sha256_bytes(value: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let digest = Sha256::digest(value);
+    let mut encoded = String::with_capacity(digest.len() * 2);
+    for byte in digest {
+        encoded.push(HEX[(byte >> 4) as usize] as char);
+        encoded.push(HEX[(byte & 0x0f) as usize] as char);
+    }
+    encoded
+}
+
+fn validate_domain_snapshot_page_limit(limit: usize) -> Result<(), ExecutionLedgerError> {
+    if limit == 0 || limit > MAX_DOMAIN_SNAPSHOT_PAGE_SIZE {
+        return Err(ExecutionLedgerError::InvalidField("snapshot.page.limit"));
+    }
+    Ok(())
 }
 
 fn validate_page_limit(limit: usize) -> Result<(), ExecutionLedgerError> {

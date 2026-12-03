@@ -3,8 +3,8 @@
 Copyright (C) 2026 K410Sh4  
 SPDX-License-Identifier: GPL-3.0-only
 
-**Status:** proposta arquitetural para revisão; ainda não implementada.  
-**Baseline de referência:** `0c93d37a525e82c93556d92d5e7b5a0ca28b58f2`.  
+**Status:** P0 (contrato) integrado pela PR #15; P1 (Archive genérico) implementado em branch e aguardando CI/revisão. P2–P5 permanecem planejados.  
+**Baseline de referência:** `3887b9b700adfdbf58d40201ddb0df21deaebe9c`.  
 **Escopo:** consolidar persistência, identidade, memória desenvolvimental, Connectome, fenótipos, proveniência e recuperação sem fundir responsabilidades de BA Core e K.BA.
 
 ## 1. Decisão arquitetural
@@ -230,3 +230,20 @@ No baseline `0c93d37`:
 - PR #14 amplia freshness coverage, recibo Allostasis e prova close/reopen do Journal. Isso não é crash injection nem persistência completa do estado desenvolvimental.
 
 **Conclusão:** o próximo avanço arquitetural é persistência de snapshots de estado com referência endereçada por conteúdo e transação conjunta com eventos do Journal. Não é fundir BA Core dentro do K.BA, nem converter o Journal em armazenamento de objetos.
+
+
+## Estado do incremento P1 — 2026-12-03
+
+**Branch:** `feat/ba-developmental-snapshot-archive-v0.1-impl`. **Estado:** implementação submetida à CI; ainda não integrada.
+
+A primeira fatia do Archive está implementada no K.BA Execution Ledger:
+- migração de schema v1/v2→v3 cria `developmental_snapshots` e índices sem reescrever os registros anteriores;
+- snapshots guardam payload opaco limitado a 8 MiB, schema, identidade do organismo, domínio, tipo de artefato, revisão de origem, referência ao pai, digest SHA-256, sequências do lote Journal e hash encadeado;
+- triggers impedem UPDATE/DELETE dos snapshots;
+- `store_domain_snapshot_with_journal_events` grava snapshot e lote Journal na mesma transação `IMMEDIATE`;
+- cada evento do lote deve correlacionar com o `snapshot_id`;
+- repetição idêntica é idempotente e não duplica eventos; reutilização do ID com conteúdo diferente é conflito;
+- pai ausente ou pertencente a outro organismo é rejeitado;
+- leitura individual/paginada verifica o digest; `verify_integrity` verifica a cadeia de snapshots e a faixa de sequências Journal associada.
+
+**Limites:** o payload de 8 MiB é um limite inicial conservador, ainda precisa de caracterização de tamanho/latência com snapshots reais. O Archive é genérico e não valida a semântica interna dos bytes. O Bridge ainda não serializa `DevelopmentalMemory`/Connectome para este formato; restore e reconciliação completa continuam fora do P1. A implementação não promove fenótipos nem executa ações.

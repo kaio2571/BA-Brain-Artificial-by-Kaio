@@ -30,6 +30,7 @@ pub enum JournalEventKind {
     AdaptationEvaluated,
     AdaptationAccepted,
     AdaptationRejected,
+    DomainSnapshotCommitted,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

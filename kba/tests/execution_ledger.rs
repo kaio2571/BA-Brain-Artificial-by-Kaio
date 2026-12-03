@@ -3,11 +3,13 @@
 
 use kba_cognitive_runtime::{
     AdaptiveCognitiveNetwork, CognitiveCapability, CognitiveConnection, CognitiveRequest,
-    CognitiveRuntime, ComponentExecutor, ComponentId, ConnectionKind, ExecutionControl,
-    ExecutionIntent, ExecutionLedger, ExecutionReceipt, ExecutionTarget, ExecutorRegistry,
-    LedgerStatus, NetworkNode, NeuralComponent, NeuralComponentKind, ReceiptOutcome,
-    ResourceBudget, ResourceSnapshot, ResourceVector, CONTRACT_SCHEMA_VERSION,
+    CognitiveRuntime, ComponentExecutor, ComponentId, ConnectionKind, DecisionJournal,
+    DomainSnapshotInput, ExecutionControl, ExecutionIntent, ExecutionLedger, ExecutionReceipt,
+    ExecutionTarget, ExecutorRegistry, JournalEventInput, JournalEventKind, LedgerStatus,
+    NetworkNode, NeuralComponent, NeuralComponentKind, ReceiptOutcome, ResourceBudget,
+    ResourceSnapshot, ResourceVector, CONTRACT_SCHEMA_VERSION,
 };
+use rusqlite::Connection;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -58,6 +60,34 @@ fn sample_intent(operation_id: &str) -> ExecutionIntent {
         metadata: BTreeMap::from([
             ("capability_count".to_owned(), "1".to_owned()),
             ("selected_component_count".to_owned(), "1".to_owned()),
+        ]),
+    }
+}
+
+fn sample_domain_snapshot(snapshot_id: &str) -> DomainSnapshotInput {
+    DomainSnapshotInput {
+        snapshot_id: snapshot_id.to_owned(),
+        organism_id: "ba-organism-001".to_owned(),
+        domain: "developmental".to_owned(),
+        artifact_kind: "connectome".to_owned(),
+        schema_version: 1,
+        source_revision: "connectome-v1".to_owned(),
+        parent_snapshot_id: None,
+        payload: br#"{"revision":1,"nodes":[1,2],"synapses":[[1,2]]}"#.to_vec(),
+    }
+}
+
+fn snapshot_commit_event(snapshot_id: &str) -> JournalEventInput {
+    JournalEventInput {
+        subject_id: snapshot_id.to_owned(),
+        correlation_id: Some(snapshot_id.to_owned()),
+        kind: JournalEventKind::DomainSnapshotCommitted,
+        details: BTreeMap::from([
+            (
+                "record_type".to_owned(),
+                "developmental_snapshot_committed".to_owned(),
+            ),
+            ("snapshot_id".to_owned(), snapshot_id.to_owned()),
         ]),
     }
 }
@@ -566,4 +596,277 @@ fn ledger_rejects_symlink_database_without_mutating_target_file() {
         fs::metadata(&target).unwrap().permissions().mode() & 0o777,
         original_mode
     );
+}
+
+#[test]
+fn developmental_snapshot_and_journal_batch_commit_atomically_and_reopen() {
+    let directory = TestDirectory::new();
+    let database = directory.database();
+    let mut ledger = ExecutionLedger::open(&database).unwrap();
+    let input = sample_domain_snapshot("snapshot-001");
+    let event = snapshot_commit_event("snapshot-001");
+
+    let receipt = ledger
+        .store_domain_snapshot_with_journal_events(input.clone(), vec![event.clone()])
+        .unwrap();
+    assert!(!receipt.already_present);
+    assert_eq!(
+        receipt.journal_first_sequence,
+        receipt.journal_last_sequence
+    );
+
+    let stored = ledger.get_domain_snapshot("snapshot-001").unwrap().unwrap();
+    assert_eq!(stored.payload, input.payload);
+    assert_eq!(stored.payload_sha256, receipt.payload_sha256);
+    assert_eq!(stored.snapshot_hash, receipt.snapshot_hash);
+
+    let journal_before_retry = DecisionJournal.list_page(&ledger, 0, 100).unwrap();
+    assert_eq!(journal_before_retry.events.len(), 1);
+    assert_eq!(
+        journal_before_retry.events[0].payload.kind,
+        JournalEventKind::DomainSnapshotCommitted
+    );
+
+    let retried = ledger
+        .store_domain_snapshot_with_journal_events(input, vec![event])
+        .unwrap();
+    assert!(retried.already_present);
+    assert_eq!(retried.snapshot_hash, receipt.snapshot_hash);
+    assert_eq!(
+        DecisionJournal
+            .list_page(&ledger, 0, 100)
+            .unwrap()
+            .events
+            .len(),
+        1
+    );
+    ledger.verify_integrity().unwrap();
+    drop(ledger);
+
+    let reopened = ExecutionLedger::open(&database).unwrap();
+    let recovered = reopened
+        .get_domain_snapshot("snapshot-001")
+        .unwrap()
+        .unwrap();
+    assert_eq!(recovered.snapshot_hash, receipt.snapshot_hash);
+    reopened.verify_integrity().unwrap();
+}
+
+#[test]
+fn developmental_snapshot_rejects_conflicts_and_cross_organism_parents() {
+    let directory = TestDirectory::new();
+    let mut ledger = ExecutionLedger::open(directory.database()).unwrap();
+    let input = sample_domain_snapshot("snapshot-parent");
+    ledger
+        .store_domain_snapshot_with_journal_events(
+            input,
+            vec![snapshot_commit_event("snapshot-parent")],
+        )
+        .unwrap();
+
+    let mut conflict = sample_domain_snapshot("snapshot-parent");
+    conflict.payload = b"different immutable state".to_vec();
+    assert!(ledger
+        .store_domain_snapshot_with_journal_events(
+            conflict,
+            vec![snapshot_commit_event("snapshot-parent")],
+        )
+        .is_err());
+
+    let mut missing_parent = sample_domain_snapshot("snapshot-missing-parent");
+    missing_parent.parent_snapshot_id = Some("snapshot-does-not-exist".to_owned());
+    assert!(ledger
+        .store_domain_snapshot_with_journal_events(
+            missing_parent,
+            vec![snapshot_commit_event("snapshot-missing-parent")],
+        )
+        .is_err());
+
+    let mut child = sample_domain_snapshot("snapshot-child");
+    child.parent_snapshot_id = Some("snapshot-parent".to_owned());
+    child.organism_id = "another-organism".to_owned();
+    assert!(ledger
+        .store_domain_snapshot_with_journal_events(
+            child,
+            vec![snapshot_commit_event("snapshot-child")],
+        )
+        .is_err());
+
+    let mut valid_child = sample_domain_snapshot("snapshot-child-valid");
+    valid_child.parent_snapshot_id = Some("snapshot-parent".to_owned());
+    ledger
+        .store_domain_snapshot_with_journal_events(
+            valid_child,
+            vec![snapshot_commit_event("snapshot-child-valid")],
+        )
+        .unwrap();
+    assert_eq!(
+        DecisionJournal
+            .list_page(&ledger, 0, 100)
+            .unwrap()
+            .events
+            .len(),
+        2
+    );
+    ledger.verify_integrity().unwrap();
+}
+
+#[test]
+fn developmental_snapshot_journal_failure_rolls_back_both_domains() {
+    let directory = TestDirectory::new();
+    let database = directory.database();
+    let mut ledger = ExecutionLedger::open(&database).unwrap();
+    let connection = Connection::open(&database).unwrap();
+    connection
+        .execute_batch(
+            "CREATE TRIGGER reject_developmental_snapshot
+             BEFORE INSERT ON developmental_snapshots
+             BEGIN
+                 SELECT RAISE(ABORT, 'injected snapshot write failure');
+             END;",
+        )
+        .unwrap();
+
+    let result = ledger.store_domain_snapshot_with_journal_events(
+        sample_domain_snapshot("snapshot-rollback"),
+        vec![snapshot_commit_event("snapshot-rollback")],
+    );
+    assert!(result.is_err());
+    assert!(ledger
+        .get_domain_snapshot("snapshot-rollback")
+        .unwrap()
+        .is_none());
+    assert!(DecisionJournal
+        .list_page(&ledger, 0, 100)
+        .unwrap()
+        .events
+        .is_empty());
+
+    connection
+        .execute_batch("DROP TRIGGER reject_developmental_snapshot;")
+        .unwrap();
+    ledger.verify_integrity().unwrap();
+}
+
+#[test]
+fn developmental_snapshot_requires_journal_correlation_and_detects_payload_tampering() {
+    let directory = TestDirectory::new();
+    let database = directory.database();
+    let mut ledger = ExecutionLedger::open(&database).unwrap();
+    let mut event = snapshot_commit_event("snapshot-tamper");
+    event.correlation_id = Some("different-snapshot".to_owned());
+    assert!(ledger
+        .store_domain_snapshot_with_journal_events(
+            sample_domain_snapshot("snapshot-tamper"),
+            vec![event],
+        )
+        .is_err());
+    assert!(DecisionJournal
+        .list_page(&ledger, 0, 100)
+        .unwrap()
+        .events
+        .is_empty());
+
+    ledger
+        .store_domain_snapshot_with_journal_events(
+            sample_domain_snapshot("snapshot-tamper"),
+            vec![snapshot_commit_event("snapshot-tamper")],
+        )
+        .unwrap();
+    let connection = Connection::open(&database).unwrap();
+    connection
+        .execute_batch(
+            "DROP TRIGGER developmental_snapshots_no_update;
+             UPDATE developmental_snapshots
+             SET payload = X'00'
+             WHERE snapshot_id = 'snapshot-tamper';",
+        )
+        .unwrap();
+    assert!(ledger.verify_integrity().is_err());
+}
+
+#[test]
+fn developmental_snapshot_schema_migrates_existing_v2_database() {
+    let directory = TestDirectory::new();
+    let database = directory.database();
+    let mut initial = ExecutionLedger::open(&database).unwrap();
+    initial
+        .prepare(&sample_intent("migration-preserved"))
+        .unwrap();
+    drop(initial);
+
+    let connection = Connection::open(&database).unwrap();
+    connection
+        .execute_batch(
+            "DROP TRIGGER developmental_snapshots_no_update;
+             DROP TRIGGER developmental_snapshots_no_delete;
+             DROP INDEX idx_developmental_snapshots_organism_domain;
+             DROP TABLE developmental_snapshots;
+             PRAGMA user_version=2;",
+        )
+        .unwrap();
+    drop(connection);
+
+    let ledger = ExecutionLedger::open(&database).unwrap();
+    let version: i64 = Connection::open(&database)
+        .unwrap()
+        .pragma_query_value(None, "user_version", |row| row.get(0))
+        .unwrap();
+    assert_eq!(version, 3);
+    let preserved = ledger
+        .get_operation("migration-preserved")
+        .unwrap()
+        .unwrap();
+    assert_eq!(preserved.status, LedgerStatus::Prepared);
+    ledger.verify_integrity().unwrap();
+}
+
+#[test]
+fn developmental_snapshot_rows_are_append_only() {
+    let directory = TestDirectory::new();
+    let database = directory.database();
+    let mut ledger = ExecutionLedger::open(&database).unwrap();
+    ledger
+        .store_domain_snapshot_with_journal_events(
+            sample_domain_snapshot("snapshot-immutable"),
+            vec![snapshot_commit_event("snapshot-immutable")],
+        )
+        .unwrap();
+
+    let connection = Connection::open(&database).unwrap();
+    assert!(connection
+        .execute(
+            "UPDATE developmental_snapshots SET domain='mutated' WHERE snapshot_id=?1",
+            ["snapshot-immutable"],
+        )
+        .is_err());
+    assert!(connection
+        .execute(
+            "DELETE FROM developmental_snapshots WHERE snapshot_id=?1",
+            ["snapshot-immutable"],
+        )
+        .is_err());
+    ledger.verify_integrity().unwrap();
+}
+
+#[test]
+fn developmental_snapshot_page_and_payload_limits_are_bounded() {
+    let directory = TestDirectory::new();
+    let mut ledger = ExecutionLedger::open(directory.database()).unwrap();
+    assert!(ledger.list_domain_snapshots_page(0, 0).is_err());
+    assert!(ledger.list_domain_snapshots_page(0, 5).is_err());
+
+    let mut oversized = sample_domain_snapshot("snapshot-oversized");
+    oversized.payload = vec![0_u8; kba_cognitive_runtime::MAX_DOMAIN_SNAPSHOT_BYTES + 1];
+    assert!(ledger
+        .store_domain_snapshot_with_journal_events(
+            oversized,
+            vec![snapshot_commit_event("snapshot-oversized")],
+        )
+        .is_err());
+    assert!(DecisionJournal
+        .list_page(&ledger, 0, 100)
+        .unwrap()
+        .events
+        .is_empty());
 }
