@@ -3,7 +3,7 @@
 Copyright (C) 2026 K410Sh4  
 SPDX-License-Identifier: GPL-3.0-only
 
-**Status:** P0 (contrato) integrado pela PR #15; P1 (Archive genérico) implementado em branch e aguardando CI/revisão. P2–P5 permanecem planejados.  
+**Status:** P0 (contrato) e P1 (Archive genérico) integrados; P2 (Bridge tipado para o estado do organismo) implementado em branch e aguardando CI/revisão. P3–P5 permanecem planejados.  
 **Baseline de referência:** `3887b9b700adfdbf58d40201ddb0df21deaebe9c`.  
 **Escopo:** consolidar persistência, identidade, memória desenvolvimental, Connectome, fenótipos, proveniência e recuperação sem fundir responsabilidades de BA Core e K.BA.
 
@@ -247,3 +247,20 @@ A primeira fatia do Archive está implementada no K.BA Execution Ledger:
 - leitura individual/paginada verifica o digest; `verify_integrity` verifica a cadeia de snapshots e a faixa de sequências Journal associada.
 
 **Limites:** o payload de 8 MiB é um limite inicial conservador, ainda precisa de caracterização de tamanho/latência com snapshots reais. O Archive é genérico e não valida a semântica interna dos bytes. O Bridge ainda não serializa `DevelopmentalMemory`/Connectome para este formato; restore e reconciliação completa continuam fora do P1. A implementação não promove fenótipos nem executa ações.
+
+
+## Estado do incremento P2 — Bridge tipado do estado do organismo
+
+**Branch:** `feat/ba-organism-state-bridge-v0.1`. **Estado:** implementação submetida à CI; ainda não integrada.
+
+O Bridge passa a oferecer `persist_organism_state`, que valida BA Core antes de serializar e persistir snapshots independentes de:
+- manifesto de identidade e as três referências NeuralDNA, NeuralStem e BACKBONE com maturidade individual;
+- episódios de DevelopmentalMemory e suas avaliações de Connectome;
+- Connectome ativo;
+- Connectome candidato, quando fornecido, vinculado ao snapshot-base exato;
+- fenótipos adaptativos atuais por região;
+- manifesto final que referencia todos os snapshots por ID, schema, digest e hash.
+
+A função exige proveniência Journal dos episódios (Shadow aceito → ciclo integrado → avaliação de candidato → episódio registrado), valida a ordem das sequências, e verifica a cadeia antes e depois da captura. O manifesto é gravado por último e funciona como ponto de publicação da captura. Se uma gravação intermediária falhar, os snapshots anteriores permanecem imutáveis e os receipts concluídos são devolvidos no erro; não há rollback destrutivo nem limpeza automática.
+
+**Limites explícitos:** body topology, environment, metabolismo e temporal evidence aparecem como refs nulas no manifesto até terem DTOs/contratos próprios. Ainda não existe restore de BA Core a partir dos snapshots. Não há promoção fenotípica, hereditariedade, rewiring, execução de componentes ou mutação do host. O limite é 8 MiB por artefato e 32 MiB por captura; ambos precisam de benchmark representativo.
