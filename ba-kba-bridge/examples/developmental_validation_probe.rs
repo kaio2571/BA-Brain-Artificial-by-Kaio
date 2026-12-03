@@ -189,7 +189,7 @@ fn run(journal_directory: &Path, source_shadow_cycle_id: &str) -> Result<(), Box
     }
 
     let database = journal_directory.join("temporal-shadow.sqlite3");
-    let mut ledger = ExecutionLedger::open(database)?;
+    let mut ledger = ExecutionLedger::open(&database)?;
     ledger.verify_integrity()?;
     let journal = DecisionJournal;
 
@@ -259,7 +259,7 @@ fn run(journal_directory: &Path, source_shadow_cycle_id: &str) -> Result<(), Box
     let identity = build_identity();
     let mut memory = DevelopmentalMemory::new(identity.clone())?;
     let episode = DevelopmentalEpisode {
-        episode_id: format!("episode-{}", organism.tick),
+        episode_id: format!("episode-{}-tick-{}", source_shadow_cycle_id, organism.tick),
         identity_id: identity.identity_id.clone(),
         source_shadow_cycle_id: source_shadow_cycle_id.to_owned(),
         adaptive_cycle_tick: organism.tick,
