@@ -327,3 +327,8 @@ Diretórios existentes não são alterados automaticamente; o diretório final a
 **Próximo incremento arquitetural:** [BA Persistent Organism State v0.1](BA_PERSISTENT_ORGANISM_STATE_V0.1.md). A proposta separa BA Core como autoridade semântica do estado do organismo, K.BA como autoridade operacional, Journal como trilha de eventos e Developmental Snapshot Archive como persistência de snapshots. O próximo trabalho deve implementar a menor fatia vertical: armazenamento append-only de snapshots + eventos Journal na mesma transação SQLite, com digest, schema, idempotência e testes de falha. Não transformar o Journal em armazenamento de blobs nem fazer BA Core depender de K.BA.
 
 **Gate Zyphon:** permanece planejado para depois dos incrementos de software. Nenhuma validação física nova foi executada nesta atualização.
+
+
+## Próxima implementação em curso — Developmental Snapshot Archive P1
+
+A PR de implementação adiciona ao K.BA schema v3 um Archive append-only de payloads de estado opacos, com SHA-256, hash-chain, idempotência, relação pai/filho e escrita transacional conjunta com lote de eventos do Journal. O limite inicial é 8 MiB por snapshot e ainda requer benchmark representativo. O Bridge não está integrado ao Archive nesta fatia; BA Core continua independente de K.BA. Restore, reconciliação e crash injection permanecem próximos gates. O Zyphon continua adiado até a conclusão das etapas de software.
