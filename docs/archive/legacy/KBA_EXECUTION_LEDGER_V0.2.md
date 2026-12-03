@@ -1,9 +1,9 @@
-<!-- Arquivo preservado como histórico em 2026-12-03; não é fonte do estado atual. -->
-
 # K.BA Execution Ledger 0.2 — Host JSONL e cliente Python
 
 Copyright (C) 2026 K410Sh4  
 SPDX-License-Identifier: GPL-3.0-only
+
+<!-- Documento preservado como registro histórico; não é fonte do estado atual. -->
 
 **Status:** implementação em desenvolvimento na branch `feat/kba-execution-ledger-host-api-v0.2`.  
 **Base:** `489311318032904a9a9150bd7ff2b41206e2e154`.
