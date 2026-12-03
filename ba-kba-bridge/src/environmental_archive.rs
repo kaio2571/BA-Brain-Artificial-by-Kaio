@@ -432,15 +432,14 @@ fn parse_status(value: &str) -> Result<ObservationStatus, EnvironmentalSeriesArc
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ba_core::hardware_telemetry::{
-        MetricObservation, MetricUnit, ObservationStatus, SampleTime,
-    };
+    use ba_core::hardware_telemetry::MetricObservation;
     use ba_core::temporal_evidence::{
         TemporalEvidenceSnapshot, TemporalObservationEvidence, TemporalSequenceAssessment,
     };
     use ba_core::temporal_regulation::TemporalAssessment;
     use kba_cognitive_runtime::{DecisionJournal, ExecutionLedger};
     use std::fs;
+    use std::path::PathBuf;
     use std::time::{SystemTime, UNIX_EPOCH};
 
     fn series() -> EnvironmentalSeries {
