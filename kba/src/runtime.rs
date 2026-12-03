@@ -623,16 +623,13 @@ impl CognitiveRuntime {
             // The durable lease receipt is mandatory on the governed path.
             // If persistence fails, returning here drops the process-local lease
             // and prevents the executor from starting.
-            let durable_lease_key = if journal_context.is_some() {
+            let durable_lease_key = if let Some((_, ledger)) = journal_context.as_mut() {
                 let lease_key = durable_lease_id(
                     &request.request_id,
                     &selection.component_id.to_string(),
                     lease.id(),
                 );
                 let ttl_ms = lease_ttl.map(duration_to_ceil_millis).transpose()?;
-                let (_, ledger) = journal_context
-                    .as_mut()
-                    .expect("journal context was checked above");
                 LeaseLifecycleJournal
                     .record_granted(
                         ledger,
