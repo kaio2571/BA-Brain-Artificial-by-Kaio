@@ -234,7 +234,7 @@ No baseline `0c93d37`:
 
 ## Estado do incremento P1 — 2026-12-03
 
-**Branch:** `feat/ba-developmental-snapshot-archive-v0.1-impl`. **Estado:** implementação submetida à CI; ainda não integrada.
+**Branch:** `feat/ba-developmental-snapshot-archive-v0.1-impl`. **Estado:** CI aprovado no commit de código `76d8e4f`; revisão/merge pendentes; ainda não integrada.
 
 A primeira fatia do Archive está implementada no K.BA Execution Ledger:
 - migração de schema v1/v2→v3 cria `developmental_snapshots` e índices sem reescrever os registros anteriores;
@@ -251,7 +251,7 @@ A primeira fatia do Archive está implementada no K.BA Execution Ledger:
 
 ## Estado do incremento P2 — Bridge tipado do estado do organismo
 
-**Branch:** `feat/ba-organism-state-bridge-v0.1`. **Estado:** implementação submetida à CI; ainda não integrada.
+**Branch:** `feat/ba-organism-state-bridge-v0.1`. **Estado:** CI aprovado no commit de código `76d8e4f`; revisão/merge pendentes; ainda não integrada.
 
 O Bridge passa a oferecer `persist_organism_state`, que valida BA Core antes de serializar e persistir snapshots independentes de:
 - manifesto de identidade e as três referências NeuralDNA, NeuralStem e BACKBONE com maturidade individual;
