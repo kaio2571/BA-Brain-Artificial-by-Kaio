@@ -346,7 +346,9 @@ impl IntegratedAdaptiveLoop {
                 || desired_target < allostasis_region.lower_target_bound
                 || desired_target > allostasis_region.upper_target_bound
             {
-                return Err(IntegratedAdaptiveLoopError::DesiredTargetOutOfBounds(region_id));
+                return Err(IntegratedAdaptiveLoopError::DesiredTargetOutOfBounds(
+                    region_id,
+                ));
             }
 
             let phenotype_targets = [
@@ -354,7 +356,9 @@ impl IntegratedAdaptiveLoop {
                 policy.phenotype_target_offset[1] + policy.phenotype_target_gain[1] * response,
             ];
             if phenotype_targets.iter().any(|value| !unit_interval(*value)) {
-                return Err(IntegratedAdaptiveLoopError::PhenotypeTargetOutOfBounds(region_id));
+                return Err(IntegratedAdaptiveLoopError::PhenotypeTargetOutOfBounds(
+                    region_id,
+                ));
             }
 
             // Homeostasis reads the old defended target. It does not own or store it.
@@ -381,8 +385,10 @@ impl IntegratedAdaptiveLoop {
                 if !raw_delta.is_finite() {
                     return Err(IntegratedAdaptiveLoopError::NumericOverflow(region_id));
                 }
-                requested_delta[axis] =
-                    raw_delta.clamp(-phenotype.max_change_per_step, phenotype.max_change_per_step);
+                requested_delta[axis] = raw_delta.clamp(
+                    -phenotype.max_change_per_step,
+                    phenotype.max_change_per_step,
+                );
                 requested_cost += requested_delta[axis].abs() * phenotype.cost_per_unit;
             }
             if !requested_cost.is_finite() {
@@ -406,8 +412,7 @@ impl IntegratedAdaptiveLoop {
             if !applied_cost.is_finite() || applied_cost > phenotype.plasticity_reserve + 1e-9 {
                 return Err(IntegratedAdaptiveLoopError::NumericOverflow(region_id));
             }
-            phenotype.plasticity_reserve =
-                (phenotype.plasticity_reserve - applied_cost).max(0.0);
+            phenotype.plasticity_reserve = (phenotype.plasticity_reserve - applied_cost).max(0.0);
             desired_targets.push((region_id as AllostasisRegionId, desired_target));
 
             region_reports.push(IntegratedRegionReport {
@@ -631,7 +636,10 @@ mod tests {
             .step_with_resource_feedback(0.1, &feedback)
             .unwrap();
 
-        assert_eq!(pressured.resource_state, Some(AllostaticResourceState::Pressure));
+        assert_eq!(
+            pressured.resource_state,
+            Some(AllostaticResourceState::Pressure)
+        );
         assert_eq!(pressured.adaptation_rate_scale, 0.5);
         assert!(
             (pressured.regions[0].allostasis.target_change).abs()
@@ -645,7 +653,10 @@ mod tests {
                     - baseline.regions[0].phenotype.axes_before[0])
                     .abs()
         );
-        assert_eq!(constrained.phenotypes[0].axes, pressured.regions[0].phenotype.axes_after);
+        assert_eq!(
+            constrained.phenotypes[0].axes,
+            pressured.regions[0].phenotype.axes_after
+        );
     }
 
     #[test]
@@ -673,7 +684,10 @@ mod tests {
         let right = region(2, 0.9, 0.5);
         let mut organism = IntegratedAdaptiveLoop {
             signals: SignalEcology {
-                regions: vec![left.signals.regions[0].clone(), right.signals.regions[0].clone()],
+                regions: vec![
+                    left.signals.regions[0].clone(),
+                    right.signals.regions[0].clone(),
+                ],
                 edges: Vec::new(),
             },
             homeostasis: HomeostasisSystem {
@@ -688,10 +702,7 @@ mod tests {
                     right.allostasis.regions[0].clone(),
                 ],
             },
-            phenotypes: vec![
-                left.phenotypes[0].clone(),
-                right.phenotypes[0].clone(),
-            ],
+            phenotypes: vec![left.phenotypes[0].clone(), right.phenotypes[0].clone()],
             policies: vec![left.policies[0].clone(), right.policies[0].clone()],
             receptor: left.receptor,
             tick: 0,
@@ -708,8 +719,7 @@ mod tests {
     #[test]
     fn downstream_allostasis_overflow_rolls_back_state_and_active_clock() {
         use crate::temporal_regulation::{
-            ClockDomain, SuspendSemantics, TemporalReference, TemporalStepClock,
-            TemporalStepPolicy,
+            ClockDomain, SuspendSemantics, TemporalReference, TemporalStepClock, TemporalStepPolicy,
         };
 
         let mut organism = region(1, 0.9, 0.5);
@@ -790,7 +800,10 @@ mod tests {
         assert_eq!(temporal.clock_domain, initial.domain);
         assert_eq!(temporal.dt_ns, 100_000_000);
         assert_eq!(temporal.clock_ticks_ns, next_reference.ticks_ns);
-        assert_eq!(report.resource_state, Some(AllostaticResourceState::Pressure));
+        assert_eq!(
+            report.resource_state,
+            Some(AllostaticResourceState::Pressure)
+        );
         assert_eq!(report.adaptation_rate_scale, 0.5);
         assert_eq!(clock.last_ticks_ns(), Some(next_reference.ticks_ns));
         assert_eq!(organism.tick, 1);
@@ -806,7 +819,10 @@ mod tests {
             .step_with_resource_feedback(0.1, &scarcity_feedback())
             .unwrap();
 
-        assert_eq!(report.resource_state, Some(AllostaticResourceState::Scarcity));
+        assert_eq!(
+            report.resource_state,
+            Some(AllostaticResourceState::Scarcity)
+        );
         assert_eq!(report.adaptation_rate_scale, 0.0);
         assert_eq!(organism.phenotypes[0].axes, axes_before);
         assert_eq!(organism.allostasis.regions[0].target, target_before);
@@ -820,8 +836,14 @@ mod tests {
         for _ in 0..100 {
             let report = organism.step(0.1).unwrap();
             assert!(report.signal.mass_balance_residual.abs() < 1e-9);
-            assert!(report.regions[0].phenotype.applied_cost <= report.regions[0].phenotype.requested_cost + 1e-9);
-            assert!(organism.phenotypes[0].axes.iter().all(|value| (0.0..=1.0).contains(value)));
+            assert!(
+                report.regions[0].phenotype.applied_cost
+                    <= report.regions[0].phenotype.requested_cost + 1e-9
+            );
+            assert!(organism.phenotypes[0]
+                .axes
+                .iter()
+                .all(|value| (0.0..=1.0).contains(value)));
         }
         assert!((organism.signals.total_mass() - initial_mass).abs() < 1e-9);
     }
