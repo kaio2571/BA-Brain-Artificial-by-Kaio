@@ -602,4 +602,109 @@ mod tests {
             Err(EnvironmentalSeriesError::InvalidCapacity)
         );
     }
+
+    #[test]
+    fn checkpoint_round_trip_preserves_clock_freshness_and_estimation_provenance() {
+        let mut series = series(8);
+        let first = evidence(
+            0.2,
+            1_000_000_000,
+            1,
+            "boot-A",
+            TemporalAssessment::Fresh { age_ns: 25 },
+            TemporalSequenceAssessment::Qualified,
+        );
+        let mut second = evidence(
+            0.4,
+            2_000_000_000,
+            2,
+            "boot-A",
+            TemporalAssessment::Fresh { age_ns: 50 },
+            TemporalSequenceAssessment::Qualified,
+        );
+        second.observation.status = ObservationStatus::Estimated;
+        second.observation.confidence = Some(0.85);
+        second.observation.freshness_limit_ms = Some(750);
+        second.observation.estimation_method = Some("bounded_rolling_mean".to_owned());
+
+        let receipt = series.ingest(&snapshot(vec![first, second]));
+        assert_eq!(receipt.accepted_samples, 2);
+
+        let checkpoint = series.checkpoint();
+        assert_eq!(checkpoint.schema_version, ENVIRONMENTAL_SERIES_CHECKPOINT_SCHEMA);
+        let restored = EnvironmentalSeries::from_checkpoint(checkpoint.clone()).unwrap();
+        assert_eq!(restored, series);
+        assert_eq!(restored.trends(), series.trends());
+
+        let restored_sample = &restored.streams().next().unwrap().samples[1];
+        assert_eq!(restored_sample.freshness_limit_ms, Some(750));
+        assert_eq!(
+            restored_sample.estimation_method.as_deref(),
+            Some("bounded_rolling_mean")
+        );
+        assert_eq!(restored_sample.temporal_age_ns, 50);
+    }
+
+    #[test]
+    fn checkpoint_restore_rejects_schema_regression_and_sequence_replay() {
+        let mut series = series(4);
+        series.ingest(&snapshot(vec![evidence(
+            0.1,
+            1_000_000_000,
+            1,
+            "boot-A",
+            TemporalAssessment::Fresh { age_ns: 1 },
+            TemporalSequenceAssessment::Qualified,
+        )]));
+        series.ingest(&snapshot(vec![evidence(
+            0.2,
+            2_000_000_000,
+            2,
+            "boot-A",
+            TemporalAssessment::Fresh { age_ns: 1 },
+            TemporalSequenceAssessment::Qualified,
+        )]));
+        let checkpoint = series.checkpoint();
+
+        let mut unsupported = checkpoint.clone();
+        unsupported.schema_version = ENVIRONMENTAL_SERIES_CHECKPOINT_SCHEMA + 1;
+        assert_eq!(
+            EnvironmentalSeries::from_checkpoint(unsupported),
+            Err(EnvironmentalSeriesError::UnsupportedCheckpointSchema)
+        );
+
+        let mut replayed = checkpoint;
+        replayed.streams[0].samples[1].sampled_at.sequence = Some(1);
+        assert_eq!(
+            EnvironmentalSeries::from_checkpoint(replayed),
+            Err(EnvironmentalSeriesError::InvalidCheckpoint)
+        );
+    }
+
+    #[test]
+    fn caps_distinct_provider_streams_and_preserves_a_bounded_checkpoint() {
+        let mut series = series(2);
+        let observations = (0..=MAX_ENVIRONMENTAL_SERIES_STREAMS)
+            .map(|index| {
+                let mut item = evidence(
+                    0.5,
+                    1_000_000_000,
+                    1,
+                    "boot-A",
+                    TemporalAssessment::Fresh { age_ns: 1 },
+                    TemporalSequenceAssessment::Qualified,
+                );
+                item.observation.provider_id = format!("provider-{index}");
+                item
+            })
+            .collect();
+        let receipt = series.ingest(&snapshot(observations));
+        assert_eq!(receipt.accepted_samples, MAX_ENVIRONMENTAL_SERIES_STREAMS);
+        assert_eq!(receipt.rejected_stream_capacity, 1);
+        assert_eq!(series.stream_count(), MAX_ENVIRONMENTAL_SERIES_STREAMS);
+        assert_eq!(
+            EnvironmentalSeries::from_checkpoint(series.checkpoint()).unwrap(),
+            series
+        );
+    }
 }
