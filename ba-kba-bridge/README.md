@@ -5,7 +5,7 @@ SPDX-License-Identifier: GPL-3.0-only
 
 ## Responsabilidade
 
-Este crate é a fronteira tipada entre o substrato desenvolvimental BA Core e o runtime operacional K.BA. Ele não é sensor, controlador, planner alternativo ou memória.
+Este crate é a fronteira tipada entre o substrato desenvolvimental BA Core e o runtime operacional K.BA. Ele não é sensor, controlador ou planner alternativo. Além da admissão de orçamento lógico, mantém um adaptador interno e separado para serializar estado BA em snapshots versionados do Execution Ledger.
 
 Fluxo:
 
@@ -47,9 +47,24 @@ Falha em qualquer estágio deixa o orçamento instalado, a rede, o último epoch
 - Esta integração não aplica quotas, não escreve em cgroups, procfs, sysfs ou kernel, não reserva páginas, não altera scheduler, clocks, energia, firmware ou hardware.
 - O orçamento e os leases permanecem controles lógicos do K.BA; não são enforcement físico.
 - As rotinas de admissão de baixo nível são privadas; consumidores atualizam o runtime somente pelo coordenador, que possui o guard durante seu ciclo de vida.
-- O estado de recursos não substitui NeuralDNA, NeuralStem, BACKBONE nem o futuro Execution Ledger.
+- O estado de recursos não substitui NeuralDNA, NeuralStem, BACKBONE nem o arquivo de estado desenvolvimental do Execution Ledger.
 - Não há executor físico nesta etapa. Gate C deverá ser repetido no SHA composto do fork na etapa seguinte.
 
 ## Validação
 
 O workflow `.github/workflows/ba-kba-resource-bridge.yml` testa K.BA, BA Core e o crate Bridge separadamente em Rust 1.75. O workflow BA Core e o K.BA Runtime existentes continuam como verificações independentes. Fixtures de teste são sintéticas; CI não equivale a validação no Zyphon.
+
+
+## Adaptador interno de snapshots desenvolvimentais (P2)
+
+A branch `feat/ba-organism-state-bridge-v0.1` adiciona `persist_organism_state`, separado do fluxo `ResourceRefreshCoordinator`. Ele valida e converte DTOs de identidade, DevelopmentalMemory, Connectome ativo/candidato e fenótipos em snapshots do K.BA Execution Ledger schema v3. Um manifesto final referencia os receipts e é gravado por último.
+
+- BA Core não depende de K.BA, SQLite ou serde_json; a tradução fica neste Bridge.
+- A semântica é validada no BA Core/Bridge; o K.BA armazena bytes opacos, hashes, sequência e proveniência.
+- O candidato deve descender do Connectome-base exato; apenas igualdade de revisão não é suficiente.
+- Episódios exigem proveniência Journal ordenada: Shadow aceito → ciclo integrado → candidato avaliado → episódio registrado.
+- O adapter é interno ao processo BA Core ↔ K.BA. Não é exposto pelo Browser–Repository Bridge Protocol v0, Native Messaging, MCP ou Host JSONL; o broker externo permanece read-only conforme ADR-0003.
+- Body topology, environment, metabolismo e temporal evidence ainda não são persistidos por esta fatia. Restore read-only é etapa posterior.
+- Limites iniciais: 8 MiB por artefato e 32 MiB por captura. CI não substitui validação física no Zyphon.
+
+**Status:** implementação em PR #17, aguardando CI/revisão; não é baseline integrada.
