@@ -1,9 +1,9 @@
-<!-- Arquivo preservado como histórico em 2026-12-03; não é fonte do estado atual. -->
-
 # K.BA Execution Ledger 0.3 — Developmental Snapshot Archive
 
 Copyright (C) 2026 K410Sh4  
 SPDX-License-Identifier: GPL-3.0-only
+
+<!-- Documento preservado como registro histórico; não é fonte do estado atual. -->
 
 **Status:** implementação em branch; CI/revisão pendentes.  
 **Base:** `3887b9b700adfdbf58d40201ddb0df21deaebe9c`.  
