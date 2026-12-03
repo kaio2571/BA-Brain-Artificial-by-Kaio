@@ -5,8 +5,8 @@ SPDX-License-Identifier: GPL-3.0-only
 
 **Fonte única do estado atual do repositório.** Outros documentos podem definir contratos técnicos ou registrar evidências históricas, mas não devem publicar uma baseline concorrente.
 
-**Snapshot de código auditado:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` (HEAD de `main`, 2026-12-03).  
-**Cabeçalho dinâmico:** executar `python3 scripts/generate_ba_status_header.py` no checkout para produzir branch, HEAD, estado do worktree e contagens estáticas de `#[test]`.  
+**Snapshot funcional de referência:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` (baseline `main`, 2026-12-03). A PR #32 e seus commits posteriores são alterações documentais propostas, ainda não integradas.  
+**Cabeçalho dinâmico:** executar `python3 scripts/generate_ba_status_header.py` no checkout para produzir branch, HEAD, estado do worktree e contagens lexicais de atributos de teste Rust em código, excluindo comentários e strings.  
 **Matriz promessa↔código:** [BA_PROMISE_VS_CODE.md](BA_PROMISE_VS_CODE.md).  
 **Alegações vinculadas a SHA:** [BA_CLAIMS_LEDGER.md](BA_CLAIMS_LEDGER.md).  
 **Roadmap:** [BA_ROADMAP.md](BA_ROADMAP.md).
@@ -15,7 +15,7 @@ SPDX-License-Identifier: GPL-3.0-only
 
 1. Uma branch ou PR aberta não é código integrado.
 2. Um símbolo, contrato, documento ou simulador não demonstra sozinho uma capacidade operacional.
-3. Contagem de atributos `#[test]` é estática; somente logs de execução vinculados ao SHA comprovam testes executados.
+3. Contagem de atributos `#[test]` é estática e lexical; somente logs de execução vinculados ao SHA comprovam testes executados.
 4. CI não substitui validação física no host-alvo.
 5. `Measured` e `Estimated` permanecem estados distintos.
 6. Observe, estime, planeje, experimente e promova são operações separadas.
@@ -30,7 +30,7 @@ SPDX-License-Identifier: GPL-3.0-only
 - Árvore do commit: 150 arquivos; 66 arquivos Rust; 9 arquivos Python; 6 scripts shell; 51 documentos em `docs/`.
 - `AGENTS.md`: não encontrado na árvore desse SHA.
 - Cargo: três crates independentes com manifestos locais; ainda não há workspace raiz nem `Cargo.lock`.
-- Aplicação desktop PySide6, ACCA/NAPA, RAG/NeSA, NeuralModel Hub, Neural Elastic Execution, NeuralMap, NeuralInjector e Swarm: não estão implementados nesse snapshot. Ver matriz para classificação e limites por componente.
+- Aplicação desktop PySide6, ACCA/NAPA, RAG/NeSA, NeuralModel Hub, Neural Elastic Execution, NeuralPlugin, NeuralInjector, NeuralMap e Swarm: **não implementados** nesse snapshot. NeuralDNA/NeuralStem/BACKBONE e sono computacional são `SpecificationOnly`. O Adaptive Resource Manager existe somente como primitivas consultivas limitadas, não como gerenciador geral. Ver matriz para classificação e limites por componente.
 
 ## Funcionalidades integradas no código
 
