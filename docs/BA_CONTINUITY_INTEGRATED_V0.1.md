@@ -119,7 +119,7 @@ A estimativa percentual permanece uma avaliação técnica, não uma soma de mó
 
 ## 6. Atualização — quatro frentes paralelas integradas (2026-12-03)
 
-**Baseline atual da main:** `aaf29912285674ed8a39d487e3ecc67908ccfbe3`. As quatro entregas abaixo foram integradas depois do gate físico 35% documentado acima. O resultado físico do SHA `392b425307ce0591e53f4d6d63792597405ebec6` não é automaticamente evidência do novo baseline.
+**Baseline histórico deste registro:** `aaf29912285674ed8a39d487e3ecc67908ccfbe3`. As quatro entregas abaixo foram integradas depois do gate físico documentado acima. O resultado físico do SHA `392b425307ce0591e53f4d6d63792597405ebec6` não é evidência do baseline `aaf2991` nem do HEAD atual.
 
 ### A. Crash injection — PR #25
 
@@ -157,5 +157,5 @@ Os HEADs exatos pré-merge das quatro PRs passaram K.BA, BA Core/Bridge e Licens
 
 A PR #29 está integrada no SHA `aaf29912285674ed8a39d487e3ecc67908ccfbe3`; a PR #31 integrou a correção do runner no SHA `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`. O CI inclui validação de sintaxe/help, não coleta física. A validação sequencial EnvironmentalSeries continua **NOT RUN** no SHA atual. Executar o runner somente após o gate de software e a pré-checagem local; preservar o log completo em `~/Downloads`. O roteiro está em [BA EnvironmentalSeries — validação sequencial no Zyphon v0.1](BA_ENVIRONMENTAL_SERIES_ZYPHON_V0.1.md).
 
-**Critério de conclusão do escopo 45%:** CI do probe aprovada no SHA exato; ensaio multi-amostra no Zyphon com ao menos uma tendência temporal qualificada; Archive/Journal íntegros; restore idêntico; nenhuma intent de execução, chamada ao executor ou mutação de recursos do host. Até esses itens serem comprovados, o avanço de software está integrado, mas o marco global 45% não deve ser registrado como fechado.
+**Critério histórico de saída deste conjunto de trabalho:** CI do probe aprovada no SHA exato; ensaio multi-amostra no Zyphon com ao menos uma tendência temporal qualificada; Archive/Journal íntegros; restore idêntico; nenhuma intent de execução, chamada ao executor ou mutação de recursos do host. Até esses itens serem comprovados, o conjunto de trabalho documentado permanece sem validação física completa.
 
