@@ -65,9 +65,7 @@ impl SnapshotReconciliationReport {
 /// Integrity failure does not stop diagnosis, but it prevents a snapshot from
 /// being reported as Consistent. Read APIs independently validate snapshot
 /// payload digests and fail closed if a row cannot be trusted.
-pub fn reconcile_domain_snapshots(
-    ledger: &ExecutionLedger,
-) -> SnapshotReconciliationReport {
+pub fn reconcile_domain_snapshots(ledger: &ExecutionLedger) -> SnapshotReconciliationReport {
     let integrity_result = ledger.verify_integrity();
     let mut report = SnapshotReconciliationReport {
         ledger_integrity_verified: integrity_result.is_ok(),
@@ -244,8 +242,9 @@ pub fn reconcile_domain_snapshots(
                 report.findings.push(SnapshotReconciliationFinding {
                     kind: SnapshotReconciliationKind::IntegrityNotVerified,
                     snapshot_id: Some(snapshot.snapshot_id.clone()),
-                    detail: "cross-reference matches but full Ledger/Journal integrity is unverified"
-                        .to_owned(),
+                    detail:
+                        "cross-reference matches but full Ledger/Journal integrity is unverified"
+                            .to_owned(),
                 });
             }
         }
@@ -376,8 +375,9 @@ mod tests {
         let report = reconcile_domain_snapshots(&ledger);
         let after = ledger.get_domain_snapshot("snapshot-duplicate").unwrap();
         assert_eq!(before, after);
-        assert!(report.findings.iter().any(|finding| {
-            finding.kind == SnapshotReconciliationKind::DuplicateCommitEvent
-        }));
+        assert!(report
+            .findings
+            .iter()
+            .any(|finding| { finding.kind == SnapshotReconciliationKind::DuplicateCommitEvent }));
     }
 }
