@@ -3,7 +3,8 @@
 
 use kba_cognitive_runtime::{
     AdaptiveCognitiveNetwork, CognitiveCapability, CognitiveConnection, CognitiveRequest,
-    CognitiveRuntime, ComponentExecutor, ComponentId, ConnectionKind, DomainSnapshotInput,
+    CognitiveRuntime, ComponentExecutor, ComponentId, ConnectionKind, DecisionJournal,
+    DomainSnapshotInput,
     ExecutionControl, ExecutionIntent, ExecutionLedger, ExecutionReceipt, ExecutionTarget,
     ExecutorRegistry, JournalEventInput, JournalEventKind, LedgerStatus, NetworkNode,
     NeuralComponent, NeuralComponentKind, ReceiptOutcome, ResourceBudget, ResourceSnapshot,
@@ -620,7 +621,7 @@ fn developmental_snapshot_and_journal_batch_commit_atomically_and_reopen() {
     assert_eq!(stored.payload_sha256, receipt.payload_sha256);
     assert_eq!(stored.snapshot_hash, receipt.snapshot_hash);
 
-    let journal_before_retry = ledger.list_journal_events_page(0, 100).unwrap();
+    let journal_before_retry = DecisionJournal.list_page(&ledger, 0, 100).unwrap();
     assert_eq!(journal_before_retry.events.len(), 1);
     assert_eq!(
         journal_before_retry.events[0].payload.kind,
