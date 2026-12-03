@@ -103,6 +103,68 @@ impl ConnectomeCandidate {
     pub fn base_snapshot(&self) -> &Connectome {
         &self.base_snapshot
     }
+
+    /// Rebuild a candidate from an archived graph pair after integrity and
+    /// semantic validation at the persistence boundary.
+    ///
+    /// This validates adjacency, topology and immutable edge identity. It does
+    /// not prove that the archived training procedure actually ran; that claim
+    /// must remain bound to its independent Journal/evidence provenance.
+    pub fn from_persisted_snapshot(
+        base_snapshot: Connectome,
+        connectome: Connectome,
+        training_case_count: usize,
+    ) -> Result<Self, ConnectomeError> {
+        base_snapshot.validate()?;
+        connectome.validate()?;
+        if training_case_count == 0
+            || base_snapshot.revision.checked_add(1) != Some(connectome.revision)
+        {
+            return Err(if training_case_count == 0 {
+                ConnectomeError::EmptyTrainingSet
+            } else {
+                ConnectomeError::StaleCandidate
+            });
+        }
+
+        let mut base_nodes = base_snapshot.nodes.iter().collect::<Vec<_>>();
+        let mut candidate_nodes = connectome.nodes.iter().collect::<Vec<_>>();
+        base_nodes.sort_by_key(|node| node.id);
+        candidate_nodes.sort_by_key(|node| node.id);
+        if base_nodes != candidate_nodes {
+            return Err(ConnectomeError::StaleCandidate);
+        }
+
+        let base_edges = base_snapshot
+            .synapses
+            .iter()
+            .map(|edge| (edge.id, edge))
+            .collect::<BTreeMap<_, _>>();
+        let candidate_edges = connectome
+            .synapses
+            .iter()
+            .map(|edge| (edge.id, edge))
+            .collect::<BTreeMap<_, _>>();
+        if base_edges.len() != candidate_edges.len()
+            || base_edges.iter().any(|(id, base)| {
+                candidate_edges.get(id).map_or(true, |candidate| {
+                    base.source != candidate.source
+                        || base.target != candidate.target
+                        || base.minimum_weight != candidate.minimum_weight
+                        || base.maximum_weight != candidate.maximum_weight
+                })
+            })
+        {
+            return Err(ConnectomeError::StaleCandidate);
+        }
+
+        Ok(Self {
+            base_revision: base_snapshot.revision,
+            base_snapshot,
+            connectome,
+            training_case_count,
+        })
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
