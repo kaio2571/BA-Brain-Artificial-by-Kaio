@@ -30,6 +30,10 @@ use kba_cognitive_runtime::{
 };
 use std::fmt::{Display, Formatter};
 
+// Internal BA Core ↔ K.BA persistence adapter; not an operation of the read-only browser bridge protocol.
+mod developmental_snapshot;
+pub use developmental_snapshot::*;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MemoryAdmissionError {
     InvalidBaseSnapshot(ResourceError),

@@ -287,3 +287,19 @@ A primeira implementação deverá preservar a independência das crates e ofere
 - **Testes adicionados:** round-trip/reopen, idempotência sem duplicar Journal, conflito de ID, identidade do pai, falha injetada entre append Journal e insert do snapshot, correlação obrigatória, adulteração do payload, triggers append-only e migração v1/v2→v3.
 - **CI:** pendente no momento deste registro. Não declarar P1 validado até todos os workflows passarem no HEAD exato.
 - **Limites:** Bridge ainda não persiste DTOs BA; não há restore de DevelopmentalMemory/Connectome, reconciliação global nem validação física no Zyphon.
+
+
+## P2 — Bridge tipado do estado do organismo (branch de implementação)
+
+- **Branch:** `feat/ba-organism-state-bridge-v0.1`.
+- **API:** `persist_organism_state` valida identidade, episódios, Connectome, candidato e fenótipos; serializa DTOs JSON determinísticos; grava identidade, memória, Connectome ativo/candidato e fenótipos no Archive; publica o manifesto por último.
+- **Proveniência:** exige os eventos de Shadow aceito, ciclo integrado, avaliação de candidato e episódio registrado, em ordem de sequência, antes de persistir a memória.
+- **Ancestralidade:** o manifesto pode apontar para manifesto pai compatível do mesmo organismo. O candidato é comparado ao snapshot-base exato, não apenas ao número de revisão.
+- **Limites:** 8 MiB por artefato, 32 MiB por captura. Body topology, environment, metabolismo e temporal evidence ainda são refs nulas. Restore permanece P3.
+- **Segurança:** nenhum fenótipo promovido, nenhuma hereditariedade/rewiring, executor ou mutação do host. Falhas parciais devolvem receipts dos snapshots já gravados; nada é apagado automaticamente.
+- **CI:** pendente no HEAD desta branch; não declarar P2 validado até os workflows passarem.
+
+
+## Conformidade de fronteira — P2
+
+O snapshot adapter é interno ao Bridge BA Core ↔ K.BA e não expõe operação de escrita no Browser–Repository Bridge Protocol v0. O broker externo permanece read-only conforme ADR-0003. CI, quando aprovado, comprova somente os jobs/testes executados; AIVP independente, sandbox, runner atestado e Completion Gate permanecem não integrados.

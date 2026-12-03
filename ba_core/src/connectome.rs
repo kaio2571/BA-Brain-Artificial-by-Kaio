@@ -98,6 +98,11 @@ impl ConnectomeCandidate {
     pub fn connectome(&self) -> &Connectome {
         &self.connectome
     }
+
+    /// Exact immutable source graph used to derive this candidate.
+    pub fn base_snapshot(&self) -> &Connectome {
+        &self.base_snapshot
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
