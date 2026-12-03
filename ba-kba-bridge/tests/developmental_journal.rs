@@ -6,9 +6,7 @@ use ba_core::developmental_memory::{
     DevelopmentalEpisode, DevelopmentalIdentityManifest, DevelopmentalPillar,
     DevelopmentalPillarReference, PillarMaturity,
 };
-use ba_kba_resource_bridge::{
-    record_developmental_episode, DevelopmentalJournalError,
-};
+use ba_kba_resource_bridge::{record_developmental_episode, DevelopmentalJournalError};
 use kba_cognitive_runtime::{
     DecisionJournal, ExecutionLedger, JournalEventInput, JournalEventKind,
 };
@@ -136,9 +134,7 @@ fn episode_is_recorded_only_after_persisted_accepted_shadow_source_and_integrity
         })
         .collect::<Vec<_>>();
     for batch in source_events.chunks(25) {
-        journal
-            .append_batch(&mut ledger, batch.to_vec())
-            .unwrap();
+        journal.append_batch(&mut ledger, batch.to_vec()).unwrap();
     }
     journal
         .append(
@@ -147,7 +143,10 @@ fn episode_is_recorded_only_after_persisted_accepted_shadow_source_and_integrity
                 subject_id: "shadow-cycle-accepted-001".to_owned(),
                 correlation_id: Some("shadow-cycle-accepted-001".to_owned()),
                 kind: JournalEventKind::AdaptationAccepted,
-                details: BTreeMap::from([("reason".to_owned(), "shadow_candidate_accepted".to_owned())]),
+                details: BTreeMap::from([(
+                    "reason".to_owned(),
+                    "shadow_candidate_accepted".to_owned(),
+                )]),
             },
         )
         .unwrap();
@@ -159,9 +158,18 @@ fn episode_is_recorded_only_after_persisted_accepted_shadow_source_and_integrity
                 correlation_id: Some("shadow-cycle-accepted-001".to_owned()),
                 kind: JournalEventKind::AdaptationEvaluated,
                 details: BTreeMap::from([
-                    ("record_type".to_owned(), "integrated_adaptive_cycle".to_owned()),
-                    ("source_kind".to_owned(), "live_linux_shadow_report".to_owned()),
-                    ("shadow_cycle_id".to_owned(), "shadow-cycle-accepted-001".to_owned()),
+                    (
+                        "record_type".to_owned(),
+                        "integrated_adaptive_cycle".to_owned(),
+                    ),
+                    (
+                        "source_kind".to_owned(),
+                        "live_linux_shadow_report".to_owned(),
+                    ),
+                    (
+                        "shadow_cycle_id".to_owned(),
+                        "shadow-cycle-accepted-001".to_owned(),
+                    ),
                     ("dt_ns".to_owned(), "1000000".to_owned()),
                     ("component_executor_invoked".to_owned(), "false".to_owned()),
                     ("host_resource_mutations".to_owned(), "none".to_owned()),
@@ -170,13 +178,8 @@ fn episode_is_recorded_only_after_persisted_accepted_shadow_source_and_integrity
         )
         .unwrap();
 
-    let receipt = record_developmental_episode(
-        &mut ledger,
-        &journal,
-        &identity(),
-        &episode(),
-    )
-    .unwrap();
+    let receipt =
+        record_developmental_episode(&mut ledger, &journal, &identity(), &episode()).unwrap();
 
     assert_eq!(receipt.episode_id, "developmental-episode-001");
     assert!(receipt.integrated_cycle_sequence > 100);
@@ -204,7 +207,10 @@ fn episode_is_recorded_only_after_persisted_accepted_shadow_source_and_integrity
         Some(&"developmental_episode_recorded".to_owned())
     );
     assert_eq!(
-        recorded.events[1].payload.details.get("active_phenotype_promoted"),
+        recorded.events[1]
+            .payload
+            .details
+            .get("active_phenotype_promoted"),
         Some(&"false".to_owned())
     );
 
@@ -240,7 +246,10 @@ fn duplicate_episode_id_is_rejected_without_appending_a_second_batch() {
                 correlation_id: Some("shadow-cycle-accepted-001".to_owned()),
                 kind: JournalEventKind::IntegratedAdaptiveCycleEvaluated,
                 details: BTreeMap::from([
-                    ("source_kind".to_owned(), "live_linux_shadow_report".to_owned()),
+                    (
+                        "source_kind".to_owned(),
+                        "live_linux_shadow_report".to_owned(),
+                    ),
                     ("dt_ns".to_owned(), "1000000".to_owned()),
                 ]),
             },
@@ -301,12 +310,7 @@ fn episode_without_an_accepted_shadow_source_is_not_persisted() {
     let mut ledger = ExecutionLedger::open(directory.database()).unwrap();
     let journal = DecisionJournal;
 
-    let result = record_developmental_episode(
-        &mut ledger,
-        &journal,
-        &identity(),
-        &episode(),
-    );
+    let result = record_developmental_episode(&mut ledger, &journal, &identity(), &episode());
 
     assert_eq!(
         result,

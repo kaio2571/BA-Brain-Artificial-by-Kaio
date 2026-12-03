@@ -7,13 +7,13 @@
 //! is reduced; CPU/GPU/NPU values are never inferred from memory measurements.
 
 use ba_core::allostatic_resource_feedback::AllostaticResourceState;
-use ba_core::developmental_memory::{
-    DevelopmentalEpisode, DevelopmentalIdentityManifest, DevelopmentalPillar,
-};
 use ba_core::cgroup_memory_budget::{
     advisory_cgroup_memory_budget_with_temporal_sequence, CgroupBudgetFreshnessPolicy,
     CgroupBudgetTemporalAssessment, CgroupBudgetUnavailableReason, CgroupCurrentState,
     CgroupLimitHeadroom, CgroupMemoryBudget,
+};
+use ba_core::developmental_memory::{
+    DevelopmentalEpisode, DevelopmentalIdentityManifest, DevelopmentalPillar,
 };
 use ba_core::hardware_telemetry::{MetricKind, MetricScope};
 use ba_core::metabolic_model::{
@@ -789,15 +789,30 @@ pub fn record_developmental_episode(
                 && event.payload.kind == JournalEventKind::AdaptationEvaluated
                 && event.payload.details.get("record_type").map(String::as_str)
                     == Some("integrated_adaptive_cycle")
-                && event.payload.details.get("shadow_cycle_id").map(String::as_str)
+                && event
+                    .payload
+                    .details
+                    .get("shadow_cycle_id")
+                    .map(String::as_str)
                     == Some(episode.source_shadow_cycle_id.as_str())
                 && event.payload.details.get("source_kind").map(String::as_str)
                     == Some("live_linux_shadow_report")
-                && event.payload.details.get("component_executor_invoked").map(String::as_str)
+                && event
+                    .payload
+                    .details
+                    .get("component_executor_invoked")
+                    .map(String::as_str)
                     == Some("false")
-                && event.payload.details.get("host_resource_mutations").map(String::as_str)
+                && event
+                    .payload
+                    .details
+                    .get("host_resource_mutations")
+                    .map(String::as_str)
                     == Some("none")
-                && event.payload.details.get("dt_ns")
+                && event
+                    .payload
+                    .details
+                    .get("dt_ns")
                     .and_then(|value| value.parse::<u128>().ok())
                     .map_or(false, |dt_ns| dt_ns > 0)
             {
@@ -841,7 +856,10 @@ pub fn record_developmental_episode(
 
     let evaluation = episode.connectome_evaluation;
     let mut candidate_details = std::collections::BTreeMap::new();
-    candidate_details.insert("record_type".to_owned(), "connectome_candidate_evaluated".to_owned());
+    candidate_details.insert(
+        "record_type".to_owned(),
+        "connectome_candidate_evaluated".to_owned(),
+    );
     candidate_details.insert("episode_id".to_owned(), episode.episode_id.clone());
     candidate_details.insert("identity_id".to_owned(), episode.identity_id.clone());
     candidate_details.insert(
@@ -910,7 +928,10 @@ pub fn record_developmental_episode(
     );
 
     let mut episode_details = candidate_details.clone();
-    episode_details.insert("record_type".to_owned(), "developmental_episode_recorded".to_owned());
+    episode_details.insert(
+        "record_type".to_owned(),
+        "developmental_episode_recorded".to_owned(),
+    );
     episode_details.insert(
         "adaptive_cycle_tick".to_owned(),
         episode.adaptive_cycle_tick.to_string(),
@@ -927,10 +948,7 @@ pub fn record_developmental_episode(
         "phenotype_snapshot_candidate".to_owned(),
         episode.phenotype_snapshot_candidate.clone(),
     );
-    episode_details.insert(
-        "active_phenotype_promoted".to_owned(),
-        "false".to_owned(),
-    );
+    episode_details.insert("active_phenotype_promoted".to_owned(), "false".to_owned());
     episode_details.insert("hereditary_state_mutated".to_owned(), "false".to_owned());
 
     for pillar in [
@@ -938,11 +956,14 @@ pub fn record_developmental_episode(
         DevelopmentalPillar::NeuralStem,
         DevelopmentalPillar::Backbone,
     ] {
-        let reference = identity
-            .pillar(pillar)
-            .ok_or_else(|| DevelopmentalJournalError::InvalidIdentity(format!("missing pillar {pillar:?}")))?;
+        let reference = identity.pillar(pillar).ok_or_else(|| {
+            DevelopmentalJournalError::InvalidIdentity(format!("missing pillar {pillar:?}"))
+        })?;
         let prefix = format!("pillar_{:?}", pillar).to_lowercase();
-        episode_details.insert(format!("{prefix}_maturity"), format!("{:?}", reference.maturity).to_lowercase());
+        episode_details.insert(
+            format!("{prefix}_maturity"),
+            format!("{:?}", reference.maturity).to_lowercase(),
+        );
         episode_details.insert(format!("{prefix}_revision"), reference.revision.clone());
         episode_details.insert(format!("{prefix}_source_ref"), reference.source_ref.clone());
         if let Some(digest) = &reference.content_sha256 {

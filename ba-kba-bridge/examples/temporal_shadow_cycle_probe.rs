@@ -33,11 +33,11 @@ fn main() -> Result<(), String> {
     use ba_core::integrated_adaptive_loop::{
         AdaptivePhenotype, IntegratedAdaptiveLoop, RegionalAdaptivePolicy,
     };
-    use ba_core::signal_ecology::{SignalEcology, SignalReceptor, SignalRegion};
     use ba_core::linux_clock::{boottime_reference, LinuxActiveClock};
     use ba_core::linux_proc_telemetry::LinuxProcTelemetryProvider;
     use ba_core::linux_process_memory_telemetry::LinuxProcessMemoryTelemetryProvider;
     use ba_core::metabolic_model::MetabolicBudgetPolicy;
+    use ba_core::signal_ecology::{SignalEcology, SignalReceptor, SignalRegion};
     use ba_core::temporal_adaptive_cycle::{
         CpuBudgetRequirement, MemoryBudgetRequirement, TemporalAdaptiveCycle,
         TemporalAdaptiveCyclePolicy, TemporalAdaptiveCycleProviderInput,
@@ -569,10 +569,19 @@ fn main() -> Result<(), String> {
             .as_ref()
             .ok_or_else(|| "integrated adaptive cycle omitted temporal evidence".to_owned())?;
         let mut details = BTreeMap::new();
-        details.insert("record_type".to_owned(), "integrated_adaptive_cycle".to_owned());
-        details.insert("source_kind".to_owned(), "live_linux_shadow_report".to_owned());
+        details.insert(
+            "record_type".to_owned(),
+            "integrated_adaptive_cycle".to_owned(),
+        );
+        details.insert(
+            "source_kind".to_owned(),
+            "live_linux_shadow_report".to_owned(),
+        );
         details.insert("shadow_cycle_id".to_owned(), cycle_id.clone());
-        details.insert("resource_state".to_owned(), format!("{:?}", integrated_report.resource_state));
+        details.insert(
+            "resource_state".to_owned(),
+            format!("{:?}", integrated_report.resource_state),
+        );
         details.insert(
             "effective_adaptation_rate_scale".to_owned(),
             integrated_report.adaptation_rate_scale.to_string(),
@@ -581,8 +590,14 @@ fn main() -> Result<(), String> {
             "resource_pressure_signal_proxy".to_owned(),
             resource_pressure_signal.to_string(),
         );
-        details.insert("active_clock_domain".to_owned(), temporal.clock_domain.encoded());
-        details.insert("active_clock_ticks_ns".to_owned(), temporal.clock_ticks_ns.to_string());
+        details.insert(
+            "active_clock_domain".to_owned(),
+            temporal.clock_domain.encoded(),
+        );
+        details.insert(
+            "active_clock_ticks_ns".to_owned(),
+            temporal.clock_ticks_ns.to_string(),
+        );
         details.insert("dt_ns".to_owned(), temporal.dt_ns.to_string());
         details.insert(
             "homeostasis_state_before".to_owned(),
@@ -616,7 +631,10 @@ fn main() -> Result<(), String> {
         details.insert("component_executor_invoked".to_owned(), "false".to_owned());
         details.insert("active_phenotype_promoted".to_owned(), "false".to_owned());
         details.insert("hereditary_state_mutated".to_owned(), "false".to_owned());
-        details.insert("structural_connectome_rewiring".to_owned(), "false".to_owned());
+        details.insert(
+            "structural_connectome_rewiring".to_owned(),
+            "false".to_owned(),
+        );
 
         let integrated_event = journal
             .append(
@@ -632,9 +650,18 @@ fn main() -> Result<(), String> {
         integrated_journal_sequence = Some(integrated_event.sequence);
 
         println!("integrated_cycle_recorded=true");
-        println!("integrated_cycle_resource_state={:?}", integrated_report.resource_state);
-        println!("integrated_cycle_rate_scale={}", integrated_report.adaptation_rate_scale);
-        println!("integrated_cycle_pressure_signal_proxy={}", resource_pressure_signal);
+        println!(
+            "integrated_cycle_resource_state={:?}",
+            integrated_report.resource_state
+        );
+        println!(
+            "integrated_cycle_rate_scale={}",
+            integrated_report.adaptation_rate_scale
+        );
+        println!(
+            "integrated_cycle_pressure_signal_proxy={}",
+            resource_pressure_signal
+        );
         println!("integrated_cycle_dt_ns={}", temporal.dt_ns);
         println!(
             "integrated_allostatic_target_change={}",
@@ -673,7 +700,10 @@ fn main() -> Result<(), String> {
         shadow.journal_last_sequence
     );
     println!("shadow_journal_integrity=verified");
-    println!("integrated_journal_sequence={:?}", integrated_journal_sequence);
+    println!(
+        "integrated_journal_sequence={:?}",
+        integrated_journal_sequence
+    );
     println!("shadow_adaptation_applied=false");
     println!("execution_ledger_intent_created=false");
     println!("component_executor_invoked=false");

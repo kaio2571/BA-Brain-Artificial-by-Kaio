@@ -8,13 +8,13 @@
 //! SQLite Journal. No active phenotype, lineage, runtime component or host
 //! resource setting is modified.
 
-use ba_core::allostasis::{AllostaticRegion, AllostasisSystem};
+use ba_core::allostasis::{AllostasisSystem, AllostaticRegion};
 use ba_core::connectome::{
     Connectome, ConnectomeCase, ConnectomeNode, ConnectomeNodeRole, PlasticityPolicy, Synapse,
 };
 use ba_core::developmental_memory::{
-    DevelopmentalEpisode, DevelopmentalIdentityManifest, DevelopmentalMemory,
-    DevelopmentalPillar, DevelopmentalPillarReference, PillarMaturity,
+    DevelopmentalEpisode, DevelopmentalIdentityManifest, DevelopmentalMemory, DevelopmentalPillar,
+    DevelopmentalPillarReference, PillarMaturity,
 };
 use ba_core::homeostasis::{HomeostasisSystem, HomeostaticRegion};
 use ba_core::integrated_adaptive_loop::{
@@ -175,10 +175,7 @@ fn build_identity() -> DevelopmentalIdentityManifest {
     }
 }
 
-fn run(
-    journal_directory: &Path,
-    source_shadow_cycle_id: &str,
-) -> Result<(), Box<dyn Error>> {
+fn run(journal_directory: &Path, source_shadow_cycle_id: &str) -> Result<(), Box<dyn Error>> {
     let metadata = fs::symlink_metadata(journal_directory)?;
     if !metadata.file_type().is_dir() || metadata.file_type().is_symlink() {
         return Err(std::io::Error::new(
@@ -250,13 +247,9 @@ fn run(
         minimum_mean_error_improvement: 0.001,
         maximum_worst_case_regression: 0.02,
     };
-    let candidate = connectome.propose_weight_plasticity(
-        &training,
-        &validation,
-        plasticity_policy,
-    )?;
-    let evaluation =
-        connectome.evaluate_candidate(&candidate, &validation, plasticity_policy)?;
+    let candidate =
+        connectome.propose_weight_plasticity(&training, &validation, plasticity_policy)?;
+    let evaluation = connectome.evaluate_candidate(&candidate, &validation, plasticity_policy)?;
 
     // Front B: bind NeuralDNA/NeuralStem/BACKBONE as spec-only references.
     // Recording an accepted candidate does not change the active snapshot.
@@ -273,12 +266,7 @@ fn run(
     };
     memory.append_episode(episode.clone())?;
 
-    let receipt = record_developmental_episode(
-        &mut ledger,
-        &journal,
-        &identity,
-        &episode,
-    )?;
+    let receipt = record_developmental_episode(&mut ledger, &journal, &identity, &episode)?;
     ledger.verify_integrity()?;
 
     println!("=== BA three-front integration validation ===");
@@ -295,13 +283,31 @@ fn run(
     println!("signal_mass_final={}", organism.signals.total_mass());
     println!("signal_mass_residual={mass_residual}");
     println!("connectome_base_revision={}", evaluation.base_revision);
-    println!("connectome_candidate_revision={}", evaluation.candidate_revision);
+    println!(
+        "connectome_candidate_revision={}",
+        evaluation.candidate_revision
+    );
     println!("connectome_decision={:?}", evaluation.decision);
-    println!("connectome_baseline_mean_error={}", evaluation.baseline.mean_squared_error);
-    println!("connectome_candidate_mean_error={}", evaluation.validation.mean_squared_error);
-    println!("connectome_worst_case_regression={}", evaluation.worst_case_regression);
-    println!("developmental_episodes_in_memory={}", memory.episodes().len());
-    println!("active_phenotype_snapshot={}", memory.active_phenotype_snapshot_ref());
+    println!(
+        "connectome_baseline_mean_error={}",
+        evaluation.baseline.mean_squared_error
+    );
+    println!(
+        "connectome_candidate_mean_error={}",
+        evaluation.validation.mean_squared_error
+    );
+    println!(
+        "connectome_worst_case_regression={}",
+        evaluation.worst_case_regression
+    );
+    println!(
+        "developmental_episodes_in_memory={}",
+        memory.episodes().len()
+    );
+    println!(
+        "active_phenotype_snapshot={}",
+        memory.active_phenotype_snapshot_ref()
+    );
     println!("active_phenotype_promoted=false");
     println!("neural_dna_neural_stem_backbone_maturity=specification_only");
     println!("hereditary_state_mutated=false");
