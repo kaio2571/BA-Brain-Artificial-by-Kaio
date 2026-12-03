@@ -336,7 +336,7 @@ A PR de implementação adiciona ao K.BA schema v3 (migração v1/v2→v3) um Ar
 
 ## P2 em curso — Bridge tipado do estado do organismo
 
-A próxima fatia conecta o Archive ao domínio real da BA sem dependência BA Core → K.BA: snapshots separados de identidade, DevelopmentalMemory, Connectome ativo/candidato e fenótipos; manifesto composto publicado por último; proveniência Journal validada antes da persistência. O manifesto deixa ausentes (null) body topology, ambiente, metabolismo e temporal evidence até seus DTOs serem implementados. Restore read-only e reconciliação permanecem P3. A branch `feat/ba-organism-state-bridge-v0.1` está aguardando CI.
+A próxima fatia conecta o Archive ao domínio real da BA sem dependência BA Core → K.BA: snapshots separados de identidade, DevelopmentalMemory, Connectome ativo/candidato e fenótipos; manifesto composto publicado por último; proveniência Journal validada antes da persistência. O manifesto deixa ausentes (null) body topology, ambiente, metabolismo e temporal evidence até seus DTOs serem implementados. Restore read-only e reconciliação permanecem P3. A branch `feat/ba-organism-state-bridge-v0.1` passou CI no commit de código `76d8e4f` e aguarda revisão/merge.
 
 
 **Fronteira de segurança:** o adaptador P2 é interno à persistência BA Core ↔ K.BA. O Browser–Repository Bridge Protocol v0 permanece read-only (ADR-0003); não há escrita/execução externa. AIVP independente e runner confiável ainda não estão integrados.
