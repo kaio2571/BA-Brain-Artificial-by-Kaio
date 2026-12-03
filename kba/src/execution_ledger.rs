@@ -3,9 +3,11 @@
 
 //! Durable execution intent and receipt ledger.
 //!
-//! The ledger stores operational metadata only. It deliberately rejects prompt,
-//! input, output, document, credential and free-form content fields. A process
-//! restart never replays an interrupted operation: it marks it for reconciliation.
+//! Operational intents and receipts remain metadata-only and reject prompt,
+//! input, output, document, credential and free-form content fields. A separate,
+//! bounded archive stores opaque versioned domain snapshots supplied by trusted
+//! adapters; the Ledger verifies bytes and hashes but does not interpret payloads.
+//! A process restart never replays an interrupted operation: it marks it for reconciliation.
 
 use fs2::FileExt;
 use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
