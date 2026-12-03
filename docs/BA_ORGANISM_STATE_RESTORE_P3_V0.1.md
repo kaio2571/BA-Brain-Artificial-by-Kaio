@@ -49,3 +49,10 @@ O resultado é um valor detached `RestoredOrganismState`. A função não grava 
 ## Fronteiras normativas
 
 A restauração é uma API interna do Bridge BA Core ↔ K.BA. Não cria endpoints de escrita/execução no Browser–Repository Bridge Protocol v0; ADR-0003 permanece read-only. Nenhum snapshot concede permissão. AIVP independente, runner atestado, assinatura de evidências e Completion Gate continuam fora deste incremento.
+
+
+## Nota de integração ponta a ponta
+
+O probe `developmental_validation_probe` agora grava a captura P2 no mesmo Execution Ledger em que está registrado o Shadow aceito e o ciclo integrado. Após `drop(ledger)` e reopen, o probe chama `restore_organism_state` pelo snapshot ID do manifesto e compara semanticamente identity, DevelopmentalMemory, Connectome ativo, Connectome candidate e fenótipos. O Shadow cycle ID é o mesmo usado na origem do episódio. A série baseline/pressão/recuperação continua fixture desenvolvimental controlada e não é apresentada como telemetria física.
+
+Esse teste prova a continuidade de armazenamento e restauração para o escopo P2 capturado; crash injection, AIVP independente e restauração dos domínios ausentes continuam fora de P3.
