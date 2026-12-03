@@ -154,12 +154,9 @@ fn decode_checkpoint(
             samples.push_back(EnvironmentalSeriesSample {
                 sampled_at: SampleTime {
                     clock_domain: sample.clock_domain,
-                    monotonic_ticks: sample
-                        .monotonic_ticks_ns
-                        .parse()
-                        .map_err(|_| EnvironmentalSeriesArchiveError::InvalidInteger(
-                            "monotonic_ticks_ns",
-                        ))?,
+                    monotonic_ticks: sample.monotonic_ticks_ns.parse().map_err(|_| {
+                        EnvironmentalSeriesArchiveError::InvalidInteger("monotonic_ticks_ns")
+                    })?,
                     resolution_ns: sample.resolution_ns,
                     sequence: sample.sequence,
                 },
@@ -169,12 +166,9 @@ fn decode_checkpoint(
                 confidence: sample.confidence,
                 freshness_limit_ms: sample.freshness_limit_ms,
                 estimation_method: sample.estimation_method,
-                temporal_age_ns: sample
-                    .temporal_age_ns
-                    .parse()
-                    .map_err(|_| EnvironmentalSeriesArchiveError::InvalidInteger(
-                        "temporal_age_ns",
-                    ))?,
+                temporal_age_ns: sample.temporal_age_ns.parse().map_err(|_| {
+                    EnvironmentalSeriesArchiveError::InvalidInteger("temporal_age_ns")
+                })?,
             });
         }
         streams.push(EnvironmentalSeriesStream {
@@ -515,12 +509,15 @@ mod tests {
         )
         .unwrap();
         assert!(!receipt.already_present);
-        let restored =
-            restore_environmental_series(&ledger, "environment-snapshot-001").unwrap();
+        let restored = restore_environmental_series(&ledger, "environment-snapshot-001").unwrap();
         assert_eq!(restored, original);
         assert!(restored.trends().is_empty());
         assert_eq!(
-            DecisionJournal.list_page(&ledger, 0, 100).unwrap().events.len(),
+            DecisionJournal
+                .list_page(&ledger, 0, 100)
+                .unwrap()
+                .events
+                .len(),
             1
         );
         ledger.verify_integrity().unwrap();
