@@ -4,7 +4,7 @@ Copyright (C) 2026 K410Sh4
 SPDX-License-Identifier: GPL-3.0-only
 
 **Data:** 2026-12-03  
-**Baseline de código:** `main` em `392b425307ce0591e53f4d6d63792597405ebec6` (após PRs #18–#20 e correção de validação PR #23).  
+**Natureza deste documento:** registro histórico da evidência de continuidade no SHA `392b425307ce0591e53f4d6d63792597405ebec6`. Não é fonte do estado atual; consulte [BA_IMPLEMENTATION_STATUS.md](BA_IMPLEMENTATION_STATUS.md), cujo snapshot auditado atual é `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`.  
 **Objetivo:** fechar a continuidade desenvolvimental entre estado persistido, restauração semântica, histórico ambiental e reconciliação operacional.
 
 ## 1. Entregas integradas
@@ -155,7 +155,7 @@ A estimativa percentual permanece uma avaliação técnica, não uma soma de mó
 
 Os HEADs exatos pré-merge das quatro PRs passaram K.BA, BA Core/Bridge e License Policy, nos toolchains que os workflows configuram. A CI pós-merge do baseline `cd2d09a` também passou nos workflows Bridge (`47110865960`), BA Core (`47110865989`) e License Policy (`47110866101`).
 
-A PR #29 está integrada na main (`aaf29912285674ed8a39d487e3ecc67908ccfbe3`). O HEAD pré-merge `79dbf15fe51d9d3633f8b08f80d9565b9f3640e6` passou K.BA Rust 1.75/stable, BA Core, Bridge/Clippy/testes, `--help` release, shell syntax, safety contracts e License Policy (Bridge `47112634078`, K.BA `47112634191`, License `47112634053`). A validação física de série ambiental sequencial ainda está **pendente**; executar `bash scripts/ba_environmental_series_zyphon.sh` no Zyphon e preservar o log completo em `~/Downloads`. O roteiro e os critérios estão em [BA EnvironmentalSeries — validação sequencial no Zyphon v0.1](BA_ENVIRONMENTAL_SERIES_ZYPHON_V0.1.md).
+A PR #29 está integrada no SHA `aaf29912285674ed8a39d487e3ecc67908ccfbe3`; a PR #31 integrou a correção do runner no SHA `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`. O CI inclui validação de sintaxe/help, não coleta física. A validação sequencial EnvironmentalSeries continua **NOT RUN** no SHA atual. Executar o runner somente após o gate de software e a pré-checagem local; preservar o log completo em `~/Downloads`. O roteiro está em [BA EnvironmentalSeries — validação sequencial no Zyphon v0.1](BA_ENVIRONMENTAL_SERIES_ZYPHON_V0.1.md).
 
 **Critério de conclusão do escopo 45%:** CI do probe aprovada no SHA exato; ensaio multi-amostra no Zyphon com ao menos uma tendência temporal qualificada; Archive/Journal íntegros; restore idêntico; nenhuma intent de execução, chamada ao executor ou mutação de recursos do host. Até esses itens serem comprovados, o avanço de software está integrado, mas o marco global 45% não deve ser registrado como fechado.
 
