@@ -11,25 +11,36 @@ Esta seção é a fonte operacional do estado integrado. As seções numeradas s
 
 ### Linha principal e integrações confirmadas
 
-- Base da `main` após o merge da PR #9: `2429018c3d221a15ad28798b180ecd94d1fa48cc`.
+- Base da `main` após o merge da PR #10: `da3bee6be14eed954daf8fc0cb1149d414ae7b65`.
 - PR #2 — BA Core / Phase 5.3: merged.
 - PR #3 — K.BA Runtime 0.5: merged.
 - PR #4 — Bridge tipado BA Core ↔ K.BA: merged.
 - PR #5 — Gate C Runner 0.1 e suíte de validação: merged, merge commit `9668040d5440e56af63c35c06161fe7676fb2cda`.
 - PR #6 — K.BA Execution Ledger 0.1: merged, merge commit `489311318032904a9a9150bd7ff2b41206e2e154`.
 - PR #9 — K.BA Execution Ledger 0.2: merged, merge commit `2429018c3d221a15ad28798b180ecd94d1fa48cc`.
-- PR #7 contém esta consolidação documental; PR #8 foi fechada sem merge.
+- PR #10 — K.BA Adaptive Middleware v0.1: merged, merge commit `da3bee6be14eed954daf8fc0cb1149d414ae7b65`.
+- PR #7 contém a consolidação documental anterior; PR #8 foi fechada sem merge. A PR #1 de proveniência continua separada e ainda não altera a baseline de código.
 
-### Candidata de middleware adaptativo — PR #10 (não integrada)
+### K.BA Adaptive Middleware v0.1 — PR #10 integrada
 
-- PR #10: [feat(kba): integrate governed adaptive middleware v0.1](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/10), Draft, base `main` SHA `291f22d68148bc0a096ca3907da2a63af3957e7f`.
-- Branch: `feat/adaptive-middleware-governed-v0.1`. Este trabalho não está disponível na `main` até revisão e merge autorizados.
+- PR #10: [feat(kba): integrate governed adaptive middleware v0.1](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/10), merged.
+- Branch original: `feat/adaptive-middleware-governed-v0.1`; HEAD auditado `868b94e96308496ccbb24aa7b425ecaca79367ba`.
 - Guardian v0.1: avaliação determinística Permit/Deny/RequireHuman; limites de recursos/duração; allow/deny rules; mutações exigem referências Fresh e uma `EvidenceAuthority` injetada; `Guardian::new` sem autoridade falha fechada para mutações; irreversíveis são negadas e privilegiadas exigem aprovação humana.
 - Journal v0.1: domínio append-only separado do Execution Ledger no mesmo SQLite privado/lock; sequência e hash-chain próprias; paginação e verificação de integridade; migração de schema v1→v2.
-- Lease Lifecycle v0.1: IDs, TTL, renovação e cancelamento cooperativo. Cada lease finita fornece ao adapter um `ExecutionControl` próprio com deadline; o controle do chamador é propagado como pai sem ser cancelado pela expiração da lease. A renovação atualiza o deadline compartilhado. A expiração do manager continua lazy, e a reserva permanece contabilizada até o handle ser descartado, evitando sobrealocação se um adapter não cooperar.
+- Lease Lifecycle v0.1: IDs, TTL, renovação e cancelamento cooperativo. Cada lease finita fornece ao adapter um `ExecutionControl` próprio com deadline; o controle do chamador é propagado como pai sem ser cancelado pela expiração da lease. A renovação atualiza o deadline compartilhado. A expiração do manager continua lazy, e a reserva permanece contabilizada até o handle ser descartado.
 - Integração: `CognitiveRuntime::execute_governed_with_ledger` registra proposta/decisão, bloqueia deny/require-human antes do adapter, executa com leases TTL, registra concessão/liberação e persiste receipt no Ledger.
-- Limites: PR introduz o contrato `EvidenceAuthority`, mas não inclui verificador criptográfico de produção nem gestão de chaves; testes usam fixture. Aprovação humana ainda não tem fluxo de UI; leases são process-local e lógicas, sem enforcement físico; Host JSONL continua read-only; nenhuma coleta de sensor ou escrita em cgroup/kernel/firmware/hardware.
-- Validação automatizada no HEAD `337c9e3b62b0234c973da8d418ef66b3f82d3189`: K.BA Rust 1.75, K.BA Rust stable, cliente Python, Bridge BA Core↔K.BA Rust 1.75 e License Policy — **todos success** (runs `46982308024`, `46982308044`, `46982307987`). Esta é CI de software no snapshot da PR, não validação física. Validação no Zyphon: **NOT RUN / não aplicável** porque a PR não altera enforcement físico.
+- Validação automatizada no HEAD `868b94e96308496ccbb24aa7b425ecaca79367ba`: Rust 1.75/stable, cliente Python, Bridge e License Policy — **todos success** conforme execução da PR #10. Esta é CI de software, não validação física. Validação no Zyphon: **NOT RUN / não aplicável**, pois a PR não alterou enforcement físico.
+- Limites mantidos: não há verificador criptográfico de produção/gestão de chaves, UI de aprovação humana, persistência de leases ou enforcement físico; Host JSONL continua read-only.
+
+### Candidata seguinte — Adaptive Evidence & Approval + Shadow Mode v0.1
+
+- Branch: `feat/phase-5-7-governed-shadow-cycle-v0.1`, baseada na baseline `da3bee6be14eed954daf8fc0cb1149d414ae7b65`.
+- Objetivo: conectar um relatório real `TemporalAdaptiveCycleProviderReport` da BA Core ao Bridge, Guardian e Journal sem executar adaptadores ou aplicar mudanças de recursos.
+- Escopo da candidata: pisos de risco por tipo de ação e componente selecionado; contratos tipados para evidência e aprovação com escopo/política/validade; append atômico de lotes no Journal; preservação de ExecutionReport quando a gravação de auditoria pós-execução falhar; avaliação shadow com evidência sequenciada, CPU/RAM exigidos pela política e cgroup fresco.
+- Gate Shadow: seis evidências críticas de admissão (CPU utilization, RAM used/capacity e cgroup current/hard/soft) exigidas exatamente uma vez, por provider/escopo/device, com frescor e sequência qualificados. Telemetria complementar (swap/PSI/RSS/storage) permanece no relatório sem ser promovida a evidência fresca.
+- Entrada operacional: exemplo `ba-kba-bridge/examples/temporal_shadow_cycle_probe.rs` reutiliza providers Linux procfs/cgroup read-only, exige 18 parâmetros de política e grava apenas os eventos Shadow em Journal SQLite dentro de diretório privado 0700. Não chama executor, não cria Execution Ledger intent e não aplica alterações do sistema.
+- Estado: implementação em branch, CI aprovada no HEAD `2450668b874a4333e8c8c47ad1284112cf807832`; fixtures paralelos do Journal agora criam diretórios temporários exclusivos com contador atômico e criação exclusiva. Validação física no Zyphon ainda não realizada. PR #11 permanece Draft e não foi integrada à `main`.
+- Limites: EvidenceAuthority e HumanApprovalAuthority permanecem interfaces injetáveis; não há implementação criptográfica concreta, gestão de chaves ou UI de aprovação. Journal e Ledger continuam transações separadas; o batch do Journal só garante atomicidade dentro do próprio domínio. Eventos de renovação/expiração/cancelamento de leases e recuperação persistente continuam pendentes. Shadow Mode não executa adaptação nem prova benefício causal.
 
 ### K.BA Execution Ledger 0.2 — Host JSONL e cliente Python
 

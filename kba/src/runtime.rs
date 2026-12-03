@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use crate::{
-    ActionProposal, AdaptiveCognitiveNetwork, CognitiveRequest, DecisionJournal, ExecutionControl,
-    ExecutionControlError, ExecutionIntent, ExecutionLeaseManager, ExecutionLedger,
-    ExecutionLedgerError, ExecutionReceipt, ExecutorRegistry, Guardian, GuardianOutcome,
-    GuardianReason, JournalEventInput, JournalEventKind, LeaseError, PlannedComponent,
-    ReceiptOutcome, ResourceBudget, ResourceSnapshot,
+    ActionProposal, ActionRisk, AdaptiveCognitiveNetwork, CognitiveRequest, DecisionJournal,
+    ExecutionControl, ExecutionControlError, ExecutionIntent, ExecutionLeaseManager,
+    ExecutionLedger, ExecutionLedgerError, ExecutionReceipt, ExecutorRegistry, Guardian,
+    GuardianOutcome, GuardianReason, HumanApprovalAuthority, HumanApprovalReceipt,
+    JournalEventInput, JournalEventKind, LeaseError, PlannedComponent, ReceiptOutcome,
+    ResourceBudget, ResourceSnapshot,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -57,6 +58,9 @@ pub struct ExecutionReport {
     pub failures: Vec<ComponentFailure>,
     pub events: Vec<ExecutionEvent>,
     pub complete: bool,
+    /// Post-execution audit failures that did not erase the durable execution receipt.
+    #[serde(default)]
+    pub journal_warnings: Vec<String>,
 }
 
 /// Dependencies and policy for one governed runtime invocation.
@@ -93,6 +97,14 @@ pub enum RuntimeError {
     HumanApprovalRequired(GuardianReason),
     GovernanceMismatch,
     GovernanceJournal(String),
+    GovernanceJournalAfterExecution {
+        report: Box<ExecutionReport>,
+        journal_error: String,
+    },
+    GovernanceJournalFailure {
+        primary: Box<RuntimeError>,
+        journal_error: String,
+    },
 }
 
 impl Display for RuntimeError {
@@ -221,6 +233,20 @@ impl CognitiveRuntime {
         proposal: &ActionProposal,
         context: GovernedExecutionContext<'_>,
     ) -> Result<ExecutionReport, RuntimeError> {
+        self.execute_governed_with_approval(request, proposal, None, None, context)
+    }
+
+    /// Governed execution with an optional independently verified human approval.
+    /// The legacy entry point deliberately supplies no approval and therefore keeps
+    /// privileged actions blocked until a caller uses this explicit path.
+    pub fn execute_governed_with_approval(
+        &self,
+        request: &CognitiveRequest,
+        proposal: &ActionProposal,
+        approval: Option<&HumanApprovalReceipt>,
+        approval_authority: Option<&dyn HumanApprovalAuthority>,
+        context: GovernedExecutionContext<'_>,
+    ) -> Result<ExecutionReport, RuntimeError> {
         let GovernedExecutionContext {
             guardian,
             control,
@@ -261,19 +287,31 @@ impl CognitiveRuntime {
             "policy_version".to_owned(),
             guardian.policy().version.to_string(),
         );
-        journal
-            .append(
-                ledger,
-                JournalEventInput {
-                    subject_id: proposal.action_id.clone(),
-                    correlation_id: Some(request.request_id.clone()),
-                    kind: JournalEventKind::ActionProposed,
-                    details: proposal_details,
-                },
-            )
-            .map_err(|error| RuntimeError::GovernanceJournal(error.to_string()))?;
+        let component_risk_floor = plan
+            .selections
+            .iter()
+            .map(|selection| {
+                guardian
+                    .policy()
+                    .component_risk_floor(&selection.component_id.to_string())
+            })
+            .max()
+            .unwrap_or(ActionRisk::Privileged);
+        let decision = guardian.evaluate_with_approval_and_floor(
+            proposal,
+            component_risk_floor,
+            approval,
+            approval_authority,
+        );
 
-        let decision = guardian.evaluate(proposal);
+        proposal_details.insert(
+            "trusted_component_risk_floor".to_owned(),
+            format!("{:?}", component_risk_floor).to_lowercase(),
+        );
+        proposal_details.insert(
+            "effective_risk".to_owned(),
+            format!("{:?}", decision.effective_risk).to_lowercase(),
+        );
         let (journal_kind, terminal_error) = match decision.outcome {
             GuardianOutcome::Permit => (JournalEventKind::ActionPermitted, None),
             GuardianOutcome::Deny => (
@@ -299,16 +337,57 @@ impl CognitiveRuntime {
             "reason".to_owned(),
             format!("{:?}", decision.reason).to_lowercase(),
         );
-        journal
-            .append(
-                ledger,
-                JournalEventInput {
-                    subject_id: proposal.action_id.clone(),
-                    correlation_id: Some(request.request_id.clone()),
-                    kind: journal_kind,
-                    details: decision_details,
-                },
+        let mut journal_inputs = vec![
+            JournalEventInput {
+                subject_id: proposal.action_id.clone(),
+                correlation_id: Some(request.request_id.clone()),
+                kind: JournalEventKind::ActionProposed,
+                details: proposal_details,
+            },
+            JournalEventInput {
+                subject_id: proposal.action_id.clone(),
+                correlation_id: Some(request.request_id.clone()),
+                kind: journal_kind,
+                details: decision_details,
+            },
+        ];
+        if let Some(approval_id) = decision.approval_id.as_ref() {
+            journal_inputs.push(JournalEventInput {
+                subject_id: proposal.action_id.clone(),
+                correlation_id: Some(request.request_id.clone()),
+                kind: JournalEventKind::HumanApprovalVerified,
+                details: BTreeMap::from([
+                    ("approval_id".to_owned(), approval_id.clone()),
+                    ("policy_id".to_owned(), decision.policy_id.clone()),
+                    (
+                        "policy_version".to_owned(),
+                        decision.policy_version.to_string(),
+                    ),
+                ]),
+            });
+        } else if approval.is_some()
+            && matches!(
+                decision.reason,
+                GuardianReason::HumanApprovalAuthorityUnavailable
+                    | GuardianReason::HumanApprovalInvalid
+                    | GuardianReason::HumanApprovalScopeMismatch
+                    | GuardianReason::HumanApprovalNotYetValid
+                    | GuardianReason::HumanApprovalExpired
+                    | GuardianReason::HumanApprovalRevoked
             )
+        {
+            journal_inputs.push(JournalEventInput {
+                subject_id: proposal.action_id.clone(),
+                correlation_id: Some(request.request_id.clone()),
+                kind: JournalEventKind::HumanApprovalRejected,
+                details: BTreeMap::from([(
+                    "reason".to_owned(),
+                    format!("{:?}", decision.reason).to_lowercase(),
+                )]),
+            });
+        }
+        journal
+            .append_batch(ledger, journal_inputs)
             .map_err(|error| RuntimeError::GovernanceJournal(error.to_string()))?;
 
         if let Some(error) = terminal_error {
@@ -325,28 +404,54 @@ impl CognitiveRuntime {
             Some(journal),
         );
 
-        let mut result_details = BTreeMap::new();
-        result_details.insert(
-            "outcome".to_owned(),
-            if execution.is_ok() {
-                "execution_reported".to_owned()
-            } else {
-                "execution_error".to_owned()
-            },
-        );
-        journal
-            .append(
-                ledger,
-                JournalEventInput {
-                    subject_id: proposal.action_id.clone(),
-                    correlation_id: Some(request.request_id.clone()),
-                    kind: JournalEventKind::ExecutionObserved,
-                    details: result_details,
-                },
-            )
-            .map_err(|error| RuntimeError::GovernanceJournal(error.to_string()))?;
-
-        execution
+        match execution {
+            Ok(report) => {
+                let mut result_details = BTreeMap::new();
+                result_details.insert("outcome".to_owned(), "execution_reported".to_owned());
+                result_details.insert(
+                    "journal_warning_count".to_owned(),
+                    report.journal_warnings.len().to_string(),
+                );
+                match journal.append(
+                    ledger,
+                    JournalEventInput {
+                        subject_id: proposal.action_id.clone(),
+                        correlation_id: Some(request.request_id.clone()),
+                        kind: JournalEventKind::ExecutionObserved,
+                        details: result_details,
+                    },
+                ) {
+                    Ok(_) if report.journal_warnings.is_empty() => Ok(report),
+                    Ok(_) => Err(RuntimeError::GovernanceJournalAfterExecution {
+                        journal_error: report.journal_warnings.join("; "),
+                        report: Box::new(report),
+                    }),
+                    Err(error) => Err(RuntimeError::GovernanceJournalAfterExecution {
+                        report: Box::new(report),
+                        journal_error: error.to_string(),
+                    }),
+                }
+            }
+            Err(primary) => {
+                let mut result_details = BTreeMap::new();
+                result_details.insert("outcome".to_owned(), "execution_error".to_owned());
+                match journal.append(
+                    ledger,
+                    JournalEventInput {
+                        subject_id: proposal.action_id.clone(),
+                        correlation_id: Some(request.request_id.clone()),
+                        kind: JournalEventKind::ExecutionObserved,
+                        details: result_details,
+                    },
+                ) {
+                    Ok(_) => Err(primary),
+                    Err(error) => Err(RuntimeError::GovernanceJournalFailure {
+                        primary: Box::new(primary),
+                        journal_error: error.to_string(),
+                    }),
+                }
+            }
+        }
     }
 
     fn execute_with_ledger_ttl(
@@ -461,6 +566,7 @@ impl CognitiveRuntime {
         let mut outputs = Vec::new();
         let mut failures = Vec::new();
         let mut events = Vec::new();
+        let mut journal_warnings = Vec::new();
 
         for selection in &plan.selections {
             let component = self
@@ -547,17 +653,17 @@ impl CognitiveRuntime {
                     "component_id".to_owned(),
                     selection.component_id.to_string(),
                 );
-                journal
-                    .append(
-                        ledger,
-                        JournalEventInput {
-                            subject_id: request.request_id.clone(),
-                            correlation_id: Some(request.request_id.clone()),
-                            kind: JournalEventKind::LeaseReleased,
-                            details,
-                        },
-                    )
-                    .map_err(|error| RuntimeError::GovernanceJournal(error.to_string()))?;
+                if let Err(error) = journal.append(
+                    ledger,
+                    JournalEventInput {
+                        subject_id: request.request_id.clone(),
+                        correlation_id: Some(request.request_id.clone()),
+                        kind: JournalEventKind::LeaseReleased,
+                        details,
+                    },
+                ) {
+                    journal_warnings.push(format!("lease release event not recorded: {error}"));
+                }
             }
 
             if let Some(error) = control_error {
@@ -610,6 +716,7 @@ impl CognitiveRuntime {
             outputs,
             failures,
             events,
+            journal_warnings,
         })
     }
 }

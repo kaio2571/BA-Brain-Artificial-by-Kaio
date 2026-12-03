@@ -3,15 +3,16 @@
 Copyright (C) 2026 K410Sh4  
 SPDX-License-Identifier: GPL-3.0-only
 
-**Estado:** implementação candidata na PR #10; não integrada à `main` e ainda sujeita à CI/revisão do HEAD exato.  
-**Baseline da implementação:** `main` em `291f22d68148bc0a096ca3907da2a63af3957e7f`.  
+**Estado:** integrada à `main` pela PR #10.  
+**HEAD auditado antes do merge:** `868b94e96308496ccbb24aa7b425ecaca79367ba`.  
+**Merge commit:** `da3bee6be14eed954daf8fc0cb1149d414ae7b65`.  
 **Objetivo:** formar a primeira fronteira governada entre decisões do K.BA e o substrato adaptativo BA Core, sem confundir observação de hardware, reserva lógica e enforcement físico.
 
-**CI:** PR #10 no HEAD `337c9e3b62b0234c973da8d418ef66b3f82d3189` passou em K.BA Rust 1.75/stable, cliente Python, Bridge Rust 1.75 e License Policy. A evidência comprova somente os jobs de software executados; validação física no Zyphon não foi realizada e não é aplicável a esta alteração.
+**CI:** PR #10 no HEAD `868b94e96308496ccbb24aa7b425ecaca79367ba` passou em K.BA Rust 1.75/stable, cliente Python, Bridge Rust 1.75 e License Policy. A evidência comprova somente os jobs de software executados; validação física no Zyphon não foi realizada e não é aplicável a esta alteração.
 
 ## 1. Posição na arquitetura software+hardware
 
-Fluxo pretendido nesta geração:
+Fluxo integrado nesta geração:
 
 `BA Core / observações qualificadas → Bridge / ResourceSnapshot + ResourceBudget → K.BA Planner → Guardian → Lease Lifecycle → ComponentExecutor → Journal + Execution Ledger → avaliação externa`
 
@@ -23,7 +24,7 @@ O BA Core continua responsável por observar e qualificar o ambiente. O Bridge t
 
 ### Contratos
 - `ActionProposal`: action_id, action_kind, target_id, risco, vetor de recursos, duração e estado/referências de evidência.
-- `GuardianPolicy`: id/versão, risco máximo automático, limiar de aprovação humana, orçamento máximo, duração máxima e allowlist/denylist.
+- `GuardianPolicy`: id/versão, risco máximo automático, limiar de aprovação humana, orçamento máximo, duração máxima, allowlist/denylist e pisos de risco por tipo de ação.
 - `GuardianDecision`: `Permit`, `Deny` ou `RequireHuman`, com reason e identidade/versão da política.
 
 ### Política conservadora inicial
@@ -105,11 +106,11 @@ A aceitação requer rustfmt, Clippy `-D warnings`, testes completos em Rust 1.7
 
 ## 8. Próximas dependências
 
-1. Integrar uma autoridade de evidência que valide identidade/assinatura do verificador, snapshot, escopo e validade.
-2. Definir o fluxo explícito de aprovação humana, com identidade, validade, escopo e revogação; jamais converter uma aprovação ausente em Permit.
-3. Evoluir recuperação/retomada de leases com policy de restart e ligação segura ao Journal/Execution Ledger; nenhuma retomada automática de trabalho incerto.
-4. Conectar a saída do `TemporalAdaptiveCycle` do BA Core à proposta governada, preservando epoch, freshness e proveniência ponta a ponta.
-5. Executar primeiro em shadow mode, depois em um cenário reversível e limitado, com verificador independente, baseline e rollback.
+1. Integrar uma autoridade de evidência concreta que valide identidade/assinatura do verificador, snapshot, escopo, validade e revogação.
+2. Definir fluxo operacional de aprovação humana, com identidade, validade, escopo e revogação; jamais converter aprovação ausente em Permit.
+3. Evoluir recuperação/reconciliação de leases com política de restart e ligação segura ao Journal/Execution Ledger; nenhuma retomada automática de trabalho incerto.
+4. Conectar a saída do `TemporalAdaptiveCycle` do BA Core à proposta governada, preservando epoch, freshness e proveniência ponta a ponta. Esta é a próxima candidata de desenvolvimento.
+5. Executar primeiro em Shadow Mode, depois em cenário reversível e limitado, com verificador independente, baseline e rollback.
 6. Somente após evidência de benefício, expandir para gestão por classe de recursos e providers de CPU/GPU/storage; enforcement exige executor próprio, política explícita e validação física por plataforma.
 
 NeuralDNA, NeuralStem e BACKBONE permanecem linhas de desenvolvimento independentes e não são substituídos por Guardian, Journal, Execution Ledger ou memória cognitiva.

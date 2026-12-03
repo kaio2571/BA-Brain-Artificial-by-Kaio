@@ -10,9 +10,10 @@
 
 use crate::ResourceVector;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{Debug, Display, Formatter};
 use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -74,6 +75,10 @@ pub struct GuardianPolicy {
     /// Empty means no positive allowlist; denylist still applies.
     pub allowed_action_kinds: BTreeSet<String>,
     pub denied_action_kinds: BTreeSet<String>,
+    /// Trusted minimum risk for each known action kind. Unregistered kinds fail closed.
+    pub action_risk_floors: BTreeMap<String, ActionRisk>,
+    /// Trusted minimum risk by selected K.BA component ID. Missing IDs default to Privileged.
+    pub component_risk_floors: BTreeMap<String, ActionRisk>,
 }
 
 impl GuardianPolicy {
@@ -89,6 +94,14 @@ impl GuardianPolicy {
             maximum_duration_ms,
             allowed_action_kinds: BTreeSet::new(),
             denied_action_kinds: BTreeSet::new(),
+            action_risk_floors: BTreeMap::from([
+                ("cognitive_execution".to_owned(), ActionRisk::Reversible),
+                (
+                    "ba_temporal_shadow_evaluation".to_owned(),
+                    ActionRisk::Observational,
+                ),
+            ]),
+            component_risk_floors: BTreeMap::new(),
         }
     }
 
@@ -106,7 +119,12 @@ impl GuardianPolicy {
             .allowed_action_kinds
             .iter()
             .chain(self.denied_action_kinds.iter())
+            .chain(self.action_risk_floors.keys())
             .any(|kind| !valid_identifier(kind, 64))
+            || self
+                .component_risk_floors
+                .keys()
+                .any(|id| !valid_identifier(id, 128))
         {
             return Err(GuardianConfigurationError::InvalidPolicy);
         }
@@ -120,6 +138,14 @@ impl GuardianPolicy {
         }
 
         Ok(())
+    }
+
+    /// Unregistered components receive the most conservative risk by default.
+    pub fn component_risk_floor(&self, component_id: &str) -> ActionRisk {
+        self.component_risk_floors
+            .get(component_id)
+            .copied()
+            .unwrap_or(ActionRisk::Privileged)
     }
 }
 
@@ -157,7 +183,19 @@ pub enum GuardianReason {
     EvidenceNotFresh,
     EvidenceAuthorityUnavailable,
     EvidenceNotAuthenticated,
+    EvidenceSnapshotMismatch,
+    EvidenceScopeMismatch,
+    EvidenceNotYetValid,
+    EvidenceExpired,
+    EvidenceRevoked,
     HumanApprovalRequired,
+    HumanApprovalAuthorityUnavailable,
+    HumanApprovalInvalid,
+    HumanApprovalScopeMismatch,
+    HumanApprovalNotYetValid,
+    HumanApprovalExpired,
+    HumanApprovalRevoked,
+    UnknownActionKind,
     IrreversibleActionDenied,
 }
 
@@ -167,15 +205,101 @@ pub struct GuardianDecision {
     pub reason: GuardianReason,
     pub policy_id: String,
     pub policy_version: u32,
+    /// Risk after applying the trusted action-kind floor.
+    pub effective_risk: ActionRisk,
+    /// Present only when a separately verified approval authorized this proposal.
+    pub approval_id: Option<String>,
+}
+
+/// Typed failures returned by the trusted evidence verifier.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EvidenceVerificationError {
+    Unavailable,
+    UnknownIssuer,
+    InvalidSignature,
+    Malformed,
+    SubjectMismatch,
+    ActionKindMismatch,
+    TargetMismatch,
+    SnapshotMismatch,
+    NotYetValid,
+    Expired,
+    Revoked,
+}
+
+/// Claims returned only after the injected authority verifies the receipt signature.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VerifiedEvidence {
+    pub evidence_id: String,
+    pub issuer_id: String,
+    pub subject_id: String,
+    pub action_kind: String,
+    pub target_id: Option<String>,
+    pub snapshot_ref: String,
+    pub issued_at_unix_ms: i64,
+    pub expires_at_unix_ms: i64,
 }
 
 /// Trusted application boundary for authenticating evidence attached to a proposal.
-///
-/// Implementations must verify the issuer, signature/attestation, subject action,
-/// snapshot, scope and validity window. Do not implement this trait by trusting
-/// fields supplied by a model, request, plugin or untrusted caller.
+/// Implementations must verify issuer identity, signature/attestation, action, target,
+/// snapshot, scope, validity and revocation. They must not trust model/caller claims.
 pub trait EvidenceAuthority: Debug + Send + Sync {
-    fn verify(&self, proposal: &ActionProposal) -> bool;
+    fn verify(
+        &self,
+        proposal: &ActionProposal,
+    ) -> Result<VerifiedEvidence, EvidenceVerificationError>;
+}
+
+/// Human approval is a scoped, expiring credential, not a boolean supplied by a caller.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HumanApprovalReceipt {
+    pub approval_id: String,
+    pub approver_id: String,
+    pub action_id: String,
+    pub action_kind: String,
+    pub target_id: Option<String>,
+    pub snapshot_ref: String,
+    pub policy_id: String,
+    pub policy_version: u32,
+    pub issued_at_unix_ms: i64,
+    pub expires_at_unix_ms: i64,
+}
+
+/// Claims independently authenticated by the approval authority.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VerifiedHumanApproval {
+    pub approval_id: String,
+    pub approver_id: String,
+    pub action_id: String,
+    pub action_kind: String,
+    pub target_id: Option<String>,
+    pub snapshot_ref: String,
+    pub policy_id: String,
+    pub policy_version: u32,
+    pub issued_at_unix_ms: i64,
+    pub expires_at_unix_ms: i64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HumanApprovalVerificationError {
+    Unavailable,
+    UnknownApprover,
+    InvalidSignature,
+    Malformed,
+    ScopeMismatch,
+    NotYetValid,
+    Expired,
+    Revoked,
+}
+
+/// Verifies identity, signature, scope, policy revision, expiry and revocation.
+pub trait HumanApprovalAuthority: Debug + Send + Sync {
+    fn verify(
+        &self,
+        approval: &HumanApprovalReceipt,
+        proposal: &ActionProposal,
+        policy: &GuardianPolicy,
+    ) -> Result<VerifiedHumanApproval, HumanApprovalVerificationError>;
 }
 
 #[derive(Debug, Clone)]
@@ -213,14 +337,38 @@ impl Guardian {
         &self.policy
     }
 
-    /// Evaluate a proposal without performing any side effect.
-    ///
-    /// A fresh evidence state is accepted only when both verifier and snapshot
-    /// references are present. The Guardian validates reference shape, not the
-    /// verifier's identity or signature; that remains an integration responsibility.
+    /// Evaluate without an approval credential. Privileged actions remain blocked.
     pub fn evaluate(&self, proposal: &ActionProposal) -> GuardianDecision {
-        let deny = |reason| self.decision(GuardianOutcome::Deny, reason);
-        let require_human = |reason| self.decision(GuardianOutcome::RequireHuman, reason);
+        self.evaluate_with_approval(proposal, None, None)
+    }
+
+    /// Evaluate a proposal using an optional, independently verified human approval.
+    /// A caller-provided risk lower than the policy floor is never accepted.
+    pub fn evaluate_with_approval(
+        &self,
+        proposal: &ActionProposal,
+        approval: Option<&HumanApprovalReceipt>,
+        approval_authority: Option<&dyn HumanApprovalAuthority>,
+    ) -> GuardianDecision {
+        self.evaluate_with_approval_and_floor(
+            proposal,
+            ActionRisk::Observational,
+            approval,
+            approval_authority,
+        )
+    }
+
+    /// Evaluate with additional risk derived from the actual selected runtime components.
+    /// This path is crate-private so untrusted callers cannot supply their own floor.
+    pub(crate) fn evaluate_with_approval_and_floor(
+        &self,
+        proposal: &ActionProposal,
+        trusted_component_floor: ActionRisk,
+        approval: Option<&HumanApprovalReceipt>,
+        approval_authority: Option<&dyn HumanApprovalAuthority>,
+    ) -> GuardianDecision {
+        let mut effective_risk = ActionRisk::Irreversible;
+        let mut approval_id = None;
 
         if !valid_identifier(&proposal.action_id, 128)
             || !valid_identifier(&proposal.action_kind, 64)
@@ -230,7 +378,12 @@ impl Guardian {
                 .is_some_and(|target| !valid_identifier(target, 128))
             || proposal.requested_duration_ms == 0
         {
-            return deny(GuardianReason::InvalidProposal);
+            return self.decision(
+                GuardianOutcome::Deny,
+                GuardianReason::InvalidProposal,
+                effective_risk,
+                None,
+            );
         }
 
         if self
@@ -238,40 +391,192 @@ impl Guardian {
             .denied_action_kinds
             .contains(&proposal.action_kind)
         {
-            return deny(GuardianReason::ActionDeniedByPolicy);
+            return self.decision(
+                GuardianOutcome::Deny,
+                GuardianReason::ActionDeniedByPolicy,
+                effective_risk,
+                None,
+            );
         }
-
         if !self.policy.allowed_action_kinds.is_empty()
             && !self
                 .policy
                 .allowed_action_kinds
                 .contains(&proposal.action_kind)
         {
-            return deny(GuardianReason::ActionNotAllowed);
+            return self.decision(
+                GuardianOutcome::Deny,
+                GuardianReason::ActionNotAllowed,
+                effective_risk,
+                None,
+            );
         }
+
+        let Some(risk_floor) = self.policy.action_risk_floors.get(&proposal.action_kind) else {
+            return self.decision(
+                GuardianOutcome::Deny,
+                GuardianReason::UnknownActionKind,
+                effective_risk,
+                None,
+            );
+        };
+        effective_risk = proposal.risk.max(*risk_floor).max(trusted_component_floor);
 
         if !proposal
             .resources
             .fits_within(&self.policy.maximum_resources)
         {
-            return deny(GuardianReason::ResourceBudgetExceeded);
+            return self.decision(
+                GuardianOutcome::Deny,
+                GuardianReason::ResourceBudgetExceeded,
+                effective_risk,
+                None,
+            );
         }
-
         if proposal.requested_duration_ms > self.policy.maximum_duration_ms {
-            return deny(GuardianReason::DurationExceeded);
+            return self.decision(
+                GuardianOutcome::Deny,
+                GuardianReason::DurationExceeded,
+                effective_risk,
+                None,
+            );
+        }
+        if effective_risk == ActionRisk::Irreversible {
+            return self.decision(
+                GuardianOutcome::Deny,
+                GuardianReason::IrreversibleActionDenied,
+                effective_risk,
+                None,
+            );
         }
 
-        if proposal.risk == ActionRisk::Irreversible {
-            return deny(GuardianReason::IrreversibleActionDenied);
-        }
-
-        if proposal.risk >= self.policy.human_approval_from
-            || proposal.risk > self.policy.automatic_max_risk
+        if effective_risk >= self.policy.human_approval_from
+            || effective_risk > self.policy.automatic_max_risk
         {
-            return require_human(GuardianReason::HumanApprovalRequired);
+            let Some(approval) = approval else {
+                return self.decision(
+                    GuardianOutcome::RequireHuman,
+                    GuardianReason::HumanApprovalRequired,
+                    effective_risk,
+                    None,
+                );
+            };
+            let Some(authority) = approval_authority else {
+                return self.decision(
+                    GuardianOutcome::Deny,
+                    GuardianReason::HumanApprovalAuthorityUnavailable,
+                    effective_risk,
+                    None,
+                );
+            };
+            if approval.action_id != proposal.action_id
+                || approval.action_kind != proposal.action_kind
+                || approval.target_id != proposal.target_id
+                || approval.snapshot_ref
+                    != proposal
+                        .evidence
+                        .snapshot_ref
+                        .as_deref()
+                        .unwrap_or_default()
+                || approval.policy_id != self.policy.policy_id
+                || approval.policy_version != self.policy.version
+            {
+                return self.decision(
+                    GuardianOutcome::Deny,
+                    GuardianReason::HumanApprovalScopeMismatch,
+                    effective_risk,
+                    None,
+                );
+            }
+            let verified = match authority.verify(approval, proposal, &self.policy) {
+                Ok(verified) => verified,
+                Err(error) => {
+                    let reason = match error {
+                        HumanApprovalVerificationError::Unavailable => {
+                            GuardianReason::HumanApprovalAuthorityUnavailable
+                        }
+                        HumanApprovalVerificationError::UnknownApprover
+                        | HumanApprovalVerificationError::InvalidSignature
+                        | HumanApprovalVerificationError::Malformed => {
+                            GuardianReason::HumanApprovalInvalid
+                        }
+                        HumanApprovalVerificationError::ScopeMismatch => {
+                            GuardianReason::HumanApprovalScopeMismatch
+                        }
+                        HumanApprovalVerificationError::NotYetValid => {
+                            GuardianReason::HumanApprovalNotYetValid
+                        }
+                        HumanApprovalVerificationError::Expired => {
+                            GuardianReason::HumanApprovalExpired
+                        }
+                        HumanApprovalVerificationError::Revoked => {
+                            GuardianReason::HumanApprovalRevoked
+                        }
+                    };
+                    return self.decision(GuardianOutcome::Deny, reason, effective_risk, None);
+                }
+            };
+            let Some(now) = unix_time_ms() else {
+                return self.decision(
+                    GuardianOutcome::Deny,
+                    GuardianReason::HumanApprovalInvalid,
+                    effective_risk,
+                    None,
+                );
+            };
+            if verified.approval_id != approval.approval_id
+                || !valid_identifier(&verified.approval_id, 128)
+                || verified.approver_id != approval.approver_id
+                || !valid_identifier(&verified.approver_id, 128)
+                || verified.action_id != proposal.action_id
+                || verified.action_kind != proposal.action_kind
+                || verified.target_id != proposal.target_id
+                || verified.snapshot_ref
+                    != proposal
+                        .evidence
+                        .snapshot_ref
+                        .as_deref()
+                        .unwrap_or_default()
+                || verified.policy_id != self.policy.policy_id
+                || verified.policy_version != self.policy.version
+                || verified.issued_at_unix_ms != approval.issued_at_unix_ms
+                || verified.expires_at_unix_ms != approval.expires_at_unix_ms
+            {
+                return self.decision(
+                    GuardianOutcome::Deny,
+                    GuardianReason::HumanApprovalScopeMismatch,
+                    effective_risk,
+                    None,
+                );
+            }
+            if verified.issued_at_unix_ms > now {
+                return self.decision(
+                    GuardianOutcome::Deny,
+                    GuardianReason::HumanApprovalNotYetValid,
+                    effective_risk,
+                    None,
+                );
+            }
+            if verified.expires_at_unix_ms <= now {
+                return self.decision(
+                    GuardianOutcome::Deny,
+                    GuardianReason::HumanApprovalExpired,
+                    effective_risk,
+                    None,
+                );
+            }
+            if verified.expires_at_unix_ms <= verified.issued_at_unix_ms {
+                return self.decision(
+                    GuardianOutcome::Deny,
+                    GuardianReason::HumanApprovalInvalid,
+                    effective_risk,
+                    None,
+                );
+            }
+            approval_id = Some(verified.approval_id);
         }
 
-        if proposal.risk > ActionRisk::Observational {
+        if effective_risk > ActionRisk::Observational {
             if proposal.evidence.freshness != EvidenceFreshness::Fresh
                 || proposal
                     .evidence
@@ -284,28 +589,158 @@ impl Guardian {
                     .as_deref()
                     .map_or(true, |value| !valid_identifier(value, 128))
             {
-                return deny(GuardianReason::EvidenceNotFresh);
+                return self.decision(
+                    GuardianOutcome::Deny,
+                    GuardianReason::EvidenceNotFresh,
+                    effective_risk,
+                    approval_id,
+                );
             }
-
             let Some(authority) = &self.evidence_authority else {
-                return deny(GuardianReason::EvidenceAuthorityUnavailable);
+                return self.decision(
+                    GuardianOutcome::Deny,
+                    GuardianReason::EvidenceAuthorityUnavailable,
+                    effective_risk,
+                    approval_id,
+                );
             };
-            if !authority.verify(proposal) {
-                return deny(GuardianReason::EvidenceNotAuthenticated);
+            let verified = match authority.verify(proposal) {
+                Ok(verified) => verified,
+                Err(error) => {
+                    let reason = match error {
+                        EvidenceVerificationError::Unavailable => {
+                            GuardianReason::EvidenceAuthorityUnavailable
+                        }
+                        EvidenceVerificationError::UnknownIssuer
+                        | EvidenceVerificationError::InvalidSignature
+                        | EvidenceVerificationError::Malformed => {
+                            GuardianReason::EvidenceNotAuthenticated
+                        }
+                        EvidenceVerificationError::SubjectMismatch
+                        | EvidenceVerificationError::ActionKindMismatch
+                        | EvidenceVerificationError::TargetMismatch => {
+                            GuardianReason::EvidenceScopeMismatch
+                        }
+                        EvidenceVerificationError::SnapshotMismatch => {
+                            GuardianReason::EvidenceSnapshotMismatch
+                        }
+                        EvidenceVerificationError::NotYetValid => {
+                            GuardianReason::EvidenceNotYetValid
+                        }
+                        EvidenceVerificationError::Expired => GuardianReason::EvidenceExpired,
+                        EvidenceVerificationError::Revoked => GuardianReason::EvidenceRevoked,
+                    };
+                    return self.decision(
+                        GuardianOutcome::Deny,
+                        reason,
+                        effective_risk,
+                        approval_id,
+                    );
+                }
+            };
+            let Some(now) = unix_time_ms() else {
+                return self.decision(
+                    GuardianOutcome::Deny,
+                    GuardianReason::EvidenceNotAuthenticated,
+                    effective_risk,
+                    approval_id,
+                );
+            };
+            if verified.evidence_id
+                != proposal
+                    .evidence
+                    .verifier_ref
+                    .as_deref()
+                    .unwrap_or_default()
+                || !valid_identifier(&verified.issuer_id, 128)
+            {
+                return self.decision(
+                    GuardianOutcome::Deny,
+                    GuardianReason::EvidenceNotAuthenticated,
+                    effective_risk,
+                    approval_id,
+                );
+            }
+            if verified.subject_id != proposal.action_id
+                || verified.action_kind != proposal.action_kind
+                || verified.target_id != proposal.target_id
+            {
+                return self.decision(
+                    GuardianOutcome::Deny,
+                    GuardianReason::EvidenceScopeMismatch,
+                    effective_risk,
+                    approval_id,
+                );
+            }
+            if verified.snapshot_ref
+                != proposal
+                    .evidence
+                    .snapshot_ref
+                    .as_deref()
+                    .unwrap_or_default()
+            {
+                return self.decision(
+                    GuardianOutcome::Deny,
+                    GuardianReason::EvidenceSnapshotMismatch,
+                    effective_risk,
+                    approval_id,
+                );
+            }
+            if verified.issued_at_unix_ms > now {
+                return self.decision(
+                    GuardianOutcome::Deny,
+                    GuardianReason::EvidenceNotYetValid,
+                    effective_risk,
+                    approval_id,
+                );
+            }
+            if verified.expires_at_unix_ms <= now {
+                return self.decision(
+                    GuardianOutcome::Deny,
+                    GuardianReason::EvidenceExpired,
+                    effective_risk,
+                    approval_id,
+                );
+            }
+            if verified.expires_at_unix_ms <= verified.issued_at_unix_ms {
+                return self.decision(
+                    GuardianOutcome::Deny,
+                    GuardianReason::EvidenceNotAuthenticated,
+                    effective_risk,
+                    approval_id,
+                );
             }
         }
 
-        self.decision(GuardianOutcome::Permit, GuardianReason::Authorized)
+        self.decision(
+            GuardianOutcome::Permit,
+            GuardianReason::Authorized,
+            effective_risk,
+            approval_id,
+        )
     }
 
-    fn decision(&self, outcome: GuardianOutcome, reason: GuardianReason) -> GuardianDecision {
+    fn decision(
+        &self,
+        outcome: GuardianOutcome,
+        reason: GuardianReason,
+        effective_risk: ActionRisk,
+        approval_id: Option<String>,
+    ) -> GuardianDecision {
         GuardianDecision {
             outcome,
             reason,
             policy_id: self.policy.policy_id.clone(),
             policy_version: self.policy.version,
+            effective_risk,
+            approval_id,
         }
     }
+}
+
+fn unix_time_ms() -> Option<i64> {
+    let elapsed = SystemTime::now().duration_since(UNIX_EPOCH).ok()?;
+    i64::try_from(elapsed.as_millis()).ok()
 }
 
 fn valid_identifier(value: &str, maximum_length: usize) -> bool {
@@ -334,10 +769,38 @@ mod tests {
     struct TestEvidenceAuthority;
 
     impl EvidenceAuthority for TestEvidenceAuthority {
-        fn verify(&self, proposal: &ActionProposal) -> bool {
-            proposal.evidence.freshness == EvidenceFreshness::Fresh
-                && proposal.evidence.verifier_ref.as_deref() == Some("verifier-run-001")
-                && proposal.evidence.snapshot_ref.as_deref() == Some("snapshot-001")
+        fn verify(
+            &self,
+            proposal: &ActionProposal,
+        ) -> Result<VerifiedEvidence, EvidenceVerificationError> {
+            if proposal.evidence.freshness != EvidenceFreshness::Fresh {
+                return Err(EvidenceVerificationError::Malformed);
+            }
+            if proposal.evidence.verifier_ref.as_deref() != Some("verifier-run-001") {
+                return Err(EvidenceVerificationError::UnknownIssuer);
+            }
+            if proposal.evidence.snapshot_ref.as_deref() != Some("snapshot-001") {
+                return Err(EvidenceVerificationError::SnapshotMismatch);
+            }
+            let now = unix_time_ms().ok_or(EvidenceVerificationError::Unavailable)?;
+            Ok(VerifiedEvidence {
+                evidence_id: proposal
+                    .evidence
+                    .verifier_ref
+                    .clone()
+                    .ok_or(EvidenceVerificationError::Malformed)?,
+                issuer_id: "test-evidence-authority".to_owned(),
+                subject_id: proposal.action_id.clone(),
+                action_kind: proposal.action_kind.clone(),
+                target_id: proposal.target_id.clone(),
+                snapshot_ref: proposal
+                    .evidence
+                    .snapshot_ref
+                    .clone()
+                    .ok_or(EvidenceVerificationError::Malformed)?,
+                issued_at_unix_ms: now.saturating_sub(1),
+                expires_at_unix_ms: now.saturating_add(60_000),
+            })
         }
     }
 
@@ -399,8 +862,11 @@ mod tests {
         struct RejectAll;
 
         impl EvidenceAuthority for RejectAll {
-            fn verify(&self, _proposal: &ActionProposal) -> bool {
-                false
+            fn verify(
+                &self,
+                _proposal: &ActionProposal,
+            ) -> Result<VerifiedEvidence, EvidenceVerificationError> {
+                Err(EvidenceVerificationError::InvalidSignature)
             }
         }
 
@@ -417,6 +883,7 @@ mod tests {
     #[test]
     fn observational_action_does_not_require_evidence() {
         let mut proposal = proposal(ActionRisk::Observational);
+        proposal.action_kind = "ba_temporal_shadow_evaluation".to_owned();
         proposal.evidence = ActionEvidence::default();
         let decision = guardian().evaluate(&proposal);
         assert_eq!(decision.outcome, GuardianOutcome::Permit);
@@ -481,6 +948,94 @@ mod tests {
             Guardian::new(policy).err(),
             Some(GuardianConfigurationError::ConflictingActionRules)
         );
+    }
+
+    #[test]
+    fn caller_cannot_downgrade_the_policy_risk_floor() {
+        let mut proposal = proposal(ActionRisk::Observational);
+        let denied = guardian().evaluate(&proposal);
+        assert_eq!(denied.outcome, GuardianOutcome::Deny);
+        assert_eq!(denied.reason, GuardianReason::EvidenceAuthorityUnavailable);
+        assert_eq!(denied.effective_risk, ActionRisk::Reversible);
+
+        proposal.action_kind = "unregistered_action".to_owned();
+        let unknown = guardian().evaluate(&proposal);
+        assert_eq!(unknown.outcome, GuardianOutcome::Deny);
+        assert_eq!(unknown.reason, GuardianReason::UnknownActionKind);
+    }
+
+    #[test]
+    fn verified_evidence_is_bound_to_subject_snapshot_and_expiry() {
+        let mut proposal = proposal(ActionRisk::Reversible);
+        let guardian = guardian_with_evidence_authority();
+        assert_eq!(
+            guardian.evaluate(&proposal).outcome,
+            GuardianOutcome::Permit
+        );
+        proposal.evidence.snapshot_ref = Some("other_snapshot".to_owned());
+        let decision = guardian.evaluate(&proposal);
+        assert_eq!(decision.outcome, GuardianOutcome::Deny);
+        assert_eq!(decision.reason, GuardianReason::EvidenceSnapshotMismatch);
+    }
+
+    #[test]
+    fn privileged_actions_require_a_scoped_human_approval() {
+        #[derive(Debug)]
+        struct ApprovalAuthority;
+        impl HumanApprovalAuthority for ApprovalAuthority {
+            fn verify(
+                &self,
+                approval: &HumanApprovalReceipt,
+                proposal: &ActionProposal,
+                policy: &GuardianPolicy,
+            ) -> Result<VerifiedHumanApproval, HumanApprovalVerificationError> {
+                Ok(VerifiedHumanApproval {
+                    approval_id: approval.approval_id.clone(),
+                    approver_id: approval.approver_id.clone(),
+                    action_id: proposal.action_id.clone(),
+                    action_kind: proposal.action_kind.clone(),
+                    target_id: proposal.target_id.clone(),
+                    snapshot_ref: proposal.evidence.snapshot_ref.clone().unwrap(),
+                    policy_id: policy.policy_id.clone(),
+                    policy_version: policy.version,
+                    issued_at_unix_ms: approval.issued_at_unix_ms,
+                    expires_at_unix_ms: approval.expires_at_unix_ms,
+                })
+            }
+        }
+        let guardian = guardian_with_evidence_authority();
+        let mut proposal = proposal(ActionRisk::Privileged);
+        assert_eq!(
+            guardian.evaluate(&proposal).outcome,
+            GuardianOutcome::RequireHuman
+        );
+        proposal.evidence.freshness = EvidenceFreshness::Fresh;
+        let now = unix_time_ms().unwrap();
+        let approval = HumanApprovalReceipt {
+            approval_id: "approval-001".to_owned(),
+            approver_id: "operator-001".to_owned(),
+            action_id: proposal.action_id.clone(),
+            action_kind: proposal.action_kind.clone(),
+            target_id: proposal.target_id.clone(),
+            snapshot_ref: proposal.evidence.snapshot_ref.clone().unwrap(),
+            policy_id: guardian.policy().policy_id.clone(),
+            policy_version: guardian.policy().version,
+            issued_at_unix_ms: now.saturating_sub(1),
+            expires_at_unix_ms: now.saturating_add(60_000),
+        };
+        let decision =
+            guardian.evaluate_with_approval(&proposal, Some(&approval), Some(&ApprovalAuthority));
+        assert_eq!(decision.outcome, GuardianOutcome::Permit);
+        assert_eq!(decision.approval_id.as_deref(), Some("approval-001"));
+
+        let expired = HumanApprovalReceipt {
+            expires_at_unix_ms: now.saturating_sub(1),
+            ..approval
+        };
+        let rejected =
+            guardian.evaluate_with_approval(&proposal, Some(&expired), Some(&ApprovalAuthority));
+        assert_eq!(rejected.outcome, GuardianOutcome::Deny);
+        assert_eq!(rejected.reason, GuardianReason::HumanApprovalExpired);
     }
 
     #[test]
