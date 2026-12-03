@@ -69,7 +69,10 @@ mod journal_metadata_tests {
             epoch: "boot@namespace:pid-42".to_owned(),
         };
         let encoded_domain = journal_clock_domain_value(&domain);
-        assert_eq!(encoded_domain, "linux-clock-monotonic:boot:namespace:pid-42");
+        assert_eq!(
+            encoded_domain,
+            "linux-clock-monotonic:boot:namespace:pid-42"
+        );
         assert_ledger_value(&encoded_domain);
 
         let axes = journal_phenotype_axes_value([0.5, 0.75]);
@@ -653,10 +656,7 @@ fn main() -> Result<(), String> {
             "live_linux_shadow_report".to_owned(),
         );
         details.insert("shadow_cycle_id".to_owned(), cycle_id.clone());
-        details.insert(
-            "resource_state".to_owned(),
-            resource_state_label.to_owned(),
-        );
+        details.insert("resource_state".to_owned(), resource_state_label.to_owned());
         details.insert(
             "effective_adaptation_rate_scale".to_owned(),
             integrated_report.adaptation_rate_scale.to_string(),
