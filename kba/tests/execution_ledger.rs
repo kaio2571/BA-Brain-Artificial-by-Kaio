@@ -846,3 +846,21 @@ fn developmental_snapshot_rows_are_append_only() {
     ledger.verify_integrity().unwrap();
 }
 
+#[test]
+fn developmental_snapshot_page_and_payload_limits_are_bounded() {
+    let directory = TestDirectory::new();
+    let mut ledger = ExecutionLedger::open(directory.database()).unwrap();
+    assert!(ledger.list_domain_snapshots_page(0, 0).is_err());
+    assert!(ledger.list_domain_snapshots_page(0, 5).is_err());
+
+    let mut oversized = sample_domain_snapshot("snapshot-oversized");
+    oversized.payload = vec![0_u8; kba_cognitive_runtime::MAX_DOMAIN_SNAPSHOT_BYTES + 1];
+    assert!(ledger
+        .store_domain_snapshot_with_journal_events(
+            oversized,
+            vec![snapshot_commit_event("snapshot-oversized")],
+        )
+        .is_err());
+    assert!(ledger.list_journal_events_page(0, 100).unwrap().events.is_empty());
+}
+
