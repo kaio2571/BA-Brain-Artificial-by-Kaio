@@ -495,9 +495,17 @@ mod tests {
         let mut ledger = ExecutionLedger::open(directory.database()).unwrap();
         let journal = LeaseLifecycleJournal;
         journal
-            .record_granted(&mut ledger, "lease-1", Some("operation-1"), cost(), Some(5000))
+            .record_granted(
+                &mut ledger,
+                "lease-1",
+                Some("operation-1"),
+                cost(),
+                Some(5000),
+            )
             .unwrap();
-        journal.record_renewed(&mut ledger, "lease-1", 7000).unwrap();
+        journal
+            .record_renewed(&mut ledger, "lease-1", 7000)
+            .unwrap();
         journal.record_released(&mut ledger, "lease-1").unwrap();
 
         let report = journal.recover_after_restart(&ledger).unwrap();
@@ -506,7 +514,10 @@ mod tests {
         assert_eq!(report.records[0].state, DurableLeaseState::Released);
         assert_eq!(report.records[0].cost, cost());
         assert_eq!(report.records[0].ttl_ms, Some(7000));
-        assert_eq!(report.records[0].correlation_id.as_deref(), Some("operation-1"));
+        assert_eq!(
+            report.records[0].correlation_id.as_deref(),
+            Some("operation-1")
+        );
     }
 
     #[test]
