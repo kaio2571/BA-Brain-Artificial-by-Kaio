@@ -1,0 +1,58 @@
+# BA — Matriz de promessas e código
+
+Copyright (C) 2026 K410Sh4  
+SPDX-License-Identifier: GPL-3.0-only
+
+**Snapshot auditado:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` (HEAD de `main)  
+**Escopo:** código e documentação presentes na árvore desse SHA. Uma branch não integrada não conta como capacidade da `main`.
+
+## Critério de classificação
+
+- **Implemented:** código presente na `main` e evidência de teste identificável. A classificação não amplia o escopo além do que o teste demonstra.
+- **SpecificationOnly:** há contrato, referência ou descrição arquitetural, mas não implementação funcional completa do componente prometido.
+- **Only-in-another-branch:** foi identificado código em uma branch específica, mas ele não está no SHA auditado. Nenhum componente abaixo recebeu essa classificação sem inspeção direta de seu código e teste na branch.
+- **Missing:** nenhum módulo/arquivo de implementação ou teste correspondente foi identificado na árvore auditada.
+
+## Matriz — componentes dos níveis e das tecnologias
+
+| Componente prometido | Estado na main | Evidência de código / teste | Limite que não deve ser ocultado |
+|---|---|---|---|
+| Aplicação desktop Python + PySide6 | **Missing** | A árvore contém `kba_bridge/client.py` e `kba_bridge/memory.py`, mas não contém aplicação PySide6, entry point desktop ou UI; `tests/unit/test_kba_runtime_client.py::test_client_starts_persistent_process_correlates_requests_and_shuts_down` cobre somente o cliente local | Cliente Python não é aplicação desktop |
+| Runtime operacional K.BA | **Implemented** | `kba/src/runtime.rs`, `kba/src/execution_ledger.rs`, `kba/src/guardian.rs`; `kba/tests/governed_middleware.rs::governed_runtime_journals_decision_and_executes_only_after_permit`; `...::governed_runtime_fails_closed_when_durable_lease_grant_cannot_be_recorded` | Não é, isoladamente, a BA desenvolvimental completa; handles/reservas não são reidratados após restart |
+| ACCA | **Missing** | Nenhum módulo ACCA ou teste correspondente na árvore auditada | A descrição no README é arquitetura-alvo, não prova de código |
+| NAPA | **Missing** | Nenhum módulo NAPA ou teste correspondente na árvore auditada | Não declarar classificação/capacidades NAPA operacionais |
+| RAG | **Missing** | Nenhum pipeline de ingestão/recuperação ou teste RAG identificado na árvore auditada | O cliente/memória K.BA não é RAG |
+| NeSA | **Missing** | Nenhum indexador NeSA/FTS de páginas ou teste identificado na árvore auditada | Não declarar atlas semântico implementado |
+| NeuralModel Hub e catálogo de especialistas | **Missing** | Nenhum Hub, registro de modelos ou teste de catálogo identificado na árvore auditada | Não há descoberta/seleção de modelos integrada demonstrada |
+| Adaptadores de modelos / Ollama | **Missing** | `kba/src/executor.rs` fornece a fronteira genérica de execução; não foi identificado adaptador Ollama nem teste de timeout/cancelamento de Ollama | Executor genérico não equivale a adapter funcional |
+| Adaptive Resource Manager | **SpecificationOnly** | Há primitivas consultivas: `ba_core/src/cgroup_memory_budget.rs`, `ba_core/src/allostatic_resource_feedback.rs`; teste `ba_core/src/linux_process_memory_telemetry.rs::finite_cgroup_provider_snapshot_flows_into_advisory_memory_budget` e `allostatic_resource_feedback.rs::every_feedback_is_advisory_only` | Existe orçamento/feedback limitado, não um gerenciador geral de CPU/RAM/GPU/armazenamento com enforcement |
+| Neural Elastic Execution | **Missing** | Nenhum motor/cache de especialistas ou teste de execução elástica identificado na árvore auditada | Não declarar simulação ou execução especializada como disponível nesta snapshot |
+| BA Core — substrato e ciclo adaptativo | **Implemented** | `ba_core/src/integrated_adaptive_loop.rs`, `allostasis.rs`, `homeostasis.rs`, `signal_ecology.rs`, `topology.rs`; testes `integrated_adaptive_loop.rs::persistent_local_signal_drives_slow_allostasis_and_local_phenotype` e `...::downstream_allostasis_overflow_rolls_back_state_and_active_clock` | Loop local e tipos existem; não comprovam por si sós o fluxo e2e físico/modelo descrito na Etapa 3 |
+| Telemetria Linux procfs | **Implemented** | `ba_core/src/linux_proc_telemetry.rs`; teste `provider_is_query_only_and_declares_supported_scopes` e `cpu_and_disk_rates_require_two_samples_and_handle_counter_reset` | Métricas têm escopos e limitações próprios; ausência não vira zero |
+| Telemetria Linux hwmon | **Implemented** | `ba_core/src/linux_hwmon_telemetry.rs`; teste `provider_is_query_only_and_has_no_privilege_requirement` e `malformed_or_implausible_temperature_is_faulted` | Não prova cobertura de todos os sensores ou GPUs |
+| Telemetria de processo/cgroup v2 | **Implemented** | `ba_core/src/linux_process_memory_telemetry.rs`; teste `reports_process_rss_separately_from_cgroup_current` e `unreadable_ancestor_prevents_claiming_an_effective_limit` | Leitura observacional; sem escrita de cgroup |
+| EnvironmentalSeries | **Implemented** | `ba_core/src/environmental_series.rs`; teste `retains_bounded_samples_and_estimates_trend_inside_one_clock_domain` e `never_combines_provider_clock_epochs` | Série bounded/descritiva; não aciona controlador |
+| Archive ambiental e round-trip | **Implemented** | `ba-kba-bridge/src/environmental_archive.rs`; teste `environmental_series_archive_round_trip_preserves_qualified_history` e `environmental_series_archive_retry_is_idempotent` | Snapshot ambiental ainda separado do manifesto P2/P3 |
+| DevelopmentProgram | **Implemented** | `ba_core/src/development_program.rs`; teste `staged_prerequisites_require_independent_approval`, `worst_region_regression_rejects_candidate_despite_high_mean` e `rollback_discards_candidate_without_changing_active_identity` | Programa de estágios e gates; não implementa genoma, hereditariedade ou promoção automática |
+| Persistência e restore desenvolvimental P1/P2/P3 | **Implemented** | `ba-kba-bridge/src/developmental_snapshot.rs`, `developmental_restore.rs`; teste `restore_round_trip_rebuilds_validated_domains_without_mutating_active_candidate` | Restore detached/read-only; não ativa estado nem preenche campos ausentes |
+| NeuralDNA, NeuralStem e BACKBONE | **SpecificationOnly** | São referências/versionamentos persistidos pelo Bridge; `developmental_snapshot.rs::persists_identity_memory_connectome_phenotype_and_manifest_as_linked_snapshots`; estado de maturidade documentado como `SpecificationOnly` | Não há genoma executável, hereditariedade, diferenciação nem evolução de linhagem demonstrados |
+| NeuralPlugin | **Missing** | Nenhum gerenciador de plugins ou teste de instalação/isolamento identificado na árvore auditada | Contrato/nome em documentação não é runtime |
+| NeuralInjector / `.neuralinjector` | **Missing** | Nenhum parser, empacotador, validador ou teste NIP identificado na árvore auditada | Não há pacote portátil executável integrado |
+| NeuralMap | **Missing** | Nenhum editor/runtime de grafo ou teste de UI identificado na árvore auditada | Tipos Connectome/topologia não são NeuralMap |
+| Swarm | **Missing** | Nenhum protocolo de múltiplos nós, scheduler distribuído ou teste correspondente identificado | Fora do escopo desta entrega |
+| Sono computacional | **SpecificationOnly** | Descrito como arquitetura futura; nenhum Sleep Controller ou teste de ciclo de sono identificado | Fora do escopo desta entrega |
+
+## Outras capacidades úteis para a entrega end-to-end
+
+| Capacidade | Estado na main | Evidência | Limite |
+|---|---|---|---|
+| Python `kba_bridge` client e memória operacional | **Implemented** | `kba_bridge/client.py`, `kba_bridge/memory.py`; testes `tests/unit/test_kba_runtime_client.py::test_client_ledger_queries_and_explicit_path_configuration` e `tests/unit/test_kba_memory.py::test_memory_store_rejects_corrupted_snapshot_hash` | Não fornece UI, RAG, adapter Ollama ou loop completo de geração |
+| Admission governada com lease durável antes do executor | **Implemented** | `kba/tests/governed_middleware.rs::governed_runtime_fails_closed_when_durable_lease_grant_cannot_be_recorded` | É a admissão do runtime atual; reconciliation integrada com toda a superfície Python/Ollama ainda não demonstrada |
+| Crash injection Archive/Journal | **Implemented** | `kba/src/execution_ledger.rs::crash_child_aborts_between_archive_and_journal_commit` e `archive_and_journal_recover_atomically_after_process_crash` | Abrange aborto de processo antes do COMMIT; não power-loss ou falha física do disco |
+
+## Observações de integridade
+
+1. A classificação se refere somente ao SHA informado. Não se promove código de outras branches para a `main`.
+2. A presença de um tipo, contrato, simulador ou referência não prova uma capacidade operacional.
+3. As evidências de teste acima identificam testes presentes no código. A execução e seu resultado precisam ser vinculados a um run de CI e SHA no [Claims Ledger](BA_CLAIMS_LEDGER.md).
+4. Nenhum dado nulo de schema é inferido ou preenchido por esta matriz.
