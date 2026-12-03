@@ -91,6 +91,11 @@ pub fn restore_organism_state(
         ));
     }
     let capture_id = string(&manifest, "capture_id", "organism_state_manifest")?;
+    if manifest_snapshot.source_revision != capture_id {
+        return Err(OrganismStateRestoreError::InvalidManifest(
+            "manifest source_revision differs from capture_id".to_owned(),
+        ));
+    }
     if capture_id.is_empty() {
         return Err(OrganismStateRestoreError::InvalidManifest(
             "empty capture_id".to_owned(),
@@ -163,6 +168,26 @@ pub fn restore_organism_state(
         "phenotype",
         "adaptive_phenotype",
     )?;
+    for snapshot in [
+        &identity_snapshot,
+        &memory_snapshot,
+        &connectome_snapshot,
+        &phenotype_snapshot,
+    ] {
+        if snapshot.source_revision != capture_id {
+            return Err(OrganismStateRestoreError::InvalidReference(format!(
+                "snapshot {} belongs to another capture",
+                snapshot.snapshot_id
+            )));
+        }
+    }
+    for key in ["body_topology", "environment_state", "metabolic_state", "temporal_evidence"] {
+        if manifest.get(key) != Some(&Value::Null) {
+            return Err(OrganismStateRestoreError::InvalidManifest(format!(
+                "unsupported domain {key} must remain explicitly null in schema v1"
+            )));
+        }
+    }
 
     let identity_value = decode_payload(&identity_snapshot, "identity_manifest")?;
     let identity = parse_identity(&identity_value)?;
@@ -221,12 +246,15 @@ pub fn restore_organism_state(
                     "candidate base reference is missing".to_owned(),
                 ))?;
             let base_id = string(base_ref, "snapshot_id", "candidate_connectome_base")?;
-            if base_id != connectome_snapshot.snapshot_id
-                || string(base_ref, "snapshot_hash", "candidate_connectome_base")?
-                    != connectome_snapshot.snapshot_hash
-            {
+            if base_id != connectome_snapshot.snapshot_id {
                 return Err(OrganismStateRestoreError::InvalidReference(
                     "candidate is not bound to the restored active Connectome snapshot".to_owned(),
+                ));
+            }
+            compare_reference(base_ref, &connectome_snapshot)?;
+            if candidate_snapshot.source_revision != capture_id {
+                return Err(OrganismStateRestoreError::InvalidReference(
+                    "candidate Connectome belongs to another capture".to_owned(),
                 ));
             }
             let candidate_value = decode_payload(&candidate_snapshot, "connectome_candidate")?;
@@ -247,6 +275,13 @@ pub fn restore_organism_state(
     let phenotypes = parse_phenotypes(&phenotype_value)?;
 
     validate_pillar_maturity(&manifest, &identity)?;
+    validate_episode_provenance(ledger, &memory)?;
+
+    if manifest_snapshot.parent_snapshot_id != parent_manifest_snapshot_id {
+        return Err(OrganismStateRestoreError::InvalidManifest(
+            "manifest parent pointer differs from its payload".to_owned(),
+        ));
+    }
 
     Ok(RestoredOrganismState {
         manifest_snapshot,
@@ -605,6 +640,79 @@ fn parse_phenotypes(value: &Value) -> Result<Vec<AdaptivePhenotype>, OrganismSta
         ));
     }
     Ok(phenotypes)
+}
+
+
+fn validate_episode_provenance(
+    ledger: &ExecutionLedger,
+    memory: &DevelopmentalMemory,
+) -> Result<(), OrganismStateRestoreError> {
+    let mut accepted = std::collections::BTreeMap::new();
+    let mut integrated = std::collections::BTreeMap::new();
+    let mut candidate = std::collections::BTreeMap::new();
+    let mut recorded = std::collections::BTreeMap::new();
+    let mut after_sequence = 0_i64;
+    loop {
+        let page = kba_cognitive_runtime::DecisionJournal.list_page(ledger, after_sequence, 100)
+            .map_err(OrganismStateRestoreError::from)?;
+        for event in &page.events {
+            let details = &event.payload.details;
+            if event.payload.kind == kba_cognitive_runtime::JournalEventKind::AdaptationAccepted
+                && details.get("reason").map(String::as_str) == Some("shadow_candidate_accepted")
+            {
+                accepted.entry(event.payload.subject_id.clone()).or_insert(event.sequence);
+            }
+            if event.payload.kind == kba_cognitive_runtime::JournalEventKind::AdaptationEvaluated
+                && details.get("record_type").map(String::as_str)
+                    == Some("integrated_adaptive_cycle")
+                && details.get("shadow_cycle_id").map(String::as_str)
+                    == Some(event.payload.subject_id.as_str())
+                && details.get("source_kind").map(String::as_str)
+                    == Some("live_linux_shadow_report")
+                && details.get("component_executor_invoked").map(String::as_str) == Some("false")
+                && details.get("host_resource_mutations").map(String::as_str) == Some("none")
+                && details.get("dt_ns").and_then(|value| value.parse::<u128>().ok())
+                    .is_some_and(|value| value > 0)
+            {
+                integrated.entry(event.payload.subject_id.clone()).or_insert(event.sequence);
+            }
+            if event.payload.kind == kba_cognitive_runtime::JournalEventKind::AdaptationEvaluated {
+                match details.get("record_type").map(String::as_str) {
+                    Some("connectome_candidate_evaluated") => {
+                        candidate.entry(event.payload.subject_id.clone()).or_insert(event.sequence);
+                    }
+                    Some("developmental_episode_recorded") => {
+                        recorded.entry(event.payload.subject_id.clone()).or_insert(event.sequence);
+                    }
+                    _ => {}
+                }
+            }
+        }
+        match page.next_after_sequence {
+            Some(next) => after_sequence = next,
+            None => break,
+        }
+    }
+
+    for episode in memory.episodes() {
+        let accepted_sequence = accepted.get(&episode.source_shadow_cycle_id);
+        let integrated_sequence = integrated.get(&episode.source_shadow_cycle_id);
+        let candidate_sequence = candidate.get(&episode.episode_id);
+        let recorded_sequence = recorded.get(&episode.episode_id);
+        if accepted_sequence.zip(integrated_sequence)
+            .map_or(true, |(a, i)| a >= i)
+            || integrated_sequence.zip(candidate_sequence)
+                .map_or(true, |(i, c)| i >= c)
+            || candidate_sequence.zip(recorded_sequence)
+                .map_or(true, |(c, r)| c >= r)
+        {
+            return Err(invalid_artifact(
+                "memory_episodes",
+                format!("episode {} lacks ordered Journal provenance", episode.episode_id),
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn validate_pillar_maturity(
