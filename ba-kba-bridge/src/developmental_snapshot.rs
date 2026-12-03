@@ -28,10 +28,12 @@ use std::fmt::{Display, Formatter};
 
 const SNAPSHOT_SCHEMA_VERSION: u16 = 1;
 const MAX_CAPTURE_ID_LENGTH: usize = 100;
+const MAX_ORGANISM_CAPTURE_BYTES: usize = 32 * 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OrganismStateArchiveError {
     InvalidCaptureId,
+    CapturePayloadTooLarge { bytes: usize, limit: usize },
     InvalidIdentity(String),
     InvalidConnectome(String),
     InvalidMemoryEpisode(String),
@@ -208,6 +210,17 @@ pub fn persist_organism_state(
         capture.phenotypes,
     ))
     .map_err(|error| OrganismStateArchiveError::Serialization(error.to_string()))?;
+    let capture_bytes = identity_payload.len()
+        + memory_payload.len()
+        + connectome_payload.len()
+        + candidate_payload.as_ref().map_or(0, Vec::len)
+        + phenotype_payload.len();
+    if capture_bytes > MAX_ORGANISM_CAPTURE_BYTES {
+        return Err(OrganismStateArchiveError::CapturePayloadTooLarge {
+            bytes: capture_bytes,
+            limit: MAX_ORGANISM_CAPTURE_BYTES,
+        });
+    }
 
     let mut committed = Vec::new();
     let capture_id = capture.capture_id;
