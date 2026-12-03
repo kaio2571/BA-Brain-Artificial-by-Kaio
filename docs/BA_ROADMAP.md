@@ -7,25 +7,36 @@
 
 Priorizar fundamentos integrados, observáveis e reversíveis. Cada fase precisa de contratos, testes determinísticos, evidências, documentação e critérios de saída. Fases podem se sobrepor quando isso não comprometer a integridade dos contratos.
 
-## Estado atual — Continuidade integrada (2026-12-03)
+## Estado atual — continuidade integrada e frentes do marco 45% (2026-12-03)
 
-**Baseline de código atual:** `392b425307ce0591e53f4d6d63792597405ebec6`. Este snapshot passa a superseder o resumo histórico abaixo quando houver divergência.
+**Baseline atual da main:** `cd2d09a6a5ca20f9ebc9b1c9222aad8a4dd6c7ef`. A continuidade 35% foi fechada separadamente no Zyphon no SHA `392b425307ce0591e53f4d6d63792597405ebec6`; o resultado físico desse ensaio não deve ser atribuído automaticamente ao novo baseline.
 
-- **PR #16 — P1 Archive:** integrada (`928e947ebd16453f332e0f523138887bd480be04`).
-- **PR #17 — P2 Persistência tipada:** integrada (`2cf18c2adddb879cf128c563548e9f6fcacba0a4`).
-- **PR #18 — P3 Restore read-only:** integrada (`6bdba28662e108f3e6b72871a09951681b1acae0`).
-- **PR #19 — EnvironmentalSeries v0.1:** integrada (`ebe10a1a7e614114ee452d783ae0fd9e9ec4a981`).
-- **PR #20 — Archive/Journal reconciliation + LeaseLifecycleJournal:** integrada (`68df940fc2ad7763339dc0f5316aaa288606ceab`).
+### Quatro frentes integradas em paralelo
 
-**Capacidade integrada:** persistir estado desenvolvimental versionado; restaurar identidade, memória, Connectome ativo/candidato e fenótipos em modo read-only; manter séries ambientais bounded por domínio; reconciliar Archive/Journal e registrar transições de leases.
+| PR | Incremento | Estado e evidência | Limite que permanece |
+|---|---|---|---|
+| #25 | Crash injection Archive + Journal | Merged em `6094b72f6edfb442264acb0ccd73e149a733e966`; subprocesso aborta entre as escritas e antes do COMMIT; reabertura confirma ausência dos dois registros não confirmados | Prova crash de processo antes do COMMIT, não power loss, falha física do disco ou corrupção |
+| #26 | EnvironmentalSeries persistente | Merged em `cd2d09a6a5ca20f9ebc9b1c9222aad8a4dd6c7ef`; checkpoint v1, validação de restore e adaptador Archive/Journal com idempotência | Série é um snapshot ambiental próprio; ainda não foi anexada ao manifesto do organismo nem ligada ao controlador |
+| #27 | Lease admission durável | Merged em `1670f7dfc61a911df3780f26c9f6e522fbfdabfd`; `LeaseGranted` é persistido antes do executor e falha de persistência bloqueia a execução | Reservas/handles permanecem process-local; falha ao registrar release após a ação gera aviso de reconciliação |
+| #28 | DevelopmentProgram v0.1 | Merged em `3b25684d4052221519e89183eb2355403514edc8`; DAG de estágios, avaliação regional, aprovação explícita e rollback | Não implementa genoma, hereditariedade, diferenciação ou promoção do fenótipo ativo; NeuralDNA/NeuralStem/BACKBONE ainda exigem evolução independente |
 
-**Limites ainda ativos:** close/reopen não é crash/power-loss injection; o ExecutionLeaseManager continua process-local e não reconstitui reservas; EnvironmentalSeries ainda não é persistido no manifesto nem conectado ao controlador; body topology, environment, metabolism e temporal evidence seguem ausentes/null no schema v1; NeuralDNA, NeuralStem e BACKBONE permanecem `SpecificationOnly`.
+### Validação automatizada
 
-**Zyphon — continuidade integrada: PASS.** O SHA `392b425307ce0591e53f4d6d63792597405ebec6` foi validado fisicamente em 2026-12-03: `cargo test --all-targets` passou nas três crates (430 testes), ambos os probes release compilaram, Shadow registrou um ciclo com 29 observações qualificadas e o P2/P3 restaurou o estado read-only após close/reopen do mesmo Journal. O relatório detalhado está em [BA_CONTINUITY_INTEGRATED_V0.1.md](BA_CONTINUITY_INTEGRATED_V0.1.md). A validação é limitada: o estágio de 50 ticks usa fixture determinístico, não amostras físicas contínuas; não houve crash injection, promoção fenotípica, rewiring ou execução de componentes; NeuralDNA/NeuralStem/BACKBONE continuam `SpecificationOnly`.
+Os HEADs exatos das quatro PRs passaram CI antes do merge:
 
-**Próximos gates:** (1) crash injection no Archive/Journal sem replay; (2) persistir DTOs ambientais próprios e integrar EnvironmentalSeries ao fluxo temporal; (3) integrar LeaseLifecycleJournal ao admission path com fail-closed; (4) desenvolver coleta física multi-amostra mantendo domínio de relógio, sequência e proveniência; (5) avançar NeuralDNA/NeuralStem/BACKBONE por gates independentes.
+- PR #25, HEAD `351a2ae57630b54450eddabae7a32fedb855da6e`: K.BA Rust 1.75/stable, Bridge, safety contracts e License Policy.
+- PR #26, HEAD `317c6aafcd2705d8aac28825711d5c644fe6e358`: BA Core Rust 1.75/stable, Bridge/Clippy/testes e License Policy. Round-trip, idempotência, limites de stream, schema e replay de sequência foram testados.
+- PR #27, HEAD `e39950759f818297993685ec2e4a733bcacdd05b`: K.BA Rust 1.75/stable, Bridge e License Policy. O teste de falha forçada do grant confirmou zero chamadas ao executor.
+- PR #28, HEAD `19a3d447a350c9e7ff68562f8a3e9b7204aa9a1b`: BA Core Rust 1.75/stable, Bridge e License Policy. Os testes cobrem dependências, ciclos, pior região, baseline desatualizado, revisão e rollback.
 
-Documento operacional detalhado: [BA Continuidade Integrada v0.1](BA_CONTINUITY_INTEGRATED_V0.1.md).
+A CI pós-merge do baseline `cd2d09a` também passou: BA Core, Bridge e License Policy (Bridge run `47110865960`; BA Core run `47110865989`; License Policy run `47110866101`). Isso comprova os contratos automatizados; não substitui uma execução no Zyphon.
+
+### Próximo gate físico do marco
+
+A captura ambiental multi-amostra no host ainda está pendente. O probe e o runner em desenvolvimento na PR #29 estão sendo construídos para manter instâncias dos providers, clock domain e sequence guard durante várias coletas, persistir a série e verificar o restore no mesmo host. O ensaio precisa ocorrer no Zyphon após CI da PR #29. Até lá, **não declarar 45% de conclusão global certificado**; o escopo de software das quatro frentes está integrado, mas a evidência física multi-amostra e a ligação da série ao manifesto/controlador continuam abertas.
+
+Documento do ensaio: [BA EnvironmentalSeries — validação sequencial no Zyphon v0.1](BA_ENVIRONMENTAL_SERIES_ZYPHON_V0.1.md).  
+Continuidade anterior: [BA Continuidade Integrada v0.1](BA_CONTINUITY_INTEGRATED_V0.1.md).
 
 
 ## Estado integrado e próxima sequência (2026-12-03)

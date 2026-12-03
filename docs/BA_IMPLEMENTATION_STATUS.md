@@ -5,37 +5,46 @@
 **Finalidade:** registrar estado integrado, protótipos, evidências e gates pendentes sem confundir implementação de software com validação física.  
 **Regra:** PR/branch não é integração; CI não substitui execução no host-alvo; protótipo não é capacidade operacional.
 
-## Snapshot atual — continuidade P1/P2/P3 + ambiente + Ledger (2026-12-03)
+## Snapshot atual — continuidade e frentes de desenvolvimento 45% (2026-12-03)
 
-**Baseline de código atual:** `392b425307ce0591e53f4d6d63792597405ebec6`. A tabela e os parágrafos históricos abaixo registram estados de snapshots anteriores; esta seção é a fonte de verdade para os incrementos recentes.
+**Baseline da main:** `cd2d09a6a5ca20f9ebc9b1c9222aad8a4dd6c7ef`.  
+**Regra de medição:** implementação integrada, CI e execução física são evidências diferentes. O gate de continuidade 35% permanece fechado no SHA de host anterior `392b425307ce0591e53f4d6d63792597405ebec6`; esta atualização não transfere aquele resultado físico para o baseline atual.
 
-| Incremento | Estado na main | O que comprova | O que não comprova |
+| Incremento | Estado na main | O que foi validado | O que permanece fora do escopo |
 |---|---|---|---|
-| P1 Archive — PR #16 | Integrado | Snapshots append-only, hash-chain, digest e vínculo transacional com Journal | Interpretação semântica do payload |
-| P2 typed persistence — PR #17 | Integrado | Captura versionada de identity, DevelopmentalMemory, Connectome, candidate, phenotype e manifesto | Persistência de body topology, environment, metabolism e temporal evidence |
-| P3 restore — PR #18 | Integrado | Restauração read-only com validação semântica/proveniência e round-trip de close/reopen | Crash/power-loss recovery ou replay |
-| EnvironmentalSeries — PR #19 | Integrado | Séries bounded, separadas por clock domain, com evidência temporal qualificada | Coleta autônoma, persistência no manifesto ou comando de controlador |
-| Reconciliation/Lease Journal — PR #20 | Integrado | Reconciliação read-only e histórico durável de lifecycle de leases | Scheduler durável, reservas restauradas ou integração no admission path |
+| P1/P2/P3 — PRs #16–#18 | Integrados | Archive versionado, persistência tipada e restore read-only de identidade/memória/Connectome/fenótipos | Restore não ativa estado nem promove candidato |
+| EnvironmentalSeries v0.1 — PR #19 | Integrado | Agregação bounded de evidência Fresh e sequência Qualified por domínio | Sem coleta autônoma e sem controlador |
+| Reconciliation/Lease Journal — PR #20 | Integrado | Reconciliação Archive/Journal e histórico durável de transições | Sem restauração de reservas/handles process-local |
+| Crash injection — PR #25 | Integrado | Processo-filho aborta após as duas escritas e antes do COMMIT; após reopen, snapshot e evento não confirmados estão ausentes | Não é teste de perda de energia, falha do dispositivo ou corrupção física |
+| EnvironmentalSeries checkpoint/archive — PR #26 | Integrado | Checkpoint v1, limites de 256 streams e até 4096 amostras/stream, origem/clock/sequence/freshness/estimativa preservados, restore validado e idempotência | Snapshot ambiental separado; não anexado ainda ao manifesto P2/P3 |
+| Lease admission — PR #27 | Integrado | Grant durável antes do executor; falha de grant aborta a operação e mantém zero chamadas ao executor | Release não confirmado gera warning; reserva/handle não são reidratados após restart |
+| DevelopmentProgram v0.1 — PR #28 | Integrado | DAG acíclico, pré-requisitos aprovados, fitness regional, evidências, revisão explícita e rollback | Sem genoma, hereditariedade, diferenciação, rewiring ou promoção do fenótipo ativo |
 
-### Integridade de restauração P3
+### Testes e CI dos quatro incrementos
 
-A dependência `serde_json` do Bridge habilita `float_roundtrip`; testes exigem igualdade de bits para valores `f64` recuperados. O teste cobre a captura e restauração sem mutar o Connectome ativo nem promover o fenótipo. A promoção permanece uma decisão separada.
+- **PR #25 — HEAD `351a2ae57630b54450eddabae7a32fedb855da6e`:** K.BA Rust 1.75 e stable, Bridge, shell/safety checks e License Policy aprovados. Os testes `crash_child_aborts_between_archive_and_journal_commit` e `archive_and_journal_recover_atomically_after_process_crash` passaram.
+- **PR #26 — HEAD `317c6aafcd2705d8aac28825711d5c644fe6e358`:** BA Core Rust 1.75 e stable, Bridge/Clippy/testes e License Policy aprovados. Passaram os testes de checkpoint round-trip, rejeição de schema/sequence replay, limite de streams, Archive round-trip e idempotência.
+- **PR #27 — HEAD `e39950759f818297993685ec2e4a733bcacdd05b`:** K.BA Rust 1.75 e stable, Bridge e License Policy aprovados. `governed_runtime_fails_closed_when_durable_lease_grant_cannot_be_recorded` confirmou falha fechada e executor sem chamadas.
+- **PR #28 — HEAD `19a3d447a350c9e7ff68562f8a3e9b7204aa9a1b`:** BA Core Rust 1.75 e stable, Bridge e License Policy aprovados. Testes cobrem pré-requisitos, DAG, regressão da pior região, baseline stale, aprovação separada e rollback.
 
-### Situação operacional de leases
+**CI pós-merge de `cd2d09a6`:** Bridge run `47110865960`, BA Core run `47110865989` e License Policy run `47110866101` concluíram com sucesso.
 
-`LeaseLifecycleJournal` registra Grant/Renew/Release/Cancel/Expire e classifica transições sem terminal após restart como `InterruptedAfterRestart`. `ExecutionLeaseManager` continua process-local. O chamador ainda precisa persistir Grant antes de iniciar a operação; falha de persistência exige abortar a admissão e liberar o handle. Não há reconstrução de reservas ou execução automática.
+### Gate físico atual — EnvironmentalSeries no Zyphon
 
-### Evidência Zyphon e gate atual
+A nova série persistente ainda não tem prova física multi-amostra no Zyphon. A PR #29 em desenvolvimento adiciona um probe que:
+1. reutiliza as mesmas instâncias de providers durante todas as coletas;
+2. usa nova referência BOOTTIME por amostra e uma SequenceGuard contínua;
+3. retém somente evidência Fresh, Qualified, finita e Measured/Estimated;
+4. exige ao menos uma tendência no mesmo domínio de relógio;
+5. persiste Archive + Journal e faz restore read-only;
+6. declara explicitamente que não executou componente nem alterou recursos do host.
 
-A execução Zyphon em `2026-12-03 09:14:17 -03:00` passou no SHA `392b425307ce0591e53f4d6d63792597405ebec6` (`RESULT: PASS`, `EXIT=0`). Foram aprovados 86 testes K.BA, 314 BA Core e 30 Bridge (430 no total), os dois builds release e a política GPL-3.0-only. No host, dois providers Linux produziram 29 observações qualificadas; o Shadow foi executado em scope systemd limitado a MemoryHigh=3 GiB, MemoryMax=4 GiB e swap zero; o candidato foi aceito, o tick foi registrado e o Journal permaneceu íntegro. Não houve invocação de executor, intent de execução nem mutação de hardware/SO.
+A CI do probe e o ensaio físico no Zyphon ainda precisam passar antes de declarar o marco 45% concluído. A validação física deve ser registrada no SHA exato fixado pelo runner, com log preservado em `~/Downloads` e Journal em diretório 0700.
 
-O developmental probe recuperou o episódio após close/reopen do mesmo Journal e comprovou restore P3 read-only. Sua sequência de 50 ticks usou `deterministic_controlled_fixture`, não 50 amostras físicas. O Connectome terminou `AcceptedForReview`, sem promoção de fenótipo, mutação hereditária ou rewiring. Crash/power-loss recovery não foi testado. NeuralDNA, NeuralStem e BACKBONE permanecem `SpecificationOnly`.
+**Estado de maturidade preservado:** NeuralDNA, NeuralStem e BACKBONE ainda não possuem genoma executável, hereditariedade ou diferenciação funcional; o DevelopmentProgram apenas coordena estágios, critérios e aprovação. O candidato aprovado não é promovido automaticamente. O ciclo adaptativo global, execução autônoma e integração GPU/energia também não são declarados concluídos.
 
-**Gate de continuidade 35%: FECHADO** para o escopo definido no documento detalhado. Isso não equivale a declarar implementadas as lacunas listadas acima.
-
-**Evidências:** log `~/Downloads/ba-continuity-35-zyphon-20261203-091417.log`; Journal preservado em `~/.local/state/ba/continuity-35-20261203-091417.t4TIFT` (modo 0700).
-
-Documento detalhado: [BA Continuidade Integrada v0.1](BA_CONTINUITY_INTEGRATED_V0.1.md).
+Documento operacional: [BA EnvironmentalSeries — validação sequencial no Zyphon v0.1](BA_ENVIRONMENTAL_SERIES_ZYPHON_V0.1.md).  
+Roadmap: [BA Roadmap Evolutivo](BA_ROADMAP.md).
 
 
 ## Snapshot integrado do fork Kaio

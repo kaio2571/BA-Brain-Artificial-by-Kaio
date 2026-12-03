@@ -115,3 +115,47 @@ A CI Rust 1.75/Bridge e a License Policy passaram na PR #23; o ensaio físico no
 ---
 
 A estimativa percentual permanece uma avaliação técnica, não uma soma de módulos. O **gate de continuidade que define o marco de 35% foi aprovado** no SHA `392b425` e no host Zyphon, conforme a evidência registrada acima. Isso fecha esta etapa de integração; não significa que NeuralDNA/NeuralStem/BACKBONE, crash recovery, promoção fenotípica, rewiring ou execução autônoma estejam implementados.
+
+
+## 6. Atualização — quatro frentes paralelas integradas (2026-12-03)
+
+**Baseline atual da main:** `cd2d09a6a5ca20f9ebc9b1c9222aad8a4dd6c7ef`. As quatro entregas abaixo foram integradas depois do gate físico 35% documentado acima. O resultado físico do SHA `392b425307ce0591e53f4d6d63792597405ebec6` não é automaticamente evidência do novo baseline.
+
+### A. Crash injection — PR #25
+
+- Merge: `6094b72f6edfb442264acb0ccd73e149a733e966`.
+- Um subprocesso aborta depois das duas escritas transacionais Archive/Journal e antes do COMMIT.
+- O processo pai reabre SQLite e confirma que snapshot e evento não confirmado estão ambos ausentes e que a integridade permanece válida.
+- **Limite:** crash de processo no limite pré-COMMIT; não é power-loss, falha física do dispositivo, corrupção de armazenamento nem teste de recuperação de efeitos externos.
+
+### B. EnvironmentalSeries persistente — PR #26
+
+- Merge: `cd2d09a6a5ca20f9ebc9b1c9222aad8a4dd6c7ef`.
+- Checkpoint schema v1 preserva provider, métrica, escopo, dispositivo, clock domain/epoch, sequência, frescor, idade temporal, confiança e método de estimativa.
+- Limites: no máximo 256 streams e 4096 amostras por stream.
+- O Bridge grava snapshot ambiental opaco no Archive e evento no Journal na mesma transação; retry idempotente e restore validado por BA Core.
+- **Limite:** o snapshot ambiental não foi anexado ao manifesto do organismo P2/P3 e não alimenta o controlador.
+
+### C. Lease admission durável — PR #27
+
+- Merge: `1670f7dfc61a911df3780f26c9f6e522fbfdabfd`.
+- `LeaseGranted` é persistido antes da chamada ao executor; erro de persistência encerra a admissão, deixa o lease RAII ser liberado e impede a chamada ao executor.
+- Teste de falha injetada confirmou zero chamadas ao executor e reconciliação conservadora da intent interrompida.
+- Após a ação, a transição terminal de release é registrada. Falha nesse registro posterior gera aviso e exige reconciliação; não desfaz o efeito que já ocorreu.
+- **Limite:** ExecutionLeaseManager e reservas continuam process-local; nenhum handle/reserva é reconstituído após restart.
+
+### D. DevelopmentProgram v0.1 — PR #28
+
+- Merge: `3b25684d4052221519e89183eb2355403514edc8`.
+- Estágios versionados com DAG acíclico, pré-requisitos, evidências, mínimo de casos, fitness médio/pior região, regressão regional máxima, retenção, resiliência, diversidade e custo.
+- Resultado quantitativo fica `AcceptedForReview`; a aprovação é explícita e separada. Rollback descarta candidato sem mudar identidade, linhagem ou fenótipo ativo.
+- **Limite:** não há genoma executável, hereditariedade, diferenciação, rewiring, promoção automática nem maturidade funcional demonstrada de NeuralDNA/NeuralStem/BACKBONE.
+
+### CI pós-merge e próximo gate
+
+Os HEADs exatos pré-merge das quatro PRs passaram K.BA, BA Core/Bridge e License Policy, nos toolchains que os workflows configuram. A CI pós-merge do baseline `cd2d09a` também passou nos workflows Bridge (`47110865960`), BA Core (`47110865989`) e License Policy (`47110866101`).
+
+A validação física de série ambiental sequencial ainda está **pendente**. A PR #29 contém o probe/runner que coleta múltiplas amostras reais do Zyphon com os mesmos providers e SequenceGuard, persiste a série e verifica o restore read-only. A execução deve ser feita no host e o log completo preservado em `~/Downloads`. O roteiro e os critérios estão em [BA EnvironmentalSeries — validação sequencial no Zyphon v0.1](BA_ENVIRONMENTAL_SERIES_ZYPHON_V0.1.md).
+
+**Critério de conclusão do escopo 45%:** CI do probe aprovada no SHA exato; ensaio multi-amostra no Zyphon com ao menos uma tendência temporal qualificada; Archive/Journal íntegros; restore idêntico; nenhuma intent de execução, chamada ao executor ou mutação de recursos do host. Até esses itens serem comprovados, o avanço de software está integrado, mas o marco global 45% não deve ser registrado como fechado.
+
