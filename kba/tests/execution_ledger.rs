@@ -702,8 +702,7 @@ fn developmental_snapshot_rejects_conflicts_and_cross_organism_parents() {
         )
         .unwrap();
     assert_eq!(
-        ledger
-            .list_journal_events_page(0, 100)
+        DecisionJournal.list_page(&ledger, 0, 100)
             .unwrap()
             .events
             .len(),
@@ -762,8 +761,7 @@ fn developmental_snapshot_requires_journal_correlation_and_detects_payload_tampe
             vec![event],
         )
         .is_err());
-    assert!(ledger
-        .list_journal_events_page(0, 100)
+    assert!(DecisionJournal.list_page(&ledger, 0, 100)
         .unwrap()
         .events
         .is_empty());
@@ -865,8 +863,7 @@ fn developmental_snapshot_page_and_payload_limits_are_bounded() {
             vec![snapshot_commit_event("snapshot-oversized")],
         )
         .is_err());
-    assert!(ledger
-        .list_journal_events_page(0, 100)
+    assert!(DecisionJournal.list_page(&ledger, 0, 100)
         .unwrap()
         .events
         .is_empty());
