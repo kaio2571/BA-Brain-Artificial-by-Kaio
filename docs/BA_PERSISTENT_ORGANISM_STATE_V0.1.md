@@ -3,8 +3,9 @@
 Copyright (C) 2026 K410Sh4  
 SPDX-License-Identifier: GPL-3.0-only
 
-**Status:** P0 (contrato) e P1 (Archive genérico) integrados; P2 (Bridge tipado para o estado do organismo) implementado em branch e aguardando CI/revisão. P3–P5 permanecem planejados.  
-**Baseline de referência:** `3887b9b700adfdbf58d40201ddb0df21deaebe9c`.  
+**Status atual resumido:** P0–P3 estão integrados; P4 está parcial (reconciliação read-only, lease lifecycle journal e crash injection limitado). O estado autoritativo está em [BA_IMPLEMENTATION_STATUS.md](BA_IMPLEMENTATION_STATUS.md).  
+**Baseline de código auditada:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`.  
+**Natureza deste documento:** contrato e histórico técnico; descrições de P1/P2 abaixo devem ser lidas no contexto temporal de cada incremento, não como estado atual.  
 **Escopo:** consolidar persistência, identidade, memória desenvolvimental, Connectome, fenótipos, proveniência e recuperação sem fundir responsabilidades de BA Core e K.BA.
 
 ## 1. Decisão arquitetural
@@ -232,7 +233,7 @@ No baseline `0c93d37`:
 **Conclusão:** o próximo avanço arquitetural é persistência de snapshots de estado com referência endereçada por conteúdo e transação conjunta com eventos do Journal. Não é fundir BA Core dentro do K.BA, nem converter o Journal em armazenamento de objetos.
 
 
-## Estado do incremento P1 — 2026-12-03
+## Histórico do incremento P1 — snapshot anterior à integração P2/P3
 
 **Branch:** `feat/ba-developmental-snapshot-archive-v0.1-impl`. **Estado:** CI aprovado no commit de código `76d8e4f`; revisão/merge pendentes; ainda não integrada.
 
@@ -249,9 +250,9 @@ A primeira fatia do Archive está implementada no K.BA Execution Ledger:
 **Limites:** o payload de 8 MiB é um limite inicial conservador, ainda precisa de caracterização de tamanho/latência com snapshots reais. O Archive é genérico e não valida a semântica interna dos bytes. O Bridge ainda não serializa `DevelopmentalMemory`/Connectome para este formato; restore e reconciliação completa continuam fora do P1. A implementação não promove fenótipos nem executa ações.
 
 
-## Estado do incremento P2 — Bridge tipado do estado do organismo
+## Histórico do incremento P2 — snapshot de desenvolvimento anterior à PR #17
 
-**Branch:** `feat/ba-organism-state-bridge-v0.1`. **Estado:** CI aprovado no commit de código `76d8e4f`; revisão/merge pendentes; ainda não integrada.
+**Branch histórica:** `feat/ba-organism-state-bridge-v0.1`. A integração P2 foi concluída posteriormente pela PR #17; ver o estado atual no documento canônico.
 
 O Bridge passa a oferecer `persist_organism_state`, que valida BA Core antes de serializar e persistir snapshots independentes de:
 - manifesto de identidade e as três referências NeuralDNA, NeuralStem e BACKBONE com maturidade individual;
