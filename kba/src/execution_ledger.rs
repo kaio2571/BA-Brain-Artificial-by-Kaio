@@ -1999,7 +1999,6 @@ fn set_private_file_permissions(_path: &Path) -> Result<(), ExecutionLedgerError
     Ok(())
 }
 
-
 #[cfg(test)]
 mod crash_injection_tests {
     use super::*;
@@ -2058,16 +2057,13 @@ mod crash_injection_tests {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let directory = std::env::temp_dir().join(format!(
-            "kba-archive-crash-{}-{nonce}",
-            std::process::id()
-        ));
+        let directory =
+            std::env::temp_dir().join(format!("kba-archive-crash-{}-{nonce}", std::process::id()));
         std::fs::create_dir_all(&directory).unwrap();
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o700))
-                .unwrap();
+            std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o700)).unwrap();
         }
         let database = directory.join("execution-ledger.sqlite3");
         let ready_file = directory.join("child-ready");
