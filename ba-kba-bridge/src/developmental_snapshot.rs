@@ -20,7 +20,7 @@ use ba_core::developmental_memory::{
 use ba_core::integrated_adaptive_loop::AdaptivePhenotype;
 use kba_cognitive_runtime::{
     DecisionJournal, DomainSnapshotInput, DomainSnapshotReceipt, ExecutionLedger,
-    ExecutionLedgerError, JournalEventInput, JournalEventKind,
+    ExecutionLedgerError, JournalEventInput, JournalEventKind, MAX_DOMAIN_SNAPSHOT_BYTES,
 };
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -210,11 +210,27 @@ pub fn persist_organism_state(
         capture.phenotypes,
     ))
     .map_err(|error| OrganismStateArchiveError::Serialization(error.to_string()))?;
-    let capture_bytes = identity_payload.len()
-        + memory_payload.len()
-        + connectome_payload.len()
-        + candidate_payload.as_ref().map_or(0, Vec::len)
-        + phenotype_payload.len();
+    let payload_sizes = [
+        identity_payload.len(),
+        memory_payload.len(),
+        connectome_payload.len(),
+        candidate_payload.as_ref().map_or(0, |payload| payload.len()),
+        phenotype_payload.len(),
+    ];
+    if let Some(bytes) = payload_sizes
+        .iter()
+        .copied()
+        .find(|bytes| *bytes > MAX_DOMAIN_SNAPSHOT_BYTES)
+    {
+        return Err(OrganismStateArchiveError::CapturePayloadTooLarge {
+            bytes,
+            limit: MAX_DOMAIN_SNAPSHOT_BYTES,
+        });
+    }
+    let capture_bytes = payload_sizes
+        .iter()
+        .copied()
+        .fold(0_usize, usize::saturating_add);
     if capture_bytes > MAX_ORGANISM_CAPTURE_BYTES {
         return Err(OrganismStateArchiveError::CapturePayloadTooLarge {
             bytes: capture_bytes,
