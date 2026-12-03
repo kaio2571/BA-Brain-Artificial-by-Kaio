@@ -1115,4 +1115,35 @@ mod tests {
             .is_empty());
     }
 
+    #[test]
+    fn rejects_oversized_domain_payload_before_any_archive_write() {
+        let directory = TestDirectory::new();
+        let mut ledger = ExecutionLedger::open(directory.database()).unwrap();
+        let mut identity = build_identity();
+        identity.lineage_reference = "x".repeat(MAX_DOMAIN_SNAPSHOT_BYTES + 1);
+        let memory = DevelopmentalMemory::new(identity).unwrap();
+        let connectome = build_connectome();
+
+        let result = persist_organism_state(
+            &mut ledger,
+            OrganismStateCapture {
+                capture_id: "capture-oversized",
+                memory: &memory,
+                connectome: &connectome,
+                candidate: None,
+                phenotypes: &build_phenotypes(),
+                parent_manifest_snapshot_id: None,
+            },
+        );
+        assert!(matches!(
+            result,
+            Err(OrganismStateArchiveError::CapturePayloadTooLarge { .. })
+        ));
+        assert!(ledger
+            .list_domain_snapshots_page(0, 4)
+            .unwrap()
+            .snapshots
+            .is_empty());
+    }
+
 }
