@@ -14,6 +14,7 @@ O BA Core é o substrato computacional desenvolvimental da Brain Artificial. Man
 - **Corpo computacional:** body awareness, survey, simulação assimétrica de dispositivos e representação do ambiente.
 - **Ecologia de sinais:** fontes, transporte, sinks, receptores e invariantes de conservação.
 - **Homeostase:** regulação local limitada, reservas e atualização verificável.
+- **Identidade e memória desenvolvimental:** manifesto versionado com referências independentes NeuralDNA/NeuralStem/BACKBONE e episódios em memória, com validação de identidade e avaliação Connectome.
 - **Alostase:** persistência de mismatch, histerese, movimento limitado de alvos, reserva de adaptação e atualização atômica.
 - **Telemetria:** observações tipadas com unidade, escopo, provider, device, status, timestamp e proveniência.
 - **Providers Linux:** procfs, hwmon, memória de processo e cgroup v2 em modo read-only.
@@ -26,7 +27,7 @@ O BA Core é o substrato computacional desenvolvimental da Brain Artificial. Man
 Este crate ainda não implementa um organismo cognitivo completo. Em particular, não demonstra:
 
 - ciclo adaptativo contínuo/autônomo;
-- memória episódica, semântica ou autobiográfica persistente;
+- sistema completo de memória episódica/semântica/autobiográfica, recuperação semântica ou restauração de organismo. Existe DevelopmentalMemory em memória; o Bridge P2 em revisão grava snapshots versionados, mas ainda não implementa restore nem consolidação semântica;
 - mecanismo integrado de cognição e metacognição;
 - PTRE como engine de pesquisa executável;
 - VERITAS como engine transversal — existem contratos de proveniência e validação, mas não um engine central;
