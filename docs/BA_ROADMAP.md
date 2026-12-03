@@ -45,7 +45,7 @@ Continuidade anterior: [BA Continuidade Integrada v0.1](BA_CONTINUITY_INTEGRATED
 
 ## Histórico — integração anterior à linha de persistência (snapshot de 0c93d37)
 
-**Baseline histórica da integração de três frentes:** `00a3b446a3023f6e6d3be77b8ccfe9d89be38358` (PR #12). Snapshot atual após PR #14: `0c93d37a525e82c93556d92d5e7b5a0ca28b58f2`. As PRs #2–#6, #9–#12 estão merged. A PR #1 permanece separada como proveniência documental; PR #8 foi fechada sem merge.
+**Baseline histórica da integração de três frentes:** `00a3b446a3023f6e6d3be77b8ccfe9d89be38358` (PR #12). Snapshot histórico após PR #14: `0c93d37a525e82c93556d92d5e7b5a0ca28b58f2`. As PRs #2–#6, #9–#12 estão merged. A PR #1 permanece separada como proveniência documental; PR #8 foi fechada sem merge.
 
 **PR #12 — Three-Front Integration v0.1 — integrada:** conecta:
 1. BA Core `IntegratedAdaptiveLoop`: SignalEcology → SignalReceptor → plasticidade fenotípica → Homeostasis → Allostasis. Alvo defendido de propriedade única, candidatos clonados, feedback metabólico e tick temporal com commit integral.
@@ -348,9 +348,9 @@ Diretórios existentes não são alterados automaticamente; o diretório final a
 **Próxima implementação:** validar fisicamente no Zyphon a ligação Shadow → IntegratedAdaptiveLoop → Journal; depois desenvolver séries multi-coleta e fechar reconciliação/persistência entre Journal, Execution Ledger e leases. Autoridade criptográfica, key store e aprovação humana operacional precedem qualquer executor adaptativo. NeuralDNA, NeuralStem e BACKBONE permanecem independentes da memória operacional SQLite e do Execution Ledger; nesta integração estão referenciados como SpecificationOnly.
 
 
-## Atualização integrada — 2026-12-03
+## Registro histórico de atualização integrada — snapshot 0c93d37 (2026-12-03)
 
-**Baseline atual:** `main` = `0c93d37a525e82c93556d92d5e7b5a0ca28b58f2` (PR #14 merged).
+**Baseline histórica neste registro:** `main` = `0c93d37a525e82c93556d92d5e7b5a0ca28b58f2` (PR #14 merged).
 
 **PR #14 — Freshness Coverage e Journal Reopen Recovery v0.2 — integrada:**
 - políticas de frescor ampliadas para métricas procfs/cgroup emitidas pelo Shadow probe;
