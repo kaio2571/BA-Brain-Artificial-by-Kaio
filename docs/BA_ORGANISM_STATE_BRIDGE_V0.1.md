@@ -3,7 +3,7 @@
 Copyright (C) 2026 K410Sh4  
 SPDX-License-Identifier: GPL-3.0-only
 
-**Status:** implementação em branch; CI/revisão pendentes.  
+**Status:** implementação em branch; CI aprovado no commit de código `76d8e4f`; revisão/merge pendentes.  
 **Base:** `928e947ebd16453f332e0f523138887bd480be04`.  
 **Branch:** `feat/ba-organism-state-bridge-v0.1`.
 
