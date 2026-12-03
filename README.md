@@ -4,7 +4,9 @@
 
 A **Brain Artificial (BA)** é uma arquitetura computacional desenvolvimental. Ela não é definida como uma IA convencional nem como um único modelo de linguagem. O objetivo de pesquisa é construir um sistema cuja organização interna possa observar o ambiente computacional, desenvolver especializações, adaptar estratégias e evoluir de forma mensurável, segura e reversível.
 
-**Estado do repositório (fork, 2026-12-02):** a base de código da `main` após a PR #9 está no commit `2429018c3d221a15ad28798b180ecd94d1fa48cc`. Integra as PRs #2 (BA Core/Phase 5.3), #3 (K.BA Runtime 0.5), #4 (Bridge tipado), #5 (Gate C Runner 0.1), #6 (Execution Ledger 0.1) e #9 (Execution Ledger 0.2 no Host JSONL/cliente Python). A consolidação documental do estado e do roadmap está nesta PR #7. A prova física Gate C no Zyphon permanece limitada ao ensaio de 16 MiB em cgroup v2 executado no SHA `e7145e6ba65e3a0ee7d2ff98376cc5b48cf2afd4`; não comprova enforcement geral. O Ledger 0.2 oferece consultas read-only, integridade, paginação e recovery conservador no startup; não oferece execução de adaptadores nem reconciliação remota. O diretório do Ledger precisa ser dedicado e privado (`0700`); diretórios existentes não são chmodados automaticamente, e symlinks/hard links nos arquivos do banco/lock são recusados. NeuralDNA, NeuralStem e BACKBONE continuam pilares independentes da memória operacional e do Ledger.
+**Estado do repositório (2026-12-03):** a `main` integra P1 Archive (PR #16), P2 Bridge tipado (PR #17), P3 restauração read-only (PR #18), EnvironmentalSeries (PR #19) e reconciliação Archive/Journal + LeaseLifecycleJournal (PR #20). Baseline de código após esses merges: `6bdba28662e108f3e6b72871a09951681b1acae0`. O P3 reconstrói identidade, DevelopmentalMemory, Connectome ativo/candidato e fenótipos com validação semântica e round-trip `f64` bit a bit. A série ambiental é bounded e descritiva; não aciona controladores. A reconciliação é read-only; leases não são reconstituídos e o ExecutionLeaseManager continua process-local.
+
+**Validação física:** a campanha Zyphon anterior passou no SHA P2 `2cf18c2adddb879cf128c563548e9f6fcacba0a4`, antes dos merges #18–#20. Ela não comprova o P3 nem o SHA composto atual. O marco global de 35% permanece condicionado à nova campanha em Zyphon: `bash scripts/ba_continuity_35_validation.sh`. O script fixa `origin/main`, valida as três crates e executa Shadow → Journal → persistência P2 → restore P3 no mesmo Journal. Close/reopen não será descrito como crash recovery.
 
 ## 1. Princípios fundamentais
 
@@ -83,17 +85,21 @@ A telemetria RAPL mede energia do domínio exposto pelo processador (por exemplo
 
 ## 5. Estado de desenvolvimento e fonte de verdade
 
-- `main`: BA Core com Phase 5.3, K.BA Runtime 0.5 e Bridge tipado integrados.
-- PR #2: integração da regulação temporal do BA Core — merged.
-- PR #3: fundação operacional K.BA Runtime 0.5 — merged.
-- PR #4: fronteira tipada BA Core ↔ K.BA — merged.
-- HEAD da `main`: `941b837fa5a6859c9f1a171c4edf451e459d568d`.
-- CI pós-merge no HEAD atual: Bridge/BA Core, K.BA Runtime e License Policy — 3/3 success.
-- Branch `phase/gate-c-runner-v0.1`, commit `e7145e6ba65e3a0ee7d2ff98376cc5b48cf2afd4`: runner, suíte de validação e testes auxiliares; Gate C físico aprovado no Zyphon nesse SHA. A branch segue em PR #5, fora da `main`.
-- Evidência física: preflight PASS; escopo systemd com MemoryHigh=3 GiB, MemoryMax=4 GiB e MemorySwapMax=0; mmap de 16 MiB contabilizado integralmente; memory.current retornou ao baseline; contadores OOM sem incremento.
-- Próxima dependência: Execution Ledger durável, recuperação após encerramento abrupto e integração com Guardian/Journal/leases.
+**Baseline de código após os merges de continuidade:** `6bdba28662e108f3e6b72871a09951681b1acae0`.
 
-PRs históricas de outros repositórios ou branches não devem ser interpretadas como integradas neste fork. A fonte de verdade é sempre a branch `main`, o SHA atual e as evidências associadas a esse SHA.
+- PR #16 — P1 Developmental Snapshot Archive: merged (`928e947ebd16453f332e0f523138887bd480be04`).
+- PR #17 — P2 Bridge tipado e persistência do estado do organismo: merged (`2cf18c2adddb879cf128c563548e9f6fcacba0a4`).
+- PR #18 — P3 restauração desenvolvimental read-only: merged (`6bdba28662e108f3e6b72871a09951681b1acae0`).
+- PR #19 — EnvironmentalSeries v0.1: merged (`ebe10a1a7e614114ee452d783ae0fd9e9ec4a981`).
+- PR #20 — reconciliação Archive/Journal e LeaseLifecycleJournal: merged (`68df940fc2ad7763339dc0f5316aaa288606ceab`).
+
+**Estado das capacidades:** a persistência e restauração do núcleo do organismo, as séries ambientais bounded e a reconciliação read-only estão disponíveis na `main`. A restauração usa verificação de identidade, schema, digest, hash-chain, sequência e proveniência Journal. Os testes P3 exigem round-trip bit a bit dos campos `f64`.
+
+**Limites ainda ativos:** EnvironmentalSeries ainda não é persistido no manifesto do organismo nem conectado como controlador. O LeaseLifecycleJournal preserva transições, mas não reconstrói reservas; ExecutionLeaseManager continua process-local. Body topology, environment state, metabolic state e temporal evidence permanecem ausentes/null no schema v1. NeuralDNA, NeuralStem e BACKBONE permanecem `SpecificationOnly`; hereditariedade e diferenciação não estão implementadas.
+
+**Validação física:** a campanha Zyphon anterior passou no baseline P2 `2cf18c2adddb879cf128c563548e9f6fcacba0a4`; não valida o SHA composto após P3/#19/#20. A nova campanha está preparada em `scripts/ba_continuity_35_validation.sh`. Não declarar 35% global concluído antes do PASS no Zyphon, no SHA fixado pelo script.
+
+O Gate C físico anterior no Zyphon continua limitado ao ensaio de 16 MiB em cgroup v2 no commit `e7145e6ba65e3a0ee7d2ff98376cc5b48cf2afd4`; não comprova enforcement geral. A fonte de verdade é sempre `main`, o SHA usado e as evidências vinculadas a esse SHA.
 
 ## 6. Licenciamento
 
@@ -120,6 +126,8 @@ Antes de qualquer distribuição, é necessário conferir versões exatas, licen
 - [Roadmap](docs/ROADMAP.md)
 - [Princípios evolutivos](docs/EVOLUTIONARY_PRINCIPLES.md)
 - [Pesquisa e validação](docs/RESEARCH_AND_VALIDATION.md)
+- [Continuidade integrada P1/P2/P3, ambiente e Ledger](docs/BA_CONTINUITY_INTEGRATED_V0.1.md)
+- [Validação de continuidade no Zyphon](scripts/ba_continuity_35_validation.sh)
 - [Licenciamento](docs/LICENSING.md)
 
 **Diretriz:** construir uma BA que aprenda a adaptar sua organização ao ambiente, mas que só transforme hipóteses em capacidades após validação técnica, matemática, experimental e de segurança.
