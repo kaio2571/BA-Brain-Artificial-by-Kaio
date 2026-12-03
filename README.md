@@ -66,6 +66,7 @@ Objetivos arquiteturais: NeuralMap deverá representar grafos e workflows; Neura
 
 ### Pesquisa de desenvolvimento: NeuralDNA, NeuralStem e sono computacional (SpecificationOnly)
 Linhas conceituais para hereditariedade/blueprints, orquestração do desenvolvimento e ciclos de consolidação, simulação e reorganização. O ciclo de sono computacional ainda é proposta: não executa durante S3/S4; pode futuramente usar janelas de atividade e despertares programados se o sistema operacional e o hardware oferecerem suporte.
+
 ## 4. Arquitetura de adaptação e segurança
 
 A BA deve separar cinco operações:
