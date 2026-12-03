@@ -746,3 +746,78 @@ fn developmental_snapshot_requires_journal_correlation_and_detects_payload_tampe
     assert!(ledger.verify_integrity().is_err());
 }
 
+
+#[test]
+fn developmental_snapshot_schema_migrates_existing_v2_database() {
+    let directory = TestDirectory::new();
+    let database = directory.database();
+    let connection = Connection::open(&database).unwrap();
+    connection
+        .execute_batch(
+            "CREATE TABLE execution_operations (
+                operation_id TEXT PRIMARY KEY,
+                intent_json TEXT NOT NULL,
+                intent_sha256 TEXT NOT NULL,
+                status TEXT NOT NULL,
+                created_at_unix_ms INTEGER NOT NULL,
+                started_at_unix_ms INTEGER,
+                finished_at_unix_ms INTEGER,
+                receipt_json TEXT,
+                receipt_sha256 TEXT,
+                receipt_error_code TEXT
+             );
+             CREATE TABLE execution_ledger_events (
+                sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+                operation_id TEXT NOT NULL,
+                event_json TEXT NOT NULL,
+                previous_hash TEXT NOT NULL,
+                event_hash TEXT NOT NULL
+             );
+             CREATE TABLE decision_journal_events (
+                sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+                event_json TEXT NOT NULL,
+                previous_hash TEXT NOT NULL,
+                event_hash TEXT NOT NULL
+             );
+             PRAGMA user_version=2;",
+        )
+        .unwrap();
+    drop(connection);
+
+    let ledger = ExecutionLedger::open(&database).unwrap();
+    let version: i64 = Connection::open(&database)
+        .unwrap()
+        .pragma_query_value(None, "user_version", |row| row.get(0))
+        .unwrap();
+    assert_eq!(version, 3);
+    ledger.verify_integrity().unwrap();
+}
+
+#[test]
+fn developmental_snapshot_rows_are_append_only() {
+    let directory = TestDirectory::new();
+    let database = directory.database();
+    let mut ledger = ExecutionLedger::open(&database).unwrap();
+    ledger
+        .store_domain_snapshot_with_journal_events(
+            sample_domain_snapshot("snapshot-immutable"),
+            vec![snapshot_commit_event("snapshot-immutable")],
+        )
+        .unwrap();
+
+    let connection = Connection::open(&database).unwrap();
+    assert!(connection
+        .execute(
+            "UPDATE developmental_snapshots SET domain='mutated' WHERE snapshot_id=?1",
+            ["snapshot-immutable"],
+        )
+        .is_err());
+    assert!(connection
+        .execute(
+            "DELETE FROM developmental_snapshots WHERE snapshot_id=?1",
+            ["snapshot-immutable"],
+        )
+        .is_err());
+    ledger.verify_integrity().unwrap();
+}
+
