@@ -7,6 +7,27 @@
 
 Priorizar fundamentos integrados, observáveis e reversíveis. Cada fase precisa de contratos, testes determinísticos, evidências, documentação e critérios de saída. Fases podem se sobrepor quando isso não comprometer a integridade dos contratos.
 
+## Estado atual — Continuidade integrada (2026-12-03)
+
+**Baseline de código após os merges:** `6bdba28662e108f3e6b72871a09951681b1acae0`. Este snapshot passa a superseder o resumo histórico abaixo quando houver divergência.
+
+- **PR #16 — P1 Archive:** integrada (`928e947ebd16453f332e0f523138887bd480be04`).
+- **PR #17 — P2 Persistência tipada:** integrada (`2cf18c2adddb879cf128c563548e9f6fcacba0a4`).
+- **PR #18 — P3 Restore read-only:** integrada (`6bdba28662e108f3e6b72871a09951681b1acae0`).
+- **PR #19 — EnvironmentalSeries v0.1:** integrada (`ebe10a1a7e614114ee452d783ae0fd9e9ec4a981`).
+- **PR #20 — Archive/Journal reconciliation + LeaseLifecycleJournal:** integrada (`68df940fc2ad7763339dc0f5316aaa288606ceab`).
+
+**Capacidade integrada:** persistir estado desenvolvimental versionado; restaurar identidade, memória, Connectome ativo/candidato e fenótipos em modo read-only; manter séries ambientais bounded por domínio; reconciliar Archive/Journal e registrar transições de leases.
+
+**Limites ainda ativos:** close/reopen não é crash/power-loss injection; o ExecutionLeaseManager continua process-local e não reconstitui reservas; EnvironmentalSeries ainda não é persistido no manifesto nem conectado ao controlador; body topology, environment, metabolism e temporal evidence seguem ausentes/null no schema v1; NeuralDNA, NeuralStem e BACKBONE permanecem `SpecificationOnly`.
+
+**Zyphon:** a campanha anterior passou no SHA P2 `2cf18c2`, mas antecede os merges #18–#20. O marco de 35% só fecha após executar `scripts/ba_continuity_35_validation.sh` no SHA atual fixado por `origin/main`, com restore P3 confirmado no mesmo Journal do Shadow.
+
+**Próximos gates:** (1) validar o SHA composto no Zyphon; (2) crash injection no Archive/Journal sem replay; (3) persistir DTOs ambientais próprios; (4) integrar LeaseLifecycleJournal ao admission path com fail-closed; (5) avançar NeuralDNA/NeuralStem/BACKBONE por gates independentes.
+
+Documento operacional detalhado: [BA Continuidade Integrada v0.1](BA_CONTINUITY_INTEGRATED_V0.1.md).
+
+
 ## Estado integrado e próxima sequência (2026-12-03)
 
 **Baseline histórica da integração de três frentes:** `00a3b446a3023f6e6d3be77b8ccfe9d89be38358` (PR #12). Snapshot atual após PR #14: `0c93d37a525e82c93556d92d5e7b5a0ca28b58f2`. As PRs #2–#6, #9–#12 estão merged. A PR #1 permanece separada como proveniência documental; PR #8 foi fechada sem merge.
