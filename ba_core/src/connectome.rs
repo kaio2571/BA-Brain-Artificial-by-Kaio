@@ -76,6 +76,8 @@ pub struct ErrorMetrics {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ConnectomeCandidate {
     base_revision: u64,
+    /// Immutable source graph snapshot; revision numbers alone are not globally unique.
+    base_snapshot: Connectome,
     connectome: Connectome,
     training_case_count: usize,
 }
@@ -259,7 +261,7 @@ impl Connectome {
     }
 
     /// Generate a candidate by supervised delta updates to output-layer weights.
-    /// Training and validation examples are separate and exact duplicates are rejected.
+    /// Training and validation stimuli are separate; shared input vectors are rejected.
     pub fn propose_weight_plasticity(
         &self,
         training_cases: &[ConnectomeCase],
@@ -276,10 +278,11 @@ impl Connectome {
         }
         validate_dataset(self, training_cases)?;
         validate_dataset(self, validation_cases)?;
-        if training_cases
-            .iter()
-            .any(|training| validation_cases.contains(training))
-        {
+        if training_cases.iter().any(|training| {
+            validation_cases
+                .iter()
+                .any(|validation| training.inputs == validation.inputs)
+        }) {
             return Err(ConnectomeError::TrainingValidationOverlap);
         }
 
@@ -324,6 +327,7 @@ impl Connectome {
 
         Ok(ConnectomeCandidate {
             base_revision: self.revision,
+            base_snapshot: self.clone(),
             connectome: candidate,
             training_case_count: training_cases.len(),
         })
@@ -338,6 +342,7 @@ impl Connectome {
         self.validate()?;
         validate_policy(policy)?;
         if candidate.base_revision != self.revision
+            || &candidate.base_snapshot != self
             || candidate.connectome.revision
                 != self
                     .revision
@@ -626,6 +631,39 @@ mod tests {
         assert_eq!(
             changed.evaluate_candidate(&candidate, &[case(0.5, 0.8), case(0.9, 0.8)], policy()),
             Err(ConnectomeError::StaleCandidate)
+        );
+    }
+
+    #[test]
+    fn candidate_is_rejected_when_graph_changes_without_revision_bump() {
+        let active = base_connectome();
+        let candidate = active
+            .propose_weight_plasticity(
+                &[case(0.4, 0.8)],
+                &[case(0.5, 0.8), case(0.9, 0.8)],
+                policy(),
+            )
+            .unwrap();
+
+        let mut changed = active.clone();
+        changed.synapses[0].weight = 0.2;
+        assert_eq!(changed.revision, active.revision);
+        assert_eq!(
+            changed.evaluate_candidate(&candidate, &[case(0.5, 0.8), case(0.9, 0.8)], policy()),
+            Err(ConnectomeError::StaleCandidate)
+        );
+    }
+
+    #[test]
+    fn shared_training_validation_inputs_are_rejected_even_with_different_targets() {
+        let active = base_connectome();
+        assert_eq!(
+            active.propose_weight_plasticity(
+                &[case(0.5, 0.8)],
+                &[case(0.5, 0.7), case(0.9, 0.8)],
+                policy(),
+            ),
+            Err(ConnectomeError::TrainingValidationOverlap)
         );
     }
 
