@@ -25,7 +25,7 @@
 - **PR #25 — HEAD `351a2ae57630b54450eddabae7a32fedb855da6e`:** K.BA Rust 1.75 e stable, Bridge, shell/safety checks e License Policy aprovados. Os testes `crash_child_aborts_between_archive_and_journal_commit` e `archive_and_journal_recover_atomically_after_process_crash` passaram.
 - **PR #26 — HEAD `317c6aafcd2705d8aac28825711d5c644fe6e358`:** BA Core Rust 1.75 e stable, Bridge/Clippy/testes e License Policy aprovados. Passaram os testes de checkpoint round-trip, rejeição de schema/sequence replay, limite de streams, Archive round-trip e idempotência.
 - **PR #27 — HEAD `e39950759f818297993685ec2e4a733bcacdd05b`:** K.BA Rust 1.75 e stable, Bridge e License Policy aprovados. `governed_runtime_fails_closed_when_durable_lease_grant_cannot_be_recorded` confirmou falha fechada e executor sem chamadas.
-- **PR #28 — HEAD `19a3d447a350c9e7e7ff68562f8a3e9b7204aa9a1b`:** BA Core Rust 1.75 e stable, Bridge e License Policy aprovados. Testes cobrem pré-requisitos, DAG, regressão da pior região, baseline stale, aprovação separada e rollback.
+- **PR #28 — HEAD `19a3d447a350c9e7ff68562f8a3e9b7204aa9a1b`:** BA Core Rust 1.75 e stable, Bridge e License Policy aprovados. Testes cobrem pré-requisitos, DAG, regressão da pior região, baseline stale, aprovação separada e rollback.
 
 **CI pós-merge de `cd2d09a6`:** Bridge run `47110865960`, BA Core run `47110865989` e License Policy run `47110866101` concluíram com sucesso.
 
