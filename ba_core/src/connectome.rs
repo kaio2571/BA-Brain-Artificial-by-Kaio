@@ -789,5 +789,4 @@ mod tests {
             Err(ConnectomeError::NonForwardConnection(10))
         );
     }
-
 }
