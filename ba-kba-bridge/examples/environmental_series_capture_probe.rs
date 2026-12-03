@@ -189,6 +189,8 @@ fn main() -> Result<(), String> {
     let mut rejected_unqualified = 0usize;
     let mut rejected_invalid = 0usize;
     let mut rejected_out_of_order = 0usize;
+    let mut rejected_stream_capacity = 0usize;
+    let mut evicted_samples = 0usize;
     let mut provider_batches = 0usize;
     let mut observed_metrics = 0usize;
 
@@ -280,6 +282,12 @@ fn main() -> Result<(), String> {
             receipt.rejected_out_of_order,
             "rejected_out_of_order",
         )?;
+        checked_add(
+            &mut rejected_stream_capacity,
+            receipt.rejected_stream_capacity,
+            "rejected_stream_capacity",
+        )?;
+        checked_add(&mut evicted_samples, receipt.evicted_samples, "evicted_samples")?;
 
         println!(
             "sample={} batches={} observations={} accepted={} rejected_not_fresh={} rejected_unqualified={} rejected_invalid={} rejected_out_of_order={}",
@@ -347,6 +355,8 @@ fn main() -> Result<(), String> {
     println!("rejected_unqualified={rejected_unqualified}");
     println!("rejected_invalid={rejected_invalid}");
     println!("rejected_out_of_order={rejected_out_of_order}");
+    println!("rejected_stream_capacity={rejected_stream_capacity}");
+    println!("evicted_samples={evicted_samples}");
     println!("environmental_stream_count={}", restored.stream_count());
     println!("environmental_trend_count={}", restored.trends().len());
     println!("environmental_archive_already_present={}", receipt.already_present);
