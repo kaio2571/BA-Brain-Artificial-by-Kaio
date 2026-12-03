@@ -14,12 +14,12 @@ mod guardian;
 mod host;
 mod ids;
 mod journal;
-mod snapshot_reconciliation;
 mod network;
-mod planner;
 mod persistent_lease;
+mod planner;
 mod resources;
 mod runtime;
+mod snapshot_reconciliation;
 mod types;
 
 pub use execution_control::{
