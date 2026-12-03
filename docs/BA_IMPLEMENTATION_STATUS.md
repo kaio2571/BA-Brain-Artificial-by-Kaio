@@ -270,7 +270,7 @@ Padrão para todas as fases futuras: [BA_ERROR_HANDLING_STANDARD.md](BA_ERROR_HA
 - **main:** `0c93d37a525e82c93556d92d5e7b5a0ca28b58f2`.
 - **PR #14:** merged por squash. Freshness coverage ampliada; recibo Allostasis mais auditável; Journal close/reopen e recuperação do episódio verificados pelo probe. Isso não comprova crash/power-loss recovery.
 - **CI pré-merge do HEAD `03b750efccd8d9dc1c124bd7721d434f525fe5aa`:** GPL-3.0-only PASS; K.BA Rust 1.75/stable PASS; Python client/cognitive memory PASS; Bridge Rust 1.75 fmt/Clippy/testes e safety contracts PASS.
-- **CI pós-merge no commit `0c93d37`:** workflows disparados; resultados ainda em execução no momento deste registro.
+- **CI pós-merge no commit `0c93d37`:** PASS — License Policy, K.BA Runtime (Rust 1.75/stable e Python) e BA Core ↔ K.BA Bridge (fmt, Clippy, testes e safety contracts).
 - **Zyphon:** execução física do novo snapshot NOT RUN; será realizada depois dos incrementos de software.
 
 ### Próxima arquitetura — persistência integrada do estado do organismo
