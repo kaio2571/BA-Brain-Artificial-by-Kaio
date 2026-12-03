@@ -57,8 +57,8 @@ impl std::error::Error for OrganismStateArchiveError {}
 
 /// Inputs for one immutable organism-state capture.
 ///
-/// `capture_id` must be globally unique for the organism/capture. Retrying the
-/// same capture ID with the same state is idempotent; changed state conflicts.
+/// `capture_id` must be globally unique across the Archive. Retrying the same
+/// capture ID with the same state is idempotent; changed state conflicts.
 pub struct OrganismStateCapture<'a> {
     pub capture_id: &'a str,
     pub memory: &'a DevelopmentalMemory,
@@ -172,6 +172,17 @@ pub fn persist_organism_state(
             {
                 return Err(OrganismStateArchiveError::InvalidParentManifest(
                     "parent is not a compatible manifest for this organism".to_owned(),
+                ));
+            }
+            let parent_value: Value = serde_json::from_slice(&parent.payload).map_err(|error| {
+                OrganismStateArchiveError::InvalidParentManifest(error.to_string())
+            })?;
+            if parent_value["schema_version"].as_u64()
+                != Some(u64::from(SNAPSHOT_SCHEMA_VERSION))
+                || parent_value["organism_id"].as_str() != Some(identity.identity_id.as_str())
+            {
+                return Err(OrganismStateArchiveError::InvalidParentManifest(
+                    "parent manifest payload identity/schema mismatch".to_owned(),
                 ));
             }
             Some(snapshot_reference(&parent))
@@ -689,16 +700,7 @@ fn archive_error(
 mod tests {
     use super::*;
     use crate::record_developmental_episode;
-    use ba_core::connectome::{
-        ConnectomeCase, ConnectomeNode, ConnectomeNodeRole, PlasticityPolicy, Synapse,
-    };
-    use ba_core::developmental_memory::{
-        DevelopmentalEpisode, DevelopmentalPillarReference,
-    };
-    use kba_cognitive_runtime::{
-        DecisionJournal, ExecutionLedger, JournalEventInput, JournalEventKind,
-    };
-    use std::collections::BTreeMap;
+    use ba_core::connectome::{ConnectomeCase, PlasticityPolicy};
     use std::fs;
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicU64, Ordering};
