@@ -189,7 +189,7 @@ fn run(journal_directory: &Path, source_shadow_cycle_id: &str) -> Result<(), Box
     }
 
     let database = journal_directory.join("temporal-shadow.sqlite3");
-    let mut ledger = ExecutionLedger::open(database)?;
+    let mut ledger = ExecutionLedger::open(&database)?;
     ledger.verify_integrity()?;
     let journal = DecisionJournal;
 
@@ -259,7 +259,7 @@ fn run(journal_directory: &Path, source_shadow_cycle_id: &str) -> Result<(), Box
     let identity = build_identity();
     let mut memory = DevelopmentalMemory::new(identity.clone())?;
     let episode = DevelopmentalEpisode {
-        episode_id: format!("episode-{}", organism.tick),
+        episode_id: format!("episode-{}-tick-{}", source_shadow_cycle_id, organism.tick),
         identity_id: identity.identity_id.clone(),
         source_shadow_cycle_id: source_shadow_cycle_id.to_owned(),
         adaptive_cycle_tick: organism.tick,
@@ -271,6 +271,37 @@ fn run(journal_directory: &Path, source_shadow_cycle_id: &str) -> Result<(), Box
 
     let receipt = record_developmental_episode(&mut ledger, &journal, &identity, &episode)?;
     ledger.verify_integrity()?;
+
+    // Exercise a real storage-boundary reopen before reporting durable success.
+    // This is a close/reopen recovery check, not a power-loss or crash-injection test.
+    drop(ledger);
+    let reopened_ledger = ExecutionLedger::open(database)?;
+    reopened_ledger.verify_integrity()?;
+    let mut after_sequence = 0_i64;
+    let mut recovered_episode = false;
+    loop {
+        let page = journal.list_page(&reopened_ledger, after_sequence, 100)?;
+        for event in &page.events {
+            if event.payload.subject_id == episode.episode_id
+                && event.payload.details.get("record_type").map(String::as_str)
+                    == Some("developmental_episode_recorded")
+            {
+                recovered_episode = true;
+            }
+        }
+        match page.next_after_sequence {
+            Some(next) => after_sequence = next,
+            None => break,
+        }
+    }
+    if !recovered_episode {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::Other,
+            "developmental episode was not recoverable after Journal reopen",
+        )
+        .into());
+    }
+    reopened_ledger.verify_integrity()?;
 
     println!("=== BA three-front integration validation ===");
     println!("environment_source=deterministic_controlled_fixture");
@@ -318,6 +349,9 @@ fn run(journal_directory: &Path, source_shadow_cycle_id: &str) -> Result<(), Box
     println!("journal_first_sequence={}", receipt.first_sequence);
     println!("journal_last_sequence={}", receipt.last_sequence);
     println!("journal_integrity=verified");
+    println!("journal_reopen_integrity=verified");
+    println!("developmental_episode_recovered_after_reopen=true");
+    println!("recovery_scope=close_reopen_not_crash_injection");
     println!("runtime_execution=false");
     println!("host_resource_mutations=none");
     println!("probe_result=completed");
