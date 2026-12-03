@@ -11,8 +11,9 @@
 use crate::hardware_telemetry::{
     MetricKind, MetricObservation, MetricScope, MetricUnit, ObservationStatus, SampleTime,
 };
-use crate::temporal_evidence::TemporalSequenceAssessment;
-use crate::temporal_evidence::{TemporalEvidenceSnapshot, TemporalObservationEvidence};
+use crate::temporal_evidence::{
+    TemporalEvidenceSnapshot, TemporalSequenceAssessment,
+};
 use crate::temporal_regulation::TemporalAssessment;
 use std::collections::{BTreeMap, VecDeque};
 
@@ -169,13 +170,14 @@ impl EnvironmentalSeries {
                 }
             });
 
+            let sequence_or_clock_regressed = stream.samples.back().map_or(false, |previous| {
+                let previous_sequence = previous.sampled_at.sequence.unwrap_or(0);
+                sequence <= previous_sequence
+                    || sampled_at.monotonic_ticks < previous.sampled_at.monotonic_ticks
+            });
             if stream.unit != observation.unit
                 || stream.clock_domain != sampled_at.clock_domain
-                || stream.samples.back().is_some_and(|previous| {
-                    let previous_sequence = previous.sampled_at.sequence.unwrap_or(0);
-                    sequence <= previous_sequence
-                        || sampled_at.monotonic_ticks < previous.sampled_at.monotonic_ticks
-                })
+                || sequence_or_clock_regressed
             {
                 receipt.rejected_out_of_order += 1;
                 continue;
@@ -278,7 +280,7 @@ fn stream_key(observation: &MetricObservation<f64>, clock_domain: &str) -> Strin
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::temporal_evidence::{TemporalEvidenceSnapshot, TemporalSequenceAssessment};
+    use crate::temporal_evidence::TemporalObservationEvidence;
     use crate::temporal_regulation::TemporalAssessment;
 
     fn evidence(
