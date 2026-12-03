@@ -755,4 +755,39 @@ mod tests {
             Err(ConnectomeError::NonForwardConnection(10))
         );
     }
+    #[test]
+    fn persisted_candidate_reconstruction_preserves_exact_source_graph() {
+        let base = base_connectome();
+        let training = vec![case(0.4, 0.8), case(0.7, 0.8)];
+        let validation = vec![case(0.5, 0.8), case(0.6, 0.8)];
+        let original = base
+            .propose_weight_plasticity(&training, &validation, policy())
+            .unwrap();
+        let restored = ConnectomeCandidate::from_persisted_snapshot(
+            base.clone(),
+            original.connectome().clone(),
+            original.training_case_count(),
+        )
+        .unwrap();
+        assert_eq!(restored.base_snapshot(), &base);
+        assert_eq!(restored.connectome(), original.connectome());
+        assert_eq!(restored.training_case_count(), 2);
+    }
+
+    #[test]
+    fn persisted_candidate_reconstruction_rejects_structural_rewiring() {
+        let base = base_connectome();
+        let training = vec![case(0.4, 0.8), case(0.7, 0.8)];
+        let validation = vec![case(0.5, 0.8), case(0.6, 0.8)];
+        let original = base
+            .propose_weight_plasticity(&training, &validation, policy())
+            .unwrap();
+        let mut altered = original.connectome().clone();
+        altered.synapses[0].target = altered.nodes[0].id;
+        assert_eq!(
+            ConnectomeCandidate::from_persisted_snapshot(base, altered, 2),
+            Err(ConnectomeError::NonForwardConnection(10))
+        );
+    }
+
 }
