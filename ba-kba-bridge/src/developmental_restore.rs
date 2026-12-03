@@ -451,23 +451,17 @@ fn parse_episode(value: &Value) -> Result<DevelopmentalEpisode, OrganismStateRes
         source_shadow_cycle_id: string(value, "source_shadow_cycle_id", "memory episode")?
             .to_owned(),
         adaptive_cycle_tick: number_u64(value, "adaptive_cycle_tick", "memory episode")?,
-        phenotype_snapshot_before: string(
-            value,
-            "phenotype_snapshot_before",
-            "memory episode",
-        )?
-        .to_owned(),
+        phenotype_snapshot_before: string(value, "phenotype_snapshot_before", "memory episode")?
+            .to_owned(),
         phenotype_snapshot_candidate: string(
             value,
             "phenotype_snapshot_candidate",
             "memory episode",
         )?
         .to_owned(),
-        connectome_evaluation: parse_evaluation(
-            value.get("connectome_evaluation").ok_or_else(|| {
-                invalid_artifact("memory episode", "connectome_evaluation is missing")
-            })?,
-        )?,
+        connectome_evaluation: parse_evaluation(value.get("connectome_evaluation").ok_or_else(
+            || invalid_artifact("memory episode", "connectome_evaluation is missing"),
+        )?)?,
     };
     episode
         .validate()
@@ -486,9 +480,12 @@ fn parse_evaluation(value: &Value) -> Result<ConnectomeEvaluation, OrganismState
         "accepted_for_review" => PlasticityDecision::AcceptedForReview,
         "rejected_no_mean_improvement" => PlasticityDecision::RejectedNoMeanImprovement,
         "rejected_worst_case_regression" => PlasticityDecision::RejectedWorstCaseRegression,
-        other => return Err(invalid_artifact("connectome_evaluation", format!(
-            "unknown decision {other}"
-        ))),
+        other => {
+            return Err(invalid_artifact(
+                "connectome_evaluation",
+                format!("unknown decision {other}"),
+            ))
+        }
     };
     Ok(ConnectomeEvaluation {
         base_revision: number_u64(value, "base_revision", "connectome_evaluation")?,
@@ -496,7 +493,11 @@ fn parse_evaluation(value: &Value) -> Result<ConnectomeEvaluation, OrganismState
         training_case_count: number_usize(value, "training_case_count", "connectome_evaluation")?,
         validation,
         baseline,
-        mean_error_improvement: number_f64(value, "mean_error_improvement", "connectome_evaluation")?,
+        mean_error_improvement: number_f64(
+            value,
+            "mean_error_improvement",
+            "connectome_evaluation",
+        )?,
         worst_case_regression: number_f64(value, "worst_case_regression", "connectome_evaluation")?,
         minimum_mean_error_improvement: number_f64(
             value,
@@ -627,7 +628,10 @@ fn parse_phenotypes(value: &Value) -> Result<Vec<AdaptivePhenotype>, OrganismSta
         ));
     }
     let mut regions = BTreeSet::new();
-    if phenotypes.iter().any(|item| !regions.insert(item.region_id)) {
+    if phenotypes
+        .iter()
+        .any(|item| !regions.insert(item.region_id))
+    {
         return Err(invalid_artifact(
             "adaptive_phenotype",
             "duplicate phenotype region",
