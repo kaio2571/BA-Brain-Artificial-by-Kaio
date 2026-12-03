@@ -768,9 +768,8 @@ impl ExecutionLedger {
         }
 
         if let Some(parent_id) = &input.parent_snapshot_id {
-            let parent = read_domain_snapshot(&tx, parent_id)?.ok_or_else(|| {
-                ExecutionLedgerError::SnapshotParentMissing(parent_id.clone())
-            })?;
+            let parent = read_domain_snapshot(&tx, parent_id)?
+                .ok_or_else(|| ExecutionLedgerError::SnapshotParentMissing(parent_id.clone()))?;
             verify_domain_snapshot_payload(&parent)?;
             if calculate_domain_snapshot_hash(&parent)? != parent.snapshot_hash {
                 return Err(ExecutionLedgerError::SnapshotCorrupt(format!(
@@ -881,7 +880,9 @@ impl ExecutionLedger {
     ) -> Result<DomainSnapshotsPage, ExecutionLedgerError> {
         validate_page_limit(limit)?;
         if after_sequence < 0 {
-            return Err(ExecutionLedgerError::InvalidField("snapshot.after_sequence"));
+            return Err(ExecutionLedgerError::InvalidField(
+                "snapshot.after_sequence",
+            ));
         }
         let rows = {
             let mut statement = self.connection.prepare(
@@ -1381,7 +1382,10 @@ impl ExecutionLedger {
                          WHERE sequence BETWEEN ?1 AND ?2 ORDER BY sequence",
                     )?;
                     let rows = statement.query_map(
-                        params![snapshot.journal_first_sequence, snapshot.journal_last_sequence],
+                        params![
+                            snapshot.journal_first_sequence,
+                            snapshot.journal_last_sequence
+                        ],
                         |row| row.get::<_, String>(0),
                     )?;
                     rows.collect::<Result<Vec<_>, _>>()?
@@ -1399,9 +1403,7 @@ impl ExecutionLedger {
                     let payload: crate::journal::JournalEventPayload =
                         serde_json::from_str(&event_json)
                             .map_err(|error| ExecutionLedgerError::Corrupt(error.to_string()))?;
-                    if payload.correlation_id.as_deref()
-                        != Some(snapshot.snapshot_id.as_str())
-                    {
+                    if payload.correlation_id.as_deref() != Some(snapshot.snapshot_id.as_str()) {
                         return Err(ExecutionLedgerError::SnapshotCorrupt(format!(
                             "Journal correlation mismatch for snapshot {}.",
                             snapshot.snapshot_id
@@ -1427,7 +1429,6 @@ impl ExecutionLedger {
         Ok(())
     }
 }
-
 
 const MAX_JOURNAL_BATCH_SIZE: usize = 32;
 
@@ -1456,12 +1457,16 @@ fn validate_domain_snapshot_input(
     validate_domain_label(&input.artifact_kind, "snapshot.artifact_kind")?;
     validate_identifier(&input.source_revision, "snapshot.source_revision", 128)?;
     if input.schema_version == 0 {
-        return Err(ExecutionLedgerError::InvalidField("snapshot.schema_version"));
+        return Err(ExecutionLedgerError::InvalidField(
+            "snapshot.schema_version",
+        ));
     }
     if let Some(parent_id) = &input.parent_snapshot_id {
         validate_identifier(parent_id, "snapshot.parent_snapshot_id", 128)?;
         if parent_id == &input.snapshot_id {
-            return Err(ExecutionLedgerError::InvalidField("snapshot.parent_snapshot_id"));
+            return Err(ExecutionLedgerError::InvalidField(
+                "snapshot.parent_snapshot_id",
+            ));
         }
     }
     if input.payload.is_empty() || input.payload.len() > MAX_DOMAIN_SNAPSHOT_BYTES {
@@ -1562,9 +1567,7 @@ fn read_domain_snapshot(
         .map_err(ExecutionLedgerError::from)
 }
 
-fn row_to_domain_snapshot(
-    row: &rusqlite::Row<'_>,
-) -> rusqlite::Result<DomainSnapshot> {
+fn row_to_domain_snapshot(row: &rusqlite::Row<'_>) -> rusqlite::Result<DomainSnapshot> {
     let schema_version: i64 = row.get(5)?;
     let schema_version = u16::try_from(schema_version).map_err(|_| {
         rusqlite::Error::FromSqlConversionFailure(
@@ -1595,9 +1598,7 @@ fn row_to_domain_snapshot(
     })
 }
 
-fn verify_domain_snapshot_payload(
-    snapshot: &DomainSnapshot,
-) -> Result<(), ExecutionLedgerError> {
+fn verify_domain_snapshot_payload(snapshot: &DomainSnapshot) -> Result<(), ExecutionLedgerError> {
     if sha256_bytes(&snapshot.payload) != snapshot.payload_sha256 {
         return Err(ExecutionLedgerError::SnapshotCorrupt(format!(
             "Payload digest mismatch for {}.",
@@ -1644,10 +1645,7 @@ fn snapshot_matches_input(
         && snapshot.payload_sha256 == payload_sha256
 }
 
-fn snapshot_receipt(
-    snapshot: &DomainSnapshot,
-    already_present: bool,
-) -> DomainSnapshotReceipt {
+fn snapshot_receipt(snapshot: &DomainSnapshot, already_present: bool) -> DomainSnapshotReceipt {
     DomainSnapshotReceipt {
         sequence: snapshot.sequence,
         snapshot_id: snapshot.snapshot_id.clone(),
