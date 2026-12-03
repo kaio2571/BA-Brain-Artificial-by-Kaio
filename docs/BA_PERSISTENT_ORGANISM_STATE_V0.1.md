@@ -237,7 +237,7 @@ No baseline `0c93d37`:
 **Branch:** `feat/ba-developmental-snapshot-archive-v0.1-impl`. **Estado:** implementação submetida à CI; ainda não integrada.
 
 A primeira fatia do Archive está implementada no K.BA Execution Ledger:
-- migração de schema v2→v3 cria `developmental_snapshots` e índices sem reescrever os registros anteriores;
+- migração de schema v1/v2→v3 cria `developmental_snapshots` e índices sem reescrever os registros anteriores;
 - snapshots guardam payload opaco limitado a 8 MiB, schema, identidade do organismo, domínio, tipo de artefato, revisão de origem, referência ao pai, digest SHA-256, sequências do lote Journal e hash encadeado;
 - triggers impedem UPDATE/DELETE dos snapshots;
 - `store_domain_snapshot_with_journal_events` grava snapshot e lote Journal na mesma transação `IMMEDIATE`;
