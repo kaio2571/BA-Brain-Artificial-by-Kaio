@@ -491,7 +491,7 @@ mod tests {
             fs::set_permissions(&directory, fs::Permissions::from_mode(0o700)).unwrap();
         }
         let database = directory.join("ledger.sqlite3");
-        let ledger = ExecutionLedger::open(&database).unwrap();
+        let ledger = ExecutionLedger::open(database).unwrap();
         (directory, ledger)
     }
 
