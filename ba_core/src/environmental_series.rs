@@ -16,6 +16,9 @@ use crate::temporal_regulation::TemporalAssessment;
 use std::collections::{BTreeMap, VecDeque};
 
 pub const MAX_ENVIRONMENTAL_SERIES_SAMPLES: usize = 4096;
+/// Hard cap on distinct provider/metric/scope/device/clock streams.
+pub const MAX_ENVIRONMENTAL_SERIES_STREAMS: usize = 256;
+pub const ENVIRONMENTAL_SERIES_CHECKPOINT_SCHEMA: u16 = 1;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EnvironmentalSeriesPolicy {
@@ -36,6 +39,9 @@ impl EnvironmentalSeriesPolicy {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EnvironmentalSeriesError {
     InvalidCapacity,
+    UnsupportedCheckpointSchema,
+    TooManyStreams,
+    InvalidCheckpoint,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -45,6 +51,8 @@ pub struct EnvironmentalSeriesSample {
     pub unit: MetricUnit,
     pub status: ObservationStatus,
     pub confidence: Option<f32>,
+    pub freshness_limit_ms: Option<u64>,
+    pub estimation_method: Option<String>,
     pub temporal_age_ns: u128,
 }
 
@@ -68,6 +76,7 @@ pub struct EnvironmentalSeriesIngestReceipt {
     pub rejected_without_value: usize,
     pub rejected_invalid: usize,
     pub rejected_out_of_order: usize,
+    pub rejected_stream_capacity: usize,
     pub evicted_samples: usize,
 }
 
@@ -86,6 +95,15 @@ pub struct EnvironmentalTrend {
     pub elapsed_ns: u128,
     pub delta: f64,
     pub rate_per_second: f64,
+}
+
+/// Versioned, storage-neutral checkpoint. A persistence adapter can encode this
+/// DTO without making BA Core depend on SQLite, K.BA or a serializer.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EnvironmentalSeriesCheckpoint {
+    pub schema_version: u16,
+    pub policy: EnvironmentalSeriesPolicy,
+    pub streams: Vec<EnvironmentalSeriesStream>,
 }
 
 /// A bounded collection of independent provider/metric/device/epoch streams.
@@ -155,6 +173,12 @@ impl EnvironmentalSeries {
             };
 
             let stream_id = stream_key(observation, &sampled_at.clock_domain);
+            if !self.streams.contains_key(&stream_id)
+                && self.streams.len() >= MAX_ENVIRONMENTAL_SERIES_STREAMS
+            {
+                receipt.rejected_stream_capacity += 1;
+                continue;
+            }
             let stream = self.streams.entry(stream_id.clone()).or_insert_with(|| {
                 EnvironmentalSeriesStream {
                     stream_id: stream_id.clone(),
@@ -191,6 +215,8 @@ impl EnvironmentalSeries {
                 unit: observation.unit,
                 status: observation.status,
                 confidence: observation.confidence,
+                freshness_limit_ms: observation.freshness_limit_ms,
+                estimation_method: observation.estimation_method.clone(),
                 temporal_age_ns: age_ns,
             });
             receipt.accepted_samples += 1;
@@ -202,6 +228,102 @@ impl EnvironmentalSeries {
         }
 
         receipt
+    }
+
+    /// Export an ordered checkpoint that preserves source identity, clock epoch,
+    /// sample sequence, freshness policy and estimation provenance.
+    pub fn checkpoint(&self) -> EnvironmentalSeriesCheckpoint {
+        EnvironmentalSeriesCheckpoint {
+            schema_version: ENVIRONMENTAL_SERIES_CHECKPOINT_SCHEMA,
+            policy: self.policy,
+            streams: self.streams.values().cloned().collect(),
+        }
+    }
+
+    /// Restore a checkpoint only after validating its complete bounded envelope.
+    /// Historical samples are not reclassified as Fresh: their original age and
+    /// source timestamp remain evidence, not a new permission to drive control.
+    pub fn from_checkpoint(
+        checkpoint: EnvironmentalSeriesCheckpoint,
+    ) -> Result<Self, EnvironmentalSeriesError> {
+        if checkpoint.schema_version != ENVIRONMENTAL_SERIES_CHECKPOINT_SCHEMA {
+            return Err(EnvironmentalSeriesError::UnsupportedCheckpointSchema);
+        }
+        checkpoint.policy.validate()?;
+        if checkpoint.streams.len() > MAX_ENVIRONMENTAL_SERIES_STREAMS {
+            return Err(EnvironmentalSeriesError::TooManyStreams);
+        }
+
+        let mut streams = BTreeMap::new();
+        for stream in checkpoint.streams {
+            if stream.provider_id.trim().is_empty()
+                || stream.clock_domain.trim().is_empty()
+                || stream.unit != stream.metric.expected_unit()
+                || stream.samples.is_empty()
+                || stream.samples.len() > checkpoint.policy.max_samples_per_stream
+            {
+                return Err(EnvironmentalSeriesError::InvalidCheckpoint);
+            }
+            let expected_id = stream_key_fields(
+                &stream.provider_id,
+                stream.metric,
+                stream.scope,
+                stream.device_id.as_deref(),
+                &stream.clock_domain,
+            );
+            if stream.stream_id != expected_id {
+                return Err(EnvironmentalSeriesError::InvalidCheckpoint);
+            }
+
+            let mut previous_sequence = None;
+            let mut previous_tick = None;
+            for sample in &stream.samples {
+                sample
+                    .sampled_at
+                    .validate()
+                    .map_err(|_| EnvironmentalSeriesError::InvalidCheckpoint)?;
+                let sequence = sample
+                    .sampled_at
+                    .sequence
+                    .ok_or(EnvironmentalSeriesError::InvalidCheckpoint)?;
+                if sample.sampled_at.clock_domain != stream.clock_domain
+                    || sample.unit != stream.unit
+                    || !matches!(
+                        sample.status,
+                        ObservationStatus::Measured | ObservationStatus::Estimated
+                    )
+                    || !sample.value.is_finite()
+                    || (sample.unit == MetricUnit::Fraction && !(0.0..=1.0).contains(&sample.value))
+                    || (sample.unit != MetricUnit::Celsius && sample.value < 0.0)
+                    || sample
+                        .confidence
+                        .is_some_and(|value| !value.is_finite() || !(0.0..=1.0).contains(&value))
+                    || (sample.status == ObservationStatus::Estimated
+                        && (sample.confidence.is_none()
+                            || sample
+                                .estimation_method
+                                .as_deref()
+                                .map_or(true, |value| value.trim().is_empty())))
+                    || sample.freshness_limit_ms == Some(0)
+                    || previous_sequence.is_some_and(|previous| sequence <= previous)
+                    || previous_tick
+                        .is_some_and(|previous| sample.sampled_at.monotonic_ticks < previous)
+                {
+                    return Err(EnvironmentalSeriesError::InvalidCheckpoint);
+                }
+                previous_sequence = Some(sequence);
+                previous_tick = Some(sample.sampled_at.monotonic_ticks);
+            }
+
+            if streams.insert(stream.stream_id.clone(), stream).is_some() {
+                return Err(EnvironmentalSeriesError::InvalidCheckpoint);
+            }
+        }
+
+        Ok(Self {
+            policy: checkpoint.policy,
+            streams,
+        })
     }
 
     pub fn stream_count(&self) -> usize {
@@ -261,13 +383,29 @@ impl EnvironmentalSeries {
 }
 
 fn stream_key(observation: &MetricObservation<f64>, clock_domain: &str) -> String {
-    let device = observation.device_id.as_deref().unwrap_or("");
-    format!(
-        "provider:{}:{}|metric:{:?}|scope:{:?}|device:{}:{}|clock:{}:{}",
-        observation.provider_id.len(),
-        observation.provider_id,
+    stream_key_fields(
+        &observation.provider_id,
         observation.metric,
         observation.scope,
+        observation.device_id.as_deref(),
+        clock_domain,
+    )
+}
+
+fn stream_key_fields(
+    provider_id: &str,
+    metric: MetricKind,
+    scope: MetricScope,
+    device_id: Option<&str>,
+    clock_domain: &str,
+) -> String {
+    let device = device_id.unwrap_or("");
+    format!(
+        "provider:{}:{}|metric:{:?}|scope:{:?}|device:{}:{}|clock:{}:{}",
+        provider_id.len(),
+        provider_id,
+        metric,
+        scope,
         device.len(),
         device,
         clock_domain.len(),
@@ -460,6 +598,114 @@ mod tests {
                 max_samples_per_stream: MAX_ENVIRONMENTAL_SERIES_SAMPLES + 1,
             }),
             Err(EnvironmentalSeriesError::InvalidCapacity)
+        );
+    }
+
+    #[test]
+    fn checkpoint_round_trip_preserves_clock_freshness_and_estimation_provenance() {
+        let mut series = series(8);
+        let first = evidence(
+            0.2,
+            1_000_000_000,
+            1,
+            "boot-A",
+            TemporalAssessment::Fresh { age_ns: 25 },
+            TemporalSequenceAssessment::Qualified,
+        );
+        let mut second = evidence(
+            0.4,
+            2_000_000_000,
+            2,
+            "boot-A",
+            TemporalAssessment::Fresh { age_ns: 50 },
+            TemporalSequenceAssessment::Qualified,
+        );
+        second.observation.status = ObservationStatus::Estimated;
+        second.observation.confidence = Some(0.85);
+        second.observation.freshness_limit_ms = Some(750);
+        second.observation.estimation_method = Some("bounded_rolling_mean".to_owned());
+
+        let receipt = series.ingest(&snapshot(vec![first, second]));
+        assert_eq!(receipt.accepted_samples, 2);
+
+        let checkpoint = series.checkpoint();
+        assert_eq!(
+            checkpoint.schema_version,
+            ENVIRONMENTAL_SERIES_CHECKPOINT_SCHEMA
+        );
+        let restored = EnvironmentalSeries::from_checkpoint(checkpoint.clone()).unwrap();
+        assert_eq!(restored, series);
+        assert_eq!(restored.trends(), series.trends());
+
+        let restored_sample = &restored.streams().next().unwrap().samples[1];
+        assert_eq!(restored_sample.freshness_limit_ms, Some(750));
+        assert_eq!(
+            restored_sample.estimation_method.as_deref(),
+            Some("bounded_rolling_mean")
+        );
+        assert_eq!(restored_sample.temporal_age_ns, 50);
+    }
+
+    #[test]
+    fn checkpoint_restore_rejects_schema_regression_and_sequence_replay() {
+        let mut series = series(4);
+        series.ingest(&snapshot(vec![evidence(
+            0.1,
+            1_000_000_000,
+            1,
+            "boot-A",
+            TemporalAssessment::Fresh { age_ns: 1 },
+            TemporalSequenceAssessment::Qualified,
+        )]));
+        series.ingest(&snapshot(vec![evidence(
+            0.2,
+            2_000_000_000,
+            2,
+            "boot-A",
+            TemporalAssessment::Fresh { age_ns: 1 },
+            TemporalSequenceAssessment::Qualified,
+        )]));
+        let checkpoint = series.checkpoint();
+
+        let mut unsupported = checkpoint.clone();
+        unsupported.schema_version = ENVIRONMENTAL_SERIES_CHECKPOINT_SCHEMA + 1;
+        assert_eq!(
+            EnvironmentalSeries::from_checkpoint(unsupported),
+            Err(EnvironmentalSeriesError::UnsupportedCheckpointSchema)
+        );
+
+        let mut replayed = checkpoint;
+        replayed.streams[0].samples[1].sampled_at.sequence = Some(1);
+        assert_eq!(
+            EnvironmentalSeries::from_checkpoint(replayed),
+            Err(EnvironmentalSeriesError::InvalidCheckpoint)
+        );
+    }
+
+    #[test]
+    fn caps_distinct_provider_streams_and_preserves_a_bounded_checkpoint() {
+        let mut series = series(2);
+        let observations = (0..=MAX_ENVIRONMENTAL_SERIES_STREAMS)
+            .map(|index| {
+                let mut item = evidence(
+                    0.5,
+                    1_000_000_000,
+                    1,
+                    "boot-A",
+                    TemporalAssessment::Fresh { age_ns: 1 },
+                    TemporalSequenceAssessment::Qualified,
+                );
+                item.observation.provider_id = format!("provider-{index}");
+                item
+            })
+            .collect();
+        let receipt = series.ingest(&snapshot(observations));
+        assert_eq!(receipt.accepted_samples, MAX_ENVIRONMENTAL_SERIES_STREAMS);
+        assert_eq!(receipt.rejected_stream_capacity, 1);
+        assert_eq!(series.stream_count(), MAX_ENVIRONMENTAL_SERIES_STREAMS);
+        assert_eq!(
+            EnvironmentalSeries::from_checkpoint(series.checkpoint()).unwrap(),
+            series
         );
     }
 }
