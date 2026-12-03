@@ -416,11 +416,7 @@ fn store_artifact(
             committed.push(receipt.clone());
             Ok(receipt)
         }
-        Err(error) => Err(archive_error(
-            write.artifact_kind,
-            committed.clone(),
-            error,
-        )),
+        Err(error) => Err(archive_error(write.artifact_kind, committed.clone(), error)),
     }
 }
 
