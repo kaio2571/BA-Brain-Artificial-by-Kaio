@@ -1,89 +1,99 @@
 # BA — Estado de Implementação e Evidências
 
 **Atualizado em:** 2026-12-02  
-**Finalidade:** registrar o estado verificável do projeto, separando arquitetura-alvo, implementação, validação e integração.  
-**Regra:** branches e PRs não equivalem a código integrado na `main`. Resultados de CI não substituem validação física no hardware-alvo.
+**Baseline da main:** `00a3b446a3023f6e6d3be77b8ccfe9d89be38358` (merge squash da PR #12).  
+**Finalidade:** registrar estado integrado, protótipos, evidências e gates pendentes sem confundir implementação de software com validação física.  
+**Regra:** PR/branch não é integração; CI não substitui execução no host-alvo; protótipo não é capacidade operacional.
 
-
-## Snapshot atual e evidências do fork Kaio (2026-12-02)
-
-Esta seção descreve a baseline integrada, a evidência física reportada e a candidata de integração das três frentes. As seções numeradas seguintes preservam o histórico da origem; não devem ser confundidas com capacidades atuais da main.
+## Snapshot integrado do fork Kaio
 
 ### Linha principal confirmada
 
-- main atual: 86ee311058edfba50ce3472a859168f0d4506f10.
 - PR #2 — BA Core / Phase 5.3: merged.
 - PR #3 — K.BA Runtime 0.5: merged.
 - PR #4 — Bridge tipado BA Core ↔ K.BA: merged.
 - PR #5 — Gate C Runner 0.1: merged.
-- PR #6 — K.BA Execution Ledger 0.1: merged.
-- PR #9 — K.BA Execution Ledger 0.2: merged.
-- PR #10 — K.BA Adaptive Middleware v0.1: merged.
-- PR #11 — Adaptive Evidence & Approval + Shadow Mode v0.1: merged em 86ee311058edfba50ce3472a859168f0d4506f10.
-- A PR #1 de proveniência permanece separada. PRs #8 e #7 não substituem a baseline de código atual.
+- PR #6 — Execution Ledger 0.1: merged.
+- PR #9 — Execution Ledger 0.2 / Host read-only API: merged.
+- PR #10 — Adaptive Middleware v0.1: merged.
+- PR #11 — Adaptive Evidence & Approval + Shadow Mode v0.1: merged.
+- **PR #12 — Three-Front Integration v0.1: merged** em `00a3b446a3023f6e6d3be77b8ccfe9d89be38358`.
+- PR #1 continua separada como proveniência documental. PR #8 foi fechada sem merge.
 
-### Evidência física Shadow — Zyphon
+### PR #12 — três frentes evolutivas integradas
 
-O operador reportou uma execução read-only concluída em 2026-12-02 no log ba-shadow-zyphon-20261202-213619.log.
-
-- Providers Linux procfs e cgroup v2 retornaram observações.
-- As seis evidências críticas ficaram Fresh e sequenciadas.
-- CPU headroom consultivo: 0,10.
-- RAM headroom consultivo: 268.435.456 bytes (256 MiB).
-- Cgroup memory.current: 774.144 bytes; memory.high: 3 GiB; memory.max: 4 GiB; swap max: 0.
-- CPU/RAM passaram a elegibilidade metabólica configurada; cgroup_state=Available e effective_scale=1.
-- shadow_candidate_accepted=true e shadow_journal_integrity=verified.
-- shadow_adaptation_applied=false; execution_ledger_intent_created=false; component_executor_invoked=false; os_hardware_mutations=none.
-
-Classificação: uma execução física pontual de Shadow Mode. Não comprova uma série temporal persistente, benefício causal, adaptação aplicada nem comportamento em outros hosts.
-
-### Candidata de integração das três frentes
-
-Branch: feat/three-front-integrated-development-v0.1, derivada da baseline 86ee311. Ainda não integrada à main e com CI pendente.
+**Escopo incorporado:** `IntegratedAdaptiveLoop`, identidade/memória desenvolvimental, Connectome v0.1 e ligação transacional ao K.BA Journal.
 
 **Frente A — ciclo adaptativo regional**
-- Novo IntegratedAdaptiveLoop conecta SignalEcology, SignalReceptor, plasticidade fenotípica, Homeostasis e Allostasis por região.
-- Allostasis é a única proprietária do alvo defendido; Homeostasis recebe o alvo atual somente como entrada.
-- Cada tick é calculado em candidatos clonados; falha em um subsistema impede o commit dos outros.
-- AllostaticResourceFeedback escala a plasticidade e a alostase; Scarcity/Unknown bloqueiam adaptação opcional sem bloquear correção homeostática.
-- step_with_temporal_resource_feedback deriva dt de relógio monotônico e só comita o relógio após sucesso completo.
-- Limite atual: a série do exemplo ainda usa sinais sintéticos controlados; é um protótipo acionado pelo chamador, não um daemon nem uma série de providers físicos.
+- Conecta SignalEcology, SignalReceptor, plasticidade fenotípica, Homeostasis e Allostasis.
+- Allostasis conserva a propriedade única do alvo defendido; Homeostasis o recebe como entrada somente de leitura.
+- Os subsistemas trabalham em candidatos clonados; uma falha downstream impede o commit parcial.
+- Feedback de recursos qualificado escala a adaptação opcional; Scarcity/Unknown bloqueiam plasticidade/alostase opcional, preservando a correção homeostática.
+- O caminho temporal utiliza o relógio ativo e só confirma o tick após sucesso integral.
 
 **Frente B — identidade e memória desenvolvimental**
-- Manifesto versionado exige referências independentes NeuralDNA, NeuralStem e BACKBONE.
-- Maturidade IndependentlyValidated exige digest SHA-256 e referência de validação.
-- Episódios validam identidade, Shadow de origem, snapshot ativo, snapshot candidato e avaliação.
-- K.BA Journal recebe metadados do episódio em lote atômico, após encontrar o AdaptationAccepted correspondente e verificar a hash-chain.
-- NeuralDNA, NeuralStem e BACKBONE são SpecificationOnly nesta candidata; não há genoma, hereditariedade, linhagem mutável ou persistência desenvolvimental completa após restart.
+- Manifesto versionado exige referências independentes para NeuralDNA, NeuralStem e BACKBONE.
+- `IndependentlyValidated` exige digest SHA-256 e referência de validação.
+- Episódios vinculam identidade, ciclo Shadow de origem, tick, snapshots e avaliação.
+- Bridge exige Shadow aceito, recibo do ciclo integrado correspondente e Journal íntegro; candidato e episódio são gravados em lote atômico.
+- **Maturidade atual dos três pilares nos fixtures: `SpecificationOnly`.** A PR não implementa genoma, hereditariedade, diferenciação, linhagem mutável ou persistência desenvolvimental completa.
+- A memória episódica do BA Core permanece in-memory; o Journal persiste metadados/proveniência, não o estado integral da memória e do connectome.
 
-**Frente C — connectome e plasticidade funcional**
-- Connectome dirigido em camadas com validação de nós e conexões.
-- Geração de candidato versionado com ajuste supervisionado de pesos que chegam aos nós de saída.
-- Treino e validação separados; métrica de erro médio e pior caso; rejeição de candidato obsoleto ou regressão.
-- AcceptedForReview não equivale a promoção. Não há rewiring estrutural nem seleção autônoma de especialistas.
+**Frente C — Connectome e plasticidade funcional**
+- Grafo dirigido em camadas com validação de nós, conexões, direção e limites.
+- Candidato versionado por ajuste supervisionado de pesos de saída, com treino e validação separados, erro médio e pior caso.
+- Os estímulos de treino/validação não podem compartilhar o mesmo vetor de entrada.
+- O candidato fica vinculado ao snapshot completo do connectome de origem, não apenas ao número de revisão.
+- `AcceptedForReview` não promove o candidato; não há rewiring estrutural nem alteração do connectome ativo.
 
-**Integração e proveniência**
-- Bridge relaciona episódio ao ciclo Shadow previamente aceito no mesmo Journal.
-- ConnectomeCandidateEvaluated e DevelopmentalEpisodeRecorded são gravados em lote atômico e a integridade é revalidada.
-- Hash-chain íntegra não é uma assinatura criptográfica nem uma autoridade de produção.
-- O armazenamento episódico do BA Core ainda é in-memory; o Journal guarda metadados de proveniência, não o estado integral do connectome ou da memória desenvolvimental.
+### Validação automatizada da PR #12
 
-### Validação pendente da candidata
+HEAD exato validado antes do merge: `d75797a60627a0d0971a020724b9b8872a1dea70`.
 
-Antes de qualquer promoção:
-1. executar CI Rust 1.75/stable, format, Clippy -D warnings e testes dos três crates no SHA exato;
-2. rodar novamente o temporal_shadow_cycle_probe desta branch, confirmar integrated_cycle_recorded=true, e só depois usar o novo shadow_cycle_id no developmental_validation_probe contra o mesmo banco privado;
-3. distinguir a série controlada sintética da coleta física de origem;
-4. desenvolver série real com novas coletas e os mesmos guards/relógios/histerese entre ticks;
-5. manter sem executor, sem promoção e sem alteração física até que autoridade, rollback, reconciliação e recuperação sejam gates satisfeitos.
+- BA Core — Rust stable e 1.75: format, Clippy e testes concluídos com sucesso; 303 testes de biblioteca e 4 testes de exemplo por toolchain.
+- K.BA Runtime — Rust stable e 1.75: format, Clippy e testes concluídos com sucesso.
+- Cliente Python / cognitive memory: success.
+- Bridge — Rust 1.75: format, Clippy, testes de integração, shell syntax e Gate C safety contracts: success.
+- GPL-3.0-only License Policy: success.
+
+Execuções exatas:
+- Bridge PR: [47013128974](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47013128974)
+- BA Core PR: [47013128881](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47013128881)
+- K.BA Runtime PR: [47013128906](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47013128906)
+- License Policy PR: [47013128869](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47013128869)
+
+Os workflows pós-merge foram disparados no merge commit `00a3b446a3023f6e6d3be77b8ccfe9d89be38358`; seus resultados devem ser registrados separadamente. Execuções pré-merge no HEAD exato não são rotuladas como CI pós-merge.
+
+### Evidência física e limites operacionais
+
+**Validação do novo tick integrado no Zyphon: NOT RUN.** A execução Shadow read-only reportada em 2026-12-02 antecede a inclusão do tick integrado desta PR e não comprova essa ligação. O passo Linux read-only de provider/alostase foi pulado nos workflows BA Core; testes em CI não substituem o host-alvo.
+
+Após o merge, é necessário:
+1. executar novamente `temporal_shadow_cycle_probe` no Zyphon com política explícita e Journal privado;
+2. confirmar `integrated_cycle_recorded=true` e capturar o novo `shadow_cycle_id`;
+3. executar `developmental_validation_probe` com esse ID no mesmo Journal;
+4. preservar a saída física separada da série sintética baseline/pressão/recuperação.
+
+A série do developmental probe continua sendo um fixture sintético controlado, não uma série de sensores físicos. O sinal proxy do tick integrado deriva da escala efetiva de adaptação; não é sensor bruto nem variável biológica calibrada.
 
 ### Limites transversais ainda ativos
 
-- Authority: interfaces EvidenceAuthority e HumanApprovalAuthority permanecem injetáveis; assinatura, key store, rotação/revogação e UI/serviço operacional de aprovação não estão concluídos.
-- Journal/Ledger: hash-chains e transações são separadas; reconciliação cross-domain após crash permanece pendente.
-- Leases: persistência e recuperação após restart permanecem pendentes; nenhum replay automático.
-- Ciclo operacional: ainda não existe loop contínuo de perception → Self-Model → metabolism → authorized action → evaluation → feedback.
-- NeuralDNA/NeuralStem/BACKBONE: referências de especificação nesta branch não devem ser descritas como implementação.
+- **Autoridade:** EvidenceAuthority e HumanApprovalAuthority ainda são contratos/injeções; assinatura concreta, key store, rotação/revogação e serviço/UI operacional de aprovação permanecem pendentes.
+- **Journal/Ledger:** hash-chains e transações de Journal e Execution Ledger são domínios separados; reconciliação crash-safe entre eles permanece pendente.
+- **Leases:** persistência/reconstrução após restart permanece pendente; nenhum replay automático.
+- **Execução:** PR #12 não chama ComponentExecutor, não cria Execution Ledger intent, não aplica adaptação nem escreve em cgroups, kernel, scheduler, firmware ou hardware.
+- **Ciclo contínuo:** ainda não existe loop contínuo operacional de percepção → Self-Model → metabolismo → decisão autorizada → execução → avaliação → feedback.
+- **Desenvolvimento:** NeuralDNA, NeuralStem e BACKBONE continuam referências de especificação nesta versão; não declarar implementação nem hereditariedade.
+- **Plasticidade:** não há promoção automática, rewiring estrutural ou seleção autônoma de especialistas.
+
+## Próxima sequência técnica
+
+1. Repetir no Zyphon a validação Shadow integrada e o developmental probe conforme os gates acima.
+2. Desenvolver coletas reais repetidas no mesmo ciclo temporal, preservando relógios, sequências, frescor, histerese e proveniência.
+3. Reconciliar Journal ↔ Execution Ledger com recuperação após crash e sem replay automático.
+4. Implementar autoridade criptográfica concreta e aprovação humana operacional antes de qualquer executor adaptativo.
+5. Avaliar seletivamente as linhas upstream do Durable Feedback Ledger e do executor físico delimitado; não importá-las como cadeias cumulativas sem reconciliação arquitetural.
+6. Avançar NeuralDNA, NeuralStem e BACKBONE por gates independentes de identidade, memória, adaptação local, homeostase, recuperação e avaliação de linhagem.
 
 ## 1. Histórico do snapshot de origem (não representa o estado atual do fork)
 
