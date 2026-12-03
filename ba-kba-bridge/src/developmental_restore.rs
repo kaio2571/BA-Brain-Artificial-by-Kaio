@@ -633,7 +633,10 @@ fn parse_phenotypes(value: &Value) -> Result<Vec<AdaptivePhenotype>, OrganismSta
         return Err(invalid_artifact("adaptive_phenotype", "empty phenotype set"));
     }
     let mut regions = BTreeSet::new();
-    if phenotypes.iter().any(|item| !regions.insert(item.region_id)) {
+    if phenotypes
+        .iter()
+        .any(|item| !regions.insert(item.region_id))
+    {
         return Err(invalid_artifact(
             "adaptive_phenotype",
             "duplicate phenotype region",
@@ -653,14 +656,17 @@ fn validate_episode_provenance(
     let mut recorded = std::collections::BTreeMap::new();
     let mut after_sequence = 0_i64;
     loop {
-        let page = kba_cognitive_runtime::DecisionJournal.list_page(ledger, after_sequence, 100)
+        let page = kba_cognitive_runtime::DecisionJournal
+            .list_page(ledger, after_sequence, 100)
             .map_err(OrganismStateRestoreError::from)?;
         for event in &page.events {
             let details = &event.payload.details;
             if event.payload.kind == kba_cognitive_runtime::JournalEventKind::AdaptationAccepted
                 && details.get("reason").map(String::as_str) == Some("shadow_candidate_accepted")
             {
-                accepted.entry(event.payload.subject_id.clone()).or_insert(event.sequence);
+                accepted
+                    .entry(event.payload.subject_id.clone())
+                    .or_insert(event.sequence);
             }
             if event.payload.kind == kba_cognitive_runtime::JournalEventKind::AdaptationEvaluated
                 && details.get("record_type").map(String::as_str)
@@ -669,12 +675,19 @@ fn validate_episode_provenance(
                     == Some(event.payload.subject_id.as_str())
                 && details.get("source_kind").map(String::as_str)
                     == Some("live_linux_shadow_report")
-                && details.get("component_executor_invoked").map(String::as_str) == Some("false")
+                && details
+                    .get("component_executor_invoked")
+                    .map(String::as_str)
+                    == Some("false")
                 && details.get("host_resource_mutations").map(String::as_str) == Some("none")
-                && details.get("dt_ns").and_then(|value| value.parse::<u128>().ok())
+                && details
+                    .get("dt_ns")
+                    .and_then(|value| value.parse::<u128>().ok())
                     .is_some_and(|value| value > 0)
             {
-                integrated.entry(event.payload.subject_id.clone()).or_insert(event.sequence);
+                integrated
+                    .entry(event.payload.subject_id.clone())
+                    .or_insert(event.sequence);
             }
             if event.payload.kind == kba_cognitive_runtime::JournalEventKind::AdaptationEvaluated {
                 match details.get("record_type").map(String::as_str) {
