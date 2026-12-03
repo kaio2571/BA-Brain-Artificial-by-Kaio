@@ -691,13 +691,22 @@ fn developmental_snapshot_rejects_conflicts_and_cross_organism_parents() {
             vec![snapshot_commit_event("snapshot-child")],
         )
         .is_err());
+
+    let mut valid_child = sample_domain_snapshot("snapshot-child-valid");
+    valid_child.parent_snapshot_id = Some("snapshot-parent".to_owned());
+    ledger
+        .store_domain_snapshot_with_journal_events(
+            valid_child,
+            vec![snapshot_commit_event("snapshot-child-valid")],
+        )
+        .unwrap();
     assert_eq!(
         ledger
             .list_journal_events_page(0, 100)
             .unwrap()
             .events
             .len(),
-        1
+        2
     );
     ledger.verify_integrity().unwrap();
 }
@@ -776,34 +785,17 @@ fn developmental_snapshot_requires_journal_correlation_and_detects_payload_tampe
 fn developmental_snapshot_schema_migrates_existing_v2_database() {
     let directory = TestDirectory::new();
     let database = directory.database();
+    let mut initial = ExecutionLedger::open(&database).unwrap();
+    initial.prepare(&sample_intent("migration-preserved")).unwrap();
+    drop(initial);
+
     let connection = Connection::open(&database).unwrap();
     connection
         .execute_batch(
-            "CREATE TABLE execution_operations (
-                operation_id TEXT PRIMARY KEY,
-                intent_json TEXT NOT NULL,
-                intent_sha256 TEXT NOT NULL,
-                status TEXT NOT NULL,
-                created_at_unix_ms INTEGER NOT NULL,
-                started_at_unix_ms INTEGER,
-                finished_at_unix_ms INTEGER,
-                receipt_json TEXT,
-                receipt_sha256 TEXT,
-                receipt_error_code TEXT
-             );
-             CREATE TABLE execution_ledger_events (
-                sequence INTEGER PRIMARY KEY AUTOINCREMENT,
-                operation_id TEXT NOT NULL,
-                event_json TEXT NOT NULL,
-                previous_hash TEXT NOT NULL,
-                event_hash TEXT NOT NULL
-             );
-             CREATE TABLE decision_journal_events (
-                sequence INTEGER PRIMARY KEY AUTOINCREMENT,
-                event_json TEXT NOT NULL,
-                previous_hash TEXT NOT NULL,
-                event_hash TEXT NOT NULL
-             );
+            "DROP TRIGGER developmental_snapshots_no_update;
+             DROP TRIGGER developmental_snapshots_no_delete;
+             DROP INDEX idx_developmental_snapshots_organism_domain;
+             DROP TABLE developmental_snapshots;
              PRAGMA user_version=2;",
         )
         .unwrap();
@@ -815,6 +807,11 @@ fn developmental_snapshot_schema_migrates_existing_v2_database() {
         .pragma_query_value(None, "user_version", |row| row.get(0))
         .unwrap();
     assert_eq!(version, 3);
+    let preserved = ledger
+        .get_operation("migration-preserved")
+        .unwrap()
+        .unwrap();
+    assert_eq!(preserved.status, LedgerStatus::Prepared);
     ledger.verify_integrity().unwrap();
 }
 
