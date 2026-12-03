@@ -187,6 +187,7 @@ fn main() -> Result<(), String> {
     let mut accepted_samples = 0usize;
     let mut rejected_not_fresh = 0usize;
     let mut rejected_unqualified = 0usize;
+    let mut rejected_without_value = 0usize;
     let mut rejected_invalid = 0usize;
     let mut rejected_out_of_order = 0usize;
     let mut rejected_stream_capacity = 0usize;
@@ -273,6 +274,11 @@ fn main() -> Result<(), String> {
             "rejected_unqualified",
         )?;
         checked_add(
+            &mut rejected_without_value,
+            receipt.rejected_without_value,
+            "rejected_without_value",
+        )?;
+        checked_add(
             &mut rejected_invalid,
             receipt.rejected_invalid,
             "rejected_invalid",
@@ -353,6 +359,7 @@ fn main() -> Result<(), String> {
     println!("accepted_samples={accepted_samples}");
     println!("rejected_not_fresh={rejected_not_fresh}");
     println!("rejected_unqualified={rejected_unqualified}");
+    println!("rejected_without_value={rejected_without_value}");
     println!("rejected_invalid={rejected_invalid}");
     println!("rejected_out_of_order={rejected_out_of_order}");
     println!("rejected_stream_capacity={rejected_stream_capacity}");
