@@ -218,7 +218,7 @@ def main() -> int:
         json.dumps(status, ensure_ascii=False, indent=2)
         if args.json
         else render_markdown(status),
-        end="" if args.json else "",
+        end="\\n" if args.json else "",
     )
 
     if args.check_minimums and not status["minimums_satisfied"]:
