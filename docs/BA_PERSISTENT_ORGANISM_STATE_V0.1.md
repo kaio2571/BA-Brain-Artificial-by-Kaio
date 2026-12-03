@@ -267,7 +267,7 @@ A função exige proveniência Journal dos episódios (Shadow aceito → ciclo i
 
 
 **Conformidade de fronteira:** a API P2 é interna ao Bridge BA Core ↔ K.BA. Não é exposta pelo Browser–Repository Bridge Protocol v0. O broker externo continua read-only conforme ADR-0003; nenhuma capability de escrita/execução foi adicionada.
-*
+
 ## Estado do incremento P3 — restauração read-only
 
 **PR:** #18. **Merge:** `6bdba28662e108f3e6b72871a09951681b1acae0`. **Branch:** `feat/ba-p3-organism-restore-v0.1`.
@@ -296,4 +296,4 @@ O resultado é detached/read-only. Não ativa estado, não promove candidatos, n
 
 **Ainda pendente para completar P4:** crash injection em cada fronteira transacional, WAL/reopen e atomicidade snapshot↔Journal sob interrupção, reconciliação do Journal com operações/receipts do Execution Ledger, testes adversariais e integração do lease journal nos pontos reais de admissão com política fail-closed. O `ExecutionLeaseManager` permanece process-local; o adaptador não é um scheduler de leases durável.
 
-*Nível de evidência:** CI do branch é evidência de execução dos jobs/testes listados, não validação AIVP independente nem prontidão de produção. Não há sandbox/runner atestado/Completion Gate integrado nesta fatia.
+**Nível de evidência:** os workflows pós-merge comprovam somente os jobs/testes executados nos SHAs listados. Não constituem validação AIVP independente nem prontidão de produção. Sandbox, runner atestado e Completion Gate permanecem não integrados.
