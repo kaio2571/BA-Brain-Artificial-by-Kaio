@@ -10,8 +10,8 @@ use crate::{
     ReceiptOutcome, ResourceBudget, ResourceSnapshot,
 };
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::fmt::{Display, Formatter};
 use std::time::{Duration, Instant};
@@ -629,9 +629,7 @@ impl CognitiveRuntime {
                     &selection.component_id.to_string(),
                     lease.id(),
                 );
-                let ttl_ms = lease_ttl
-                    .map(duration_to_ceil_millis)
-                    .transpose()?;
+                let ttl_ms = lease_ttl.map(duration_to_ceil_millis).transpose()?;
                 let (_, ledger) = journal_context
                     .as_mut()
                     .expect("journal context was checked above");
@@ -658,9 +656,8 @@ impl CognitiveRuntime {
                 (durable_lease_key.as_deref(), journal_context.as_mut())
             {
                 if let Err(error) = LeaseLifecycleJournal.record_released(ledger, lease_key) {
-                    journal_warnings.push(format!(
-                        "durable lease release event not recorded: {error}"
-                    ));
+                    journal_warnings
+                        .push(format!("durable lease release event not recorded: {error}"));
                 }
             }
 
@@ -718,7 +715,6 @@ impl CognitiveRuntime {
         })
     }
 }
-
 
 fn duration_to_ceil_millis(duration: Duration) -> Result<u64, RuntimeError> {
     let mut millis = duration.as_millis();
