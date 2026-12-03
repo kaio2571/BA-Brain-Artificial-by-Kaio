@@ -3,11 +3,11 @@
 
 use kba_cognitive_runtime::{
     AdaptiveCognitiveNetwork, CognitiveCapability, CognitiveConnection, CognitiveRequest,
-    CognitiveRuntime, ComponentExecutor, ComponentId, ConnectionKind, ExecutionControl,
-    DomainSnapshotInput, ExecutionIntent, ExecutionLedger, ExecutionReceipt, ExecutionTarget,
+    CognitiveRuntime, ComponentExecutor, ComponentId, ConnectionKind, DomainSnapshotInput,
+    ExecutionControl, ExecutionIntent, ExecutionLedger, ExecutionReceipt, ExecutionTarget,
     ExecutorRegistry, JournalEventInput, JournalEventKind, LedgerStatus, NetworkNode,
-    NeuralComponent, NeuralComponentKind, ReceiptOutcome,
-    ResourceBudget, ResourceSnapshot, ResourceVector, CONTRACT_SCHEMA_VERSION,
+    NeuralComponent, NeuralComponentKind, ReceiptOutcome, ResourceBudget, ResourceSnapshot,
+    ResourceVector, CONTRACT_SCHEMA_VERSION,
 };
 use rusqlite::Connection;
 use serde_json::{json, Value};
@@ -64,7 +64,6 @@ fn sample_intent(operation_id: &str) -> ExecutionIntent {
     }
 }
 
-
 fn sample_domain_snapshot(snapshot_id: &str) -> DomainSnapshotInput {
     DomainSnapshotInput {
         snapshot_id: snapshot_id.to_owned(),
@@ -84,7 +83,10 @@ fn snapshot_commit_event(snapshot_id: &str) -> JournalEventInput {
         correlation_id: Some(snapshot_id.to_owned()),
         kind: JournalEventKind::DomainSnapshotCommitted,
         details: BTreeMap::from([
-            ("record_type".to_owned(), "developmental_snapshot_committed".to_owned()),
+            (
+                "record_type".to_owned(),
+                "developmental_snapshot_committed".to_owned(),
+            ),
             ("snapshot_id".to_owned(), snapshot_id.to_owned()),
         ]),
     }
@@ -608,12 +610,12 @@ fn developmental_snapshot_and_journal_batch_commit_atomically_and_reopen() {
         .store_domain_snapshot_with_journal_events(input.clone(), vec![event.clone()])
         .unwrap();
     assert!(!receipt.already_present);
-    assert_eq!(receipt.journal_first_sequence, receipt.journal_last_sequence);
+    assert_eq!(
+        receipt.journal_first_sequence,
+        receipt.journal_last_sequence
+    );
 
-    let stored = ledger
-        .get_domain_snapshot("snapshot-001")
-        .unwrap()
-        .unwrap();
+    let stored = ledger.get_domain_snapshot("snapshot-001").unwrap().unwrap();
     assert_eq!(stored.payload, input.payload);
     assert_eq!(stored.payload_sha256, receipt.payload_sha256);
     assert_eq!(stored.snapshot_hash, receipt.snapshot_hash);
@@ -631,7 +633,11 @@ fn developmental_snapshot_and_journal_batch_commit_atomically_and_reopen() {
     assert!(retried.already_present);
     assert_eq!(retried.snapshot_hash, receipt.snapshot_hash);
     assert_eq!(
-        ledger.list_journal_events_page(0, 100).unwrap().events.len(),
+        ledger
+            .list_journal_events_page(0, 100)
+            .unwrap()
+            .events
+            .len(),
         1
     );
     ledger.verify_integrity().unwrap();
@@ -685,7 +691,14 @@ fn developmental_snapshot_rejects_conflicts_and_cross_organism_parents() {
             vec![snapshot_commit_event("snapshot-child")],
         )
         .is_err());
-    assert_eq!(ledger.list_journal_events_page(0, 100).unwrap().events.len(), 1);
+    assert_eq!(
+        ledger
+            .list_journal_events_page(0, 100)
+            .unwrap()
+            .events
+            .len(),
+        1
+    );
     ledger.verify_integrity().unwrap();
 }
 
@@ -714,7 +727,11 @@ fn developmental_snapshot_journal_failure_rolls_back_both_domains() {
         .get_domain_snapshot("snapshot-rollback")
         .unwrap()
         .is_none());
-    assert!(ledger.list_journal_events_page(0, 100).unwrap().events.is_empty());
+    assert!(ledger
+        .list_journal_events_page(0, 100)
+        .unwrap()
+        .events
+        .is_empty());
 
     connection
         .execute_batch("DROP TRIGGER reject_developmental_snapshot;")
@@ -754,7 +771,6 @@ fn developmental_snapshot_requires_journal_correlation_and_detects_payload_tampe
         .unwrap();
     assert!(ledger.verify_integrity().is_err());
 }
-
 
 #[test]
 fn developmental_snapshot_schema_migrates_existing_v2_database() {
