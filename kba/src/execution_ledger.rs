@@ -21,6 +21,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 const SCHEMA_VERSION: i64 = 3;
 pub const MAX_DOMAIN_SNAPSHOT_BYTES: usize = 8 * 1024 * 1024;
+pub const MAX_DOMAIN_SNAPSHOT_PAGE_SIZE: usize = 4;
 const ZERO_HASH: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 const MAX_METADATA_ENTRIES: usize = 32;
 const MAX_JSON_BYTES: usize = 16 * 1024;
@@ -878,7 +879,7 @@ impl ExecutionLedger {
         after_sequence: i64,
         limit: usize,
     ) -> Result<DomainSnapshotsPage, ExecutionLedgerError> {
-        validate_page_limit(limit)?;
+        validate_domain_snapshot_page_limit(limit)?;
         if after_sequence < 0 {
             return Err(ExecutionLedgerError::InvalidField(
                 "snapshot.after_sequence",
@@ -1361,7 +1362,7 @@ impl ExecutionLedger {
         let mut snapshot_previous = ZERO_HASH.to_owned();
         let mut snapshot_cursor = 0_i64;
         loop {
-            let page = self.list_domain_snapshots_page(snapshot_cursor, MAX_LEDGER_PAGE_SIZE)?;
+            let page = self.list_domain_snapshots_page(snapshot_cursor, MAX_DOMAIN_SNAPSHOT_PAGE_SIZE)?;
             for snapshot in page.snapshots {
                 if snapshot.previous_hash != snapshot_previous {
                     return Err(ExecutionLedgerError::SnapshotCorrupt(format!(
@@ -1599,6 +1600,12 @@ fn row_to_domain_snapshot(row: &rusqlite::Row<'_>) -> rusqlite::Result<DomainSna
 }
 
 fn verify_domain_snapshot_payload(snapshot: &DomainSnapshot) -> Result<(), ExecutionLedgerError> {
+    if snapshot.payload.is_empty() || snapshot.payload.len() > MAX_DOMAIN_SNAPSHOT_BYTES {
+        return Err(ExecutionLedgerError::SnapshotCorrupt(format!(
+            "Payload size invalid for {}.",
+            snapshot.snapshot_id
+        )));
+    }
     if sha256_bytes(&snapshot.payload) != snapshot.payload_sha256 {
         return Err(ExecutionLedgerError::SnapshotCorrupt(format!(
             "Payload digest mismatch for {}.",
@@ -1669,6 +1676,13 @@ fn sha256_bytes(value: &[u8]) -> String {
         encoded.push(HEX[(byte & 0x0f) as usize] as char);
     }
     encoded
+}
+
+fn validate_domain_snapshot_page_limit(limit: usize) -> Result<(), ExecutionLedgerError> {
+    if limit == 0 || limit > MAX_DOMAIN_SNAPSHOT_PAGE_SIZE {
+        return Err(ExecutionLedgerError::InvalidField("snapshot.page.limit"));
+    }
+    Ok(())
 }
 
 fn validate_page_limit(limit: usize) -> Result<(), ExecutionLedgerError> {
