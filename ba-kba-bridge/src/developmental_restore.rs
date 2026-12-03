@@ -516,11 +516,7 @@ fn parse_error_metrics(value: &Value) -> Result<ErrorMetrics, OrganismStateResto
     Ok(ErrorMetrics {
         case_count: number_usize(value, "case_count", "error_metrics")?,
         mean_squared_error: number_f64(value, "mean_squared_error", "error_metrics")?,
-        worst_case_squared_error: number_f64(
-            value,
-            "worst_case_squared_error",
-            "error_metrics",
-        )?,
+        worst_case_squared_error: number_f64(value, "worst_case_squared_error", "error_metrics")?,
     })
 }
 
@@ -536,9 +532,12 @@ fn parse_connectome(
                 "input" => ConnectomeNodeRole::Input,
                 "hidden" => ConnectomeNodeRole::Hidden,
                 "output" => ConnectomeNodeRole::Output,
-                other => return Err(invalid_artifact(artifact_kind, format!(
-                    "unknown node role {other}"
-                ))),
+                other => {
+                    return Err(invalid_artifact(
+                        artifact_kind,
+                        format!("unknown node role {other}"),
+                    ))
+                }
             };
             Ok(ConnectomeNode {
                 id: number_u32(item, "id", artifact_kind)?,
@@ -611,16 +610,8 @@ fn parse_phenotypes(value: &Value) -> Result<Vec<AdaptivePhenotype>, OrganismSta
                 axes,
                 sensitivity,
                 learning_rate: number_f64(item, "learning_rate", "adaptive_phenotype")?,
-                max_change_per_step: number_f64(
-                    item,
-                    "max_change_per_step",
-                    "adaptive_phenotype",
-                )?,
-                plasticity_reserve: number_f64(
-                    item,
-                    "plasticity_reserve",
-                    "adaptive_phenotype",
-                )?,
+                max_change_per_step: number_f64(item, "max_change_per_step", "adaptive_phenotype")?,
+                plasticity_reserve: number_f64(item, "plasticity_reserve", "adaptive_phenotype")?,
                 cost_per_unit: number_f64(item, "cost_per_unit", "adaptive_phenotype")?,
             };
             phenotype
@@ -630,13 +621,13 @@ fn parse_phenotypes(value: &Value) -> Result<Vec<AdaptivePhenotype>, OrganismSta
         })
         .collect::<Result<Vec<_>, OrganismStateRestoreError>>()?;
     if phenotypes.is_empty() {
-        return Err(invalid_artifact("adaptive_phenotype", "empty phenotype set"));
+        return Err(invalid_artifact(
+            "adaptive_phenotype",
+            "empty phenotype set",
+        ));
     }
     let mut regions = BTreeSet::new();
-    if phenotypes
-        .iter()
-        .any(|item| !regions.insert(item.region_id))
-    {
+    if phenotypes.iter().any(|item| !regions.insert(item.region_id)) {
         return Err(invalid_artifact(
             "adaptive_phenotype",
             "duplicate phenotype region",
@@ -644,7 +635,6 @@ fn parse_phenotypes(value: &Value) -> Result<Vec<AdaptivePhenotype>, OrganismSta
     }
     Ok(phenotypes)
 }
-
 
 fn validate_episode_provenance(
     ledger: &ExecutionLedger,
