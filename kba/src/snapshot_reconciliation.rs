@@ -51,12 +51,9 @@ impl SnapshotReconciliationReport {
     }
 
     pub fn has_inconsistencies(&self) -> bool {
-        self.findings.iter().any(|finding| {
-            !matches!(
-                finding.kind,
-                SnapshotReconciliationKind::Consistent
-            )
-        })
+        self.findings
+            .iter()
+            .any(|finding| !matches!(finding.kind, SnapshotReconciliationKind::Consistent))
     }
 }
 
