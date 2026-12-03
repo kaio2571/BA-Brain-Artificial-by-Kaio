@@ -269,41 +269,35 @@ Os testes adicionais verificam:
 Padrão para todas as fases futuras: [BA_ERROR_HANDLING_STANDARD.md](BA_ERROR_HANDLING_STANDARD.md). A PR #5 foi integrada; os checks pós-merge do HEAD `4893113` também passaram.
 
 
-## Snapshot atual — 2026-12-03
+## Snapshot histórico — 2026-12-03 (antes das PRs #18–#20)
 
-- **main:** `0c93d37a525e82c93556d92d5e7b5a0ca28b58f2`.
+- **main naquele registro:** `0c93d37a525e82c93556d92d5e7b5a0ca28b58f2`. O baseline atual é `6bdba28662e108f3e6b72871a09951681b1acae0`, conforme o snapshot integrado no início deste documento.
 - **PR #14:** merged por squash. Freshness coverage ampliada; recibo Allostasis mais auditável; Journal close/reopen e recuperação do episódio verificados pelo probe. Isso não comprova crash/power-loss recovery.
 - **CI pré-merge do HEAD `03b750efccd8d9dc1c124bd7721d434f525fe5aa`:** GPL-3.0-only PASS; K.BA Rust 1.75/stable PASS; Python client/cognitive memory PASS; Bridge Rust 1.75 fmt/Clippy/testes e safety contracts PASS.
 - **CI pós-merge no commit `0c93d37`:** PASS — License Policy, K.BA Runtime (Rust 1.75/stable e Python) e BA Core ↔ K.BA Bridge (fmt, Clippy, testes e safety contracts).
 - **Zyphon:** execução física do novo snapshot NOT RUN; será realizada depois dos incrementos de software.
 
-### Próxima arquitetura — persistência integrada do estado do organismo
+### Histórico da arquitetura — persistência integrada do estado do organismo
 
 Proposta registrada em [BA_PERSISTENT_ORGANISM_STATE_V0.1.md](BA_PERSISTENT_ORGANISM_STATE_V0.1.md). A lacuna central é que o Journal registra eventos e proveniência, mas não persiste o estado integral de DevelopmentalMemory, Connectome e fenótipos. A proposta define quatro responsabilidades: BA Core (semântica do estado), K.BA Execution Ledger (ciclo operacional), Decision Journal (eventos/governança) e Developmental Snapshot Archive (snapshots versionados e endereçados por conteúdo).
 
 A primeira implementação deverá preservar a independência das crates e oferecer uma operação transacional única para snapshot + lote de eventos Journal, com SHA-256, schema explícito, idempotência e falha fechada. A restauração será inicialmente read-only; não haverá promoção de fenótipo, hereditariedade, rewiring, executor ou mutação do host. A maturidade de NeuralDNA, NeuralStem e BACKBONE permanece independente e `SpecificationOnly` nos fixtures.
 
 
-## P1 — Developmental Snapshot Archive (branch de implementação)
+## Incrementos P1–P4 integrados — estado atualizado em 2026-12-03
 
-- **Branch:** `feat/ba-developmental-snapshot-archive-v0.1-impl`.
-- **Escopo:** K.BA schema v3 (migração v1/v2→v3), armazenamento append-only de snapshots opacos, digest SHA-256, hash-chain, idempotência e escrita atômica de snapshot + eventos Journal correlacionados.
-- **Testes adicionados:** round-trip/reopen, idempotência sem duplicar Journal, conflito de ID, identidade do pai, falha injetada entre append Journal e insert do snapshot, correlação obrigatória, adulteração do payload, triggers append-only e migração v1/v2→v3.
-- **CI:** pendente no momento deste registro. Não declarar P1 validado até todos os workflows passarem no HEAD exato.
-- **Limites:** Bridge ainda não persiste DTOs BA; não há restore de DevelopmentalMemory/Connectome, reconciliação global nem validação física no Zyphon.
+- **P1 — Archive genérico:** PR #16 integrada em `928e947ebd16453f332e0f523138887bd480be04`.
+- **P2 — Bridge tipado:** PR #17 integrada em `2cf18c2adddb879cf128c563548e9f6fcacba0a4`.
+- **P3 — Restore read-only:** PR #18 integrada em `6bdba28662e108f3e6b72871a09951681b1acae0`; CI pós-merge BA Core #62, Bridge #430 e License Policy #596 passou. O Bridge executou 8 testes P1/P2/P3 relacionados à persistência/restauração, além dos demais testes e safety contracts.
+- **Séries ambientais:** PR #19 integrada em `ebe10a1a7e614114ee452d783ae0fd9e9ec4a981`; CI pós-merge BA Core #60, Bridge #426 e License Policy #592 passou.
+- **P4 parcial — reconciliação e leases:** PR #20 integrada em `68df940fc2ad7763339dc0f5316aaa288606ceab`; CI pós-merge K.BA Runtime #308, Bridge #427 e License Policy #593 passou.
 
+**P4 ainda não está completo:** crash injection abrangente, WAL/reopen nos pontos de falha, reconciliação das operações do Execution Ledger, e integração do lease journal nos pontos reais de admissão/execução ainda estão pendentes. O ExecutionLeaseManager permanece process-local; leases interrompidos não são reativados.
 
-## P2 — Bridge tipado do estado do organismo (branch de implementação)
+## Conformidade de fronteira — P2/P3/P4
 
-- **Branch:** `feat/ba-organism-state-bridge-v0.1`.
-- **API:** `persist_organism_state` valida identidade, episódios, Connectome, candidato e fenótipos; serializa DTOs JSON determinísticos; grava identidade, memória, Connectome ativo/candidato e fenótipos no Archive; publica o manifesto por último.
-- **Proveniência:** exige os eventos de Shadow aceito, ciclo integrado, avaliação de candidato e episódio registrado, em ordem de sequência, antes de persistir a memória.
-- **Ancestralidade:** o manifesto pode apontar para manifesto pai compatível do mesmo organismo. O candidato é comparado ao snapshot-base exato, não apenas ao número de revisão.
-- **Limites:** 8 MiB por artefato, 32 MiB por captura. Body topology, environment, metabolismo e temporal evidence ainda são refs nulas. Restore permanece P3.
-- **Segurança:** nenhum fenótipo promovido, nenhuma hereditariedade/rewiring, executor ou mutação do host. Falhas parciais devolvem receipts dos snapshots já gravados; nada é apagado automaticamente.
-- **CI:** pendente no HEAD desta branch; não declarar P2 validado até os workflows passarem.
+O adaptador de persistência/restauração é interno ao Bridge BA Core ↔ K.BA. A reconciliação lê Archive/Journal; o lease journal persiste somente metadata de lifecycle. O Browser–Repository Bridge Protocol v0 continua read-only conforme ADR-0003. AIVP independente, sandbox, runner atestado, assinatura de recibos e Completion Gate permanecem não integrados.
 
 
-## Conformidade de fronteira — P2
 
 O snapshot adapter é interno ao Bridge BA Core ↔ K.BA e não expõe operação de escrita no Browser–Repository Bridge Protocol v0. O broker externo permanece read-only conforme ADR-0003. CI, quando aprovado, comprova somente os jobs/testes executados; AIVP independente, sandbox, runner atestado e Completion Gate permanecem não integrados.
