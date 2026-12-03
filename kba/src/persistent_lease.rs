@@ -288,11 +288,9 @@ fn read_records(
                 JournalEventKind::LeaseReleased
                 | JournalEventKind::LeaseCancelled
                 | JournalEventKind::LeaseExpired => {
-                    let record = records
-                        .get_mut(lease_id)
-                        .ok_or_else(|| DurableLeaseJournalError::LeaseNotFound(
-                            lease_id.to_owned(),
-                        ))?;
+                    let record = records.get_mut(lease_id).ok_or_else(|| {
+                        DurableLeaseJournalError::LeaseNotFound(lease_id.to_owned())
+                    })?;
                     require_active(record, "terminal transition")?;
                     record.state = match event.payload.kind {
                         JournalEventKind::LeaseReleased => DurableLeaseState::Released,
