@@ -3,8 +3,8 @@
 Copyright (C) 2026 K410Sh4  
 SPDX-License-Identifier: GPL-3.0-only
 
-**Status:** P0 (contrato) e P1 (Archive genérico) integrados; P2 (Bridge tipado para o estado do organismo) implementado em branch e aguardando CI/revisão. P3–P5 permanecem planejados.  
-**Baseline de referência:** `3887b9b700adfdbf58d40201ddb0df21deaebe9c`.  
+**Status em 2026-12-03:** P0, P1 (Archive), P2 (Bridge tipado) e P3 (restore read-only) integrados. P4 está parcialmente implementado (reconciliação read-only do Archive/Journal e registro de lifecycle de leases); crash injection abrangente, recuperação crash-safe, reconciliação de operações e leases realmente persistentes permanecem pendentes. P5 (gates independentes dos pilares) permanece planejado.  
+**Baseline integrada atual:** `6bdba28662e108f3e6b72871a09951681b1acae0`. O contrato P0 foi introduzido na linha `3887b9b700adfdbf58d40201ddb0df21deaebe9c`.  
 **Escopo:** consolidar persistência, identidade, memória desenvolvimental, Connectome, fenótipos, proveniência e recuperação sem fundir responsabilidades de BA Core e K.BA.
 
 ## 1. Decisão arquitetural
@@ -234,7 +234,7 @@ No baseline `0c93d37`:
 
 ## Estado do incremento P1 — 2026-12-03
 
-**Branch:** `feat/ba-developmental-snapshot-archive-v0.1-impl`. **Estado:** CI aprovado no commit de código `76d8e4f`; revisão/merge pendentes; ainda não integrada.
+**Branch original:** `feat/ba-developmental-snapshot-archive-v0.1-impl`. **Estado atual:** integrada pela PR #16 no commit `928e947ebd16453f332e0f523138887bd480be04`; CI pré-merge aprovado.
 
 A primeira fatia do Archive está implementada no K.BA Execution Ledger:
 - migração de schema v1/v2→v3 cria `developmental_snapshots` e índices sem reescrever os registros anteriores;
@@ -251,7 +251,7 @@ A primeira fatia do Archive está implementada no K.BA Execution Ledger:
 
 ## Estado do incremento P2 — Bridge tipado do estado do organismo
 
-**Branch:** `feat/ba-organism-state-bridge-v0.1`. **Estado:** CI aprovado no commit de código `76d8e4f`; revisão/merge pendentes; ainda não integrada.
+**Branch original:** `feat/ba-organism-state-bridge-v0.1`. **Estado atual:** integrada pela PR #17 no commit `2cf18c2adddb879cf128c563548e9f6fcacba0a4`; CI pós-merge passou em License Policy, BA Core, K.BA Runtime e Bridge.
 
 O Bridge passa a oferecer `persist_organism_state`, que valida BA Core antes de serializar e persistir snapshots independentes de:
 - manifesto de identidade e as três referências NeuralDNA, NeuralStem e BACKBONE com maturidade individual;
@@ -267,4 +267,33 @@ A função exige proveniência Journal dos episódios (Shadow aceito → ciclo i
 
 
 **Conformidade de fronteira:** a API P2 é interna ao Bridge BA Core ↔ K.BA. Não é exposta pelo Browser–Repository Bridge Protocol v0. O broker externo continua read-only conforme ADR-0003; nenhuma capability de escrita/execução foi adicionada.
-**Nível de evidência:** CI do branch é evidência de execução dos jobs/testes listados, não validação AIVP independente nem prontidão de produção. Não há sandbox/runner atestado/Completion Gate integrado nesta fatia.
+*
+## Estado do incremento P3 — restauração read-only
+
+**PR:** #18. **Merge:** `6bdba28662e108f3e6b72871a09951681b1acae0`. **Branch:** `feat/ba-p3-organism-restore-v0.1`.
+
+O Bridge oferece `restore_organism_state(&ExecutionLedger, manifest_snapshot_id)` para:
+- validar integridade do Ledger e do manifesto;
+- resolver refs de identity, memory, Connectome ativo/candidato e phenotype por snapshot ID, schema, domain, artifact kind, organism ID, sequence, digest e snapshot hash;
+- reconstruir tipos BA Core e validar identidade, episódios, candidatos, fenótipos, pai e proveniência Journal;
+- manter os domínios não persistidos explicitamente null no schema v1.
+
+O resultado é detached/read-only. Não ativa estado, não promove candidatos, não altera Connectome ativo, não atualiza maturidade NeuralDNA/NeuralStem/BACKBONE, não faz rewiring e não executa componentes.
+
+**Prova de round-trip:** o teste `restore_round_trip_rebuilds_validated_domains_without_mutating_active_candidate` persiste, fecha o Ledger, reabre e restaura. IDs, referências, revisões, topologia, decisões e contagens são comparados exatamente; campos `f64` usam tolerância de 8 × `f64::EPSILON` relativa à escala. No Bridge CI, 8 testes de persistência/restauração passaram e os testes restantes do Bridge e safety contracts também passaram.
+
+**Limites:** round-trip do probe e testes P3 não são crash injection, validação AIVP independente ou evidência física do host. O P3 cobre somente os domínios serializados em P2; body topology, environment, metabolism e temporal evidence permanecem ausentes.
+
+## Estado do incremento P4 — reconciliação e lifecycle de leases (parcial)
+
+**PR:** #20. **Merge:** `68df940fc2ad7763339dc0f5316aaa288606ceab`. **Branch:** `feat/kba-ledger-reconciliation-v0.1`.
+
+- `reconcile_domain_snapshots` percorre Archive e Journal em páginas limitadas e emite achados para snapshots/eventos ausentes, órfãos, duplicatas, divergências de correlação/metadados, pais ausentes/incompatíveis, falha de integridade e falha de leitura.
+- O relatório é estritamente read-only; não corrige, remove, grava ou repete operações. Falha de verificação impede marcar um snapshot como Consistent.
+- `LeaseLifecycleJournal` registra grant, renew, release, cancel e expire com metadata mínima e correlation ID opcional.
+- `recover_after_restart` classifica leases sem evento terminal como `InterruptedAfterRestart`. Não recria reserva ou handle; não faz replay.
+- O CI pós-merge do PR #20 passou em License Policy, K.BA Runtime e Bridge.
+
+**Ainda pendente para completar P4:** crash injection em cada fronteira transacional, WAL/reopen e atomicidade snapshot↔Journal sob interrupção, reconciliação do Journal com operações/receipts do Execution Ledger, testes adversariais e integração do lease journal nos pontos reais de admissão com política fail-closed. O `ExecutionLeaseManager` permanece process-local; o adaptador não é um scheduler de leases durável.
+
+*Nível de evidência:** CI do branch é evidência de execução dos jobs/testes listados, não validação AIVP independente nem prontidão de produção. Não há sandbox/runner atestado/Completion Gate integrado nesta fatia.
