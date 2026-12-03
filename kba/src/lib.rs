@@ -45,20 +45,16 @@ pub use host::{
     HOST_PROTOCOL_VERSION, MAX_REQUEST_BYTES,
 };
 pub use ids::{CapabilityId, ComponentId};
-pub use snapshot_reconciliation::{
-    reconcile_domain_snapshots, SnapshotReconciliationFinding, SnapshotReconciliationKind,
-    SnapshotReconciliationReport,
-};
 pub use journal::{
     DecisionJournal, JournalEvent, JournalEventInput, JournalEventKind, JournalEventPayload,
     JournalEventsPage,
 };
 pub use network::{AdaptiveCognitiveNetwork, NetworkError, PlasticityUpdate};
-pub use planner::{plan_with_executor_ids, ExecutionPlan, PlannedComponent};
 pub use persistent_lease::{
     DurableLeaseJournalError, DurableLeaseRecord, DurableLeaseRecoveryReport, DurableLeaseState,
     LeaseLifecycleJournal,
 };
+pub use planner::{plan_with_executor_ids, ExecutionPlan, PlannedComponent};
 pub use resources::{
     ExecutionTarget, ProcessingProfile, ResourceBudget, ResourceError, ResourceSnapshot,
     ResourceVector,
@@ -66,6 +62,10 @@ pub use resources::{
 pub use runtime::{
     CognitiveRuntime, ComponentFailure, ComponentOutput, ExecutionEvent, ExecutionReport,
     ExecutionStatus, GovernedExecutionContext, RuntimeError,
+};
+pub use snapshot_reconciliation::{
+    reconcile_domain_snapshots, SnapshotReconciliationFinding, SnapshotReconciliationKind,
+    SnapshotReconciliationReport,
 };
 pub use types::{
     CognitiveCapability, CognitiveConnection, CognitiveFeedback, CognitiveRequest, ConnectionKind,
