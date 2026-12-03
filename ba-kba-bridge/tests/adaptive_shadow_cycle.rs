@@ -318,7 +318,7 @@ fn report(
                 minimum_fraction: 0.01,
             },
             memory: MemoryBudgetRequirement::Required {
-                device_id: Some("host-ram".to_owned()),
+                device_id: Some(RAM_DEVICE.to_owned()),
                 minimum_bytes: 1_024,
             },
         },
