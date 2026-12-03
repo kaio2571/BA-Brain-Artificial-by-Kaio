@@ -368,14 +368,13 @@ Diretórios existentes não são alterados automaticamente; o diretório final a
 **Gate Zyphon:** permanece planejado para depois dos incrementos de software. Nenhuma validação física nova foi executada nesta atualização.
 
 
-## Próxima implementação em curso — Developmental Snapshot Archive P1
+## Histórico de implementação — persistência P0–P3
 
-A PR de implementação adiciona ao K.BA schema v3 (migração v1/v2→v3) um Archive append-only de payloads de estado opacos, com SHA-256, hash-chain, idempotência, relação pai/filho e escrita transacional conjunta com lote de eventos do Journal. O limite inicial é 8 MiB por snapshot e ainda requer benchmark representativo. O Bridge não está integrado ao Archive nesta fatia; BA Core continua independente de K.BA. Restore, reconciliação e crash injection permanecem próximos gates. O Zyphon continua adiado até a conclusão das etapas de software.
+- **P0 — contrato:** registrado em `docs/BA_PERSISTENT_ORGANISM_STATE_V0.1.md` e introduzido pela PR #15.
+- **P1 — Archive genérico:** integrado pela PR #16 em `928e947ebd16453f332e0f523138887bd480be04`.
+- **P2 — Bridge tipado:** integrado pela PR #17 em `2cf18c2adddb879cf128c563548e9f6fcacba0a4`.
+- **P3 — restore read-only:** integrado pela PR #18 em `6bdba28662e108f3e6b72871a09951681b1acae0`.
 
+P4 está parcialmente implementado pela PR #20: reconciliação read-only do Archive/Journal e journal de lifecycle de leases. Crash injection abrangente, recuperação crash-safe e integração dos receipts nos pontos reais de admissão continuam pendentes.
 
-## P2 em curso — Bridge tipado do estado do organismo
-
-A próxima fatia conecta o Archive ao domínio real da BA sem dependência BA Core → K.BA: snapshots separados de identidade, DevelopmentalMemory, Connectome ativo/candidato e fenótipos; manifesto composto publicado por último; proveniência Journal validada antes da persistência. O manifesto deixa ausentes (null) body topology, ambiente, metabolismo e temporal evidence até seus DTOs serem implementados. Restore read-only e reconciliação permanecem P3. A branch `feat/ba-organism-state-bridge-v0.1` passou CI no commit de código `76d8e4f` e aguarda revisão/merge.
-
-
-**Fronteira de segurança:** o adaptador P2 é interno à persistência BA Core ↔ K.BA. O Browser–Repository Bridge Protocol v0 permanece read-only (ADR-0003); não há escrita/execução externa. AIVP independente e runner confiável ainda não estão integrados.
+**Fronteira de segurança:** o adaptador de persistência é interno ao Bridge BA Core ↔ K.BA. O Browser–Repository Bridge Protocol v0 permanece read-only conforme ADR-0003. AIVP independente, runner atestado e Completion Gate ainda não estão integrados.
