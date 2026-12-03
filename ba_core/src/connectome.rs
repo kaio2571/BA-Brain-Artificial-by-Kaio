@@ -635,11 +635,7 @@ mod tests {
         let shared = case(0.5, 0.8);
         let validation = vec![shared.clone(), case(0.9, 0.8)];
         assert_eq!(
-            active.propose_weight_plasticity(
-                std::slice::from_ref(&shared),
-                &validation,
-                policy(),
-            ),
+            active.propose_weight_plasticity(std::slice::from_ref(&shared), &validation, policy(),),
             Err(ConnectomeError::TrainingValidationOverlap)
         );
     }
