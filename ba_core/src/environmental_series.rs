@@ -11,9 +11,7 @@
 use crate::hardware_telemetry::{
     MetricKind, MetricObservation, MetricScope, MetricUnit, ObservationStatus, SampleTime,
 };
-use crate::temporal_evidence::{
-    TemporalEvidenceSnapshot, TemporalSequenceAssessment,
-};
+use crate::temporal_evidence::{TemporalEvidenceSnapshot, TemporalSequenceAssessment};
 use crate::temporal_regulation::TemporalAssessment;
 use std::collections::{BTreeMap, VecDeque};
 
