@@ -302,6 +302,7 @@ mod tests {
                     maturity: PillarMaturity::SpecificationOnly,
                     revision: "contract-v0.1".to_owned(),
                     source_ref: "docs/BA_DEVELOPMENTAL_SUBSTRATE_V0.1.md".to_owned(),
+                    validation_ref: None,
                     content_sha256: None,
                 },
                 DevelopmentalPillarReference {

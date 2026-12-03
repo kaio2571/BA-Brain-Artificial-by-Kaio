@@ -419,8 +419,8 @@ impl IntegratedAdaptiveLoop {
                 (phenotype.plasticity_reserve / requested_cost).min(1.0)
             };
             let mut applied_cost = 0.0;
-            for axis in 0..2 {
-                let change = requested_delta[axis] * reserve_scale;
+            for (axis, requested_change) in requested_delta.iter().enumerate() {
+                let change = *requested_change * reserve_scale;
                 let next = phenotype.axes[axis] + change;
                 if !next.is_finite() || !unit_interval(next) {
                     return Err(IntegratedAdaptiveLoopError::NumericOverflow(region_id));
