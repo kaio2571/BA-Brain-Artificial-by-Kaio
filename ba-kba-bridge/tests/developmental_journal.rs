@@ -178,8 +178,15 @@ fn episode_is_recorded_only_after_persisted_accepted_shadow_source_and_integrity
         )
         .unwrap();
 
+    let mut identity_manifest = identity();
+    let expected_digest = "a".repeat(64);
+    identity_manifest.pillars[0].maturity = PillarMaturity::IndependentlyValidated;
+    identity_manifest.pillars[0].content_sha256 = Some(expected_digest.clone());
+    identity_manifest.pillars[0].validation_ref = Some("ci://run/123".to_owned());
+
     let receipt =
-        record_developmental_episode(&mut ledger, &journal, &identity(), &episode()).unwrap();
+        record_developmental_episode(&mut ledger, &journal, &identity_manifest, &episode())
+            .unwrap();
 
     assert_eq!(receipt.episode_id, "developmental-episode-001");
     assert!(receipt.integrated_cycle_sequence > 100);
@@ -213,6 +220,27 @@ fn episode_is_recorded_only_after_persisted_accepted_shadow_source_and_integrity
             .get("active_phenotype_promoted"),
         Some(&"false".to_owned())
     );
+
+    // The candidate event owns connectome metrics; the episode event owns
+    // identity/snapshot provenance and remains within the Ledger metadata cap.
+    assert_eq!(
+        recorded.events[0]
+            .payload
+            .details
+            .get("candidate_mean_squared_error"),
+        Some(&"0.2".to_owned())
+    );
+    let episode_details = &recorded.events[1].payload.details;
+    assert!(episode_details.len() <= 32);
+    assert_eq!(
+        episode_details.get("pillar_neuraldna_sha256"),
+        Some(&expected_digest)
+    );
+    assert_eq!(
+        episode_details.get("pillar_neuraldna_validation_ref"),
+        Some(&"ci://run/123".to_owned())
+    );
+    assert!(!episode_details.keys().any(|key| key.contains("content")));
 
     // Developmental evidence is not an execution intent or receipt.
     assert!(ledger.list_events_page(0, 10).unwrap().events.is_empty());
