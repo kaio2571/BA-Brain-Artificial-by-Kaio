@@ -98,18 +98,23 @@ def strip_rust_comments_and_strings(source: str) -> str:
 
         # Character literal; leave Rust lifetimes (for example 'a) as code.
         if source[index] == "'":
-            if index + 2 < length and source[index + 2] == "'":
-                end = index + 3
+            # A char literal is one Unicode scalar or one Rust escape; a
+            # lifetime such as 'static is deliberately left as code.
+            cursor = index + 1
+            if cursor < length and source[cursor] === "\\":
+                if cursor + 1 < length and source[cursor + 1] == "u" and cursor + 2 < length and source[cursor + 2] == "{":
+                    close_brace = source.find("}", cursor + 3)
+                    cursor = length if close_brace < 0 else close_brace + 1
+                else:
+                    cursor += 2
+            else:
+                cursor += 1
+            if cursor < length and source[cursor] == "'":
+                end = cursor + 1
                 _mask_range(chars, index, end)
                 index = end
                 continue
-            if index + 1 < length and source[index + 1] == "\\":
-                close = source.find("'", index + 2)
-                if close >= 0:
-                    end = close + 1
-                    _mask_range(chars, index, end)
-                    index = end
-                    continue
+
 
         index += 1
 
@@ -218,7 +223,7 @@ def main() -> int:
         json.dumps(status, ensure_ascii=False, indent=2)
         if args.json
         else render_markdown(status),
-        end="\\n" if args.json else "",
+        end="\n" if args.json else "",
     )
 
     if args.check_minimums and not status["minimums_satisfied"]:
