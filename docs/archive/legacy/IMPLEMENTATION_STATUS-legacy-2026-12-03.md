@@ -1,9 +1,9 @@
-<!-- Arquivo preservado como histórico em 2026-12-03; não é fonte do estado atual. -->
-
 # Estado de implementação
 
 Copyright (C) 2026 K410Sh4  
 SPDX-License-Identifier: GPL-3.0-only
+
+<!-- Documento preservado como registro histórico; não é fonte do estado atual. -->
 
 ## Regra de leitura
 
