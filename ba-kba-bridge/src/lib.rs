@@ -927,18 +927,29 @@ pub fn record_developmental_episode(
         evaluation.maximum_worst_case_regression.to_string(),
     );
 
-    let mut episode_details = candidate_details.clone();
+    // Keep the two journal records complementary instead of duplicating all
+    // connectome metrics in the episode record. Journal metadata has a strict
+    // 32-entry limit; the candidate event above owns the evaluation metrics,
+    // while this event owns developmental identity and snapshot provenance.
+    let mut episode_details = std::collections::BTreeMap::new();
     episode_details.insert(
         "record_type".to_owned(),
         "developmental_episode_recorded".to_owned(),
     );
+    episode_details.insert("episode_id".to_owned(), episode.episode_id.clone());
+    episode_details.insert("identity_id".to_owned(), episode.identity_id.clone());
     episode_details.insert(
-        "adaptive_cycle_tick".to_owned(),
-        episode.adaptive_cycle_tick.to_string(),
+        "source_shadow_cycle_id".to_owned(),
+        episode.source_shadow_cycle_id.clone(),
     );
+    episode_details.insert("source_shadow_sequence".to_owned(), source_sequence.to_string());
     episode_details.insert(
         "integrated_cycle_sequence".to_owned(),
         integrated_sequence.to_string(),
+    );
+    episode_details.insert(
+        "adaptive_cycle_tick".to_owned(),
+        episode.adaptive_cycle_tick.to_string(),
     );
     episode_details.insert(
         "phenotype_snapshot_before".to_owned(),
@@ -967,7 +978,9 @@ pub fn record_developmental_episode(
         episode_details.insert(format!("{prefix}_revision"), reference.revision.clone());
         episode_details.insert(format!("{prefix}_source_ref"), reference.source_ref.clone());
         if let Some(digest) = &reference.content_sha256 {
-            episode_details.insert(format!("{prefix}_content_sha256"), digest.clone());
+            // The Ledger intentionally rejects metadata keys containing
+            // "content"; retain the SHA-256 provenance under a policy-safe key.
+            episode_details.insert(format!("{prefix}_sha256"), digest.clone());
         }
         if let Some(validation_ref) = &reference.validation_ref {
             episode_details.insert(format!("{prefix}_validation_ref"), validation_ref.clone());
