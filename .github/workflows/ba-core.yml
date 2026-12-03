@@ -15,6 +15,12 @@ on:
       - "ba_core/**"
       - ".github/workflows/ba-core.yml"
       - "scripts/ba_temporal_host_validation.sh"
+      - "README.md"
+      - "docs/BA_IMPLEMENTATION_STATUS.md"
+      - "docs/BA_PROMISE_VS_CODE.md"
+      - "docs/BA_CLAIMS_LEDGER.md"
+      - "scripts/generate_ba_status_header.py"
+      - "tests/unit/test_ba_status_header.py"
   pull_request:
     branches:
       - main
@@ -25,6 +31,12 @@ on:
     paths:
       - "ba_core/**"
       - ".github/workflows/ba-core.yml"
+      - "README.md"
+      - "docs/BA_IMPLEMENTATION_STATUS.md"
+      - "docs/BA_PROMISE_VS_CODE.md"
+      - "docs/BA_CLAIMS_LEDGER.md"
+      - "scripts/generate_ba_status_header.py"
+      - "tests/unit/test_ba_status_header.py"
   workflow_dispatch:
 
 jobs:

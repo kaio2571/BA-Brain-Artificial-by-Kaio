@@ -23,6 +23,8 @@ on:
       - "kba_bridge/**"
       - "tests/unit/test_kba_memory.py"
       - "tests/unit/test_kba_runtime_client.py"
+      - "scripts/generate_ba_status_header.py"
+      - "tests/unit/test_ba_status_header.py"
       - ".github/workflows/kba-runtime.yml"
   pull_request:
     branches:
@@ -42,6 +44,8 @@ on:
       - "kba_bridge/**"
       - "tests/unit/test_kba_memory.py"
       - "tests/unit/test_kba_runtime_client.py"
+      - "scripts/generate_ba_status_header.py"
+      - "tests/unit/test_ba_status_header.py"
       - ".github/workflows/kba-runtime.yml"
   workflow_dispatch:
 
@@ -101,8 +105,11 @@ jobs:
           python-version: "3.11"
       - name: Install test dependency
         run: python -m pip install pytest
-      - name: Run bridge and persistence tests
+      - name: Verify Git-derived status header and test-count minimums
+        run: python scripts/generate_ba_status_header.py --check-minimums
+      - name: Run bridge, persistence and status-header tests
         run: >-
           python -m pytest -q
           tests/unit/test_kba_memory.py
           tests/unit/test_kba_runtime_client.py
+          tests/unit/test_ba_status_header.py
