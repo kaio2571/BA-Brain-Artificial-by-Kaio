@@ -4,11 +4,10 @@
 use kba_cognitive_runtime::{
     AdaptiveCognitiveNetwork, CognitiveCapability, CognitiveConnection, CognitiveRequest,
     CognitiveRuntime, ComponentExecutor, ComponentId, ConnectionKind, DecisionJournal,
-    DomainSnapshotInput,
-    ExecutionControl, ExecutionIntent, ExecutionLedger, ExecutionReceipt, ExecutionTarget,
-    ExecutorRegistry, JournalEventInput, JournalEventKind, LedgerStatus, NetworkNode,
-    NeuralComponent, NeuralComponentKind, ReceiptOutcome, ResourceBudget, ResourceSnapshot,
-    ResourceVector, CONTRACT_SCHEMA_VERSION,
+    DomainSnapshotInput, ExecutionControl, ExecutionIntent, ExecutionLedger, ExecutionReceipt,
+    ExecutionTarget, ExecutorRegistry, JournalEventInput, JournalEventKind, LedgerStatus,
+    NetworkNode, NeuralComponent, NeuralComponentKind, ReceiptOutcome, ResourceBudget,
+    ResourceSnapshot, ResourceVector, CONTRACT_SCHEMA_VERSION,
 };
 use rusqlite::Connection;
 use serde_json::{json, Value};
@@ -702,7 +701,8 @@ fn developmental_snapshot_rejects_conflicts_and_cross_organism_parents() {
         )
         .unwrap();
     assert_eq!(
-        DecisionJournal.list_page(&ledger, 0, 100)
+        DecisionJournal
+            .list_page(&ledger, 0, 100)
             .unwrap()
             .events
             .len(),
@@ -761,7 +761,8 @@ fn developmental_snapshot_requires_journal_correlation_and_detects_payload_tampe
             vec![event],
         )
         .is_err());
-    assert!(DecisionJournal.list_page(&ledger, 0, 100)
+    assert!(DecisionJournal
+        .list_page(&ledger, 0, 100)
         .unwrap()
         .events
         .is_empty());
