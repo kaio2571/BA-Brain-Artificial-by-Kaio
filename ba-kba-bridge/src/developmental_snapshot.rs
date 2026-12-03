@@ -1051,4 +1051,37 @@ mod tests {
             .snapshots
             .is_empty());
     }
+    #[test]
+    fn rejects_candidate_from_different_base_even_when_revision_matches() {
+        let directory = TestDirectory::new();
+        let mut ledger = ExecutionLedger::open(directory.database()).unwrap();
+        let identity = build_identity();
+        let active_connectome = build_connectome();
+        let mut different_base = build_connectome();
+        different_base.synapses[0].weight = 0.25;
+        let (candidate, evaluation) = build_candidate(&different_base);
+        let memory = build_memory(identity, evaluation);
+
+        let result = persist_organism_state(
+            &mut ledger,
+            OrganismStateCapture {
+                capture_id: "capture-wrong-base",
+                memory: &memory,
+                connectome: &active_connectome,
+                candidate: Some(&candidate),
+                phenotypes: &build_phenotypes(),
+                parent_manifest_snapshot_id: None,
+            },
+        );
+        assert!(matches!(
+            result,
+            Err(OrganismStateArchiveError::InvalidCandidate(_))
+        ));
+        assert!(ledger
+            .list_domain_snapshots_page(0, 4)
+            .unwrap()
+            .snapshots
+            .is_empty());
+    }
+
 }
