@@ -1006,12 +1006,24 @@ mod tests {
 
     fn build_candidate(base: &Connectome) -> (ConnectomeCandidate, ConnectomeEvaluation) {
         let training = vec![
-            ConnectomeCase { inputs: BTreeMap::from([(1, 0.3)]), targets: BTreeMap::from([(2, 0.7)]) },
-            ConnectomeCase { inputs: BTreeMap::from([(1, 0.8)]), targets: BTreeMap::from([(2, 0.7)]) },
+            ConnectomeCase {
+                inputs: BTreeMap::from([(1, 0.3)]),
+                targets: BTreeMap::from([(2, 0.7)]),
+            },
+            ConnectomeCase {
+                inputs: BTreeMap::from([(1, 0.8)]),
+                targets: BTreeMap::from([(2, 0.7)]),
+            },
         ];
         let validation = vec![
-            ConnectomeCase { inputs: BTreeMap::from([(1, 0.4)]), targets: BTreeMap::from([(2, 0.7)]) },
-            ConnectomeCase { inputs: BTreeMap::from([(1, 0.6)]), targets: BTreeMap::from([(2, 0.7)]) },
+            ConnectomeCase {
+                inputs: BTreeMap::from([(1, 0.4)]),
+                targets: BTreeMap::from([(2, 0.7)]),
+            },
+            ConnectomeCase {
+                inputs: BTreeMap::from([(1, 0.6)]),
+                targets: BTreeMap::from([(2, 0.7)]),
+            },
         ];
         let policy = PlasticityPolicy {
             learning_rate: 0.3,
@@ -1019,8 +1031,12 @@ mod tests {
             minimum_mean_error_improvement: 0.0,
             maximum_worst_case_regression: 1.0,
         };
-        let candidate = base.propose_weight_plasticity(&training, &validation, policy).unwrap();
-        let evaluation = base.evaluate_candidate(&candidate, &validation, policy).unwrap();
+        let candidate = base
+            .propose_weight_plasticity(&training, &validation, policy)
+            .unwrap();
+        let evaluation = base
+            .evaluate_candidate(&candidate, &validation, policy)
+            .unwrap();
         (candidate, evaluation)
     }
 
@@ -1040,9 +1056,18 @@ mod tests {
         let mut accepted = BTreeMap::new();
         accepted.insert("reason".to_owned(), "shadow_candidate_accepted".to_owned());
         let mut integrated = BTreeMap::new();
-        integrated.insert("record_type".to_owned(), "integrated_adaptive_cycle".to_owned());
-        integrated.insert("shadow_cycle_id".to_owned(), "shadow-restore-001".to_owned());
-        integrated.insert("source_kind".to_owned(), "live_linux_shadow_report".to_owned());
+        integrated.insert(
+            "record_type".to_owned(),
+            "integrated_adaptive_cycle".to_owned(),
+        );
+        integrated.insert(
+            "shadow_cycle_id".to_owned(),
+            "shadow-restore-001".to_owned(),
+        );
+        integrated.insert(
+            "source_kind".to_owned(),
+            "live_linux_shadow_report".to_owned(),
+        );
         integrated.insert("component_executor_invoked".to_owned(), "false".to_owned());
         integrated.insert("host_resource_mutations".to_owned(), "none".to_owned());
         integrated.insert("dt_ns".to_owned(), "1000000".to_owned());
