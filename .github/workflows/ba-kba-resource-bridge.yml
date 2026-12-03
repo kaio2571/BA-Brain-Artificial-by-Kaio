@@ -32,6 +32,7 @@ on:
       - "ba_core/**"
       - "kba/**"
       - "scripts/ba_validation_suite.sh"
+      - "scripts/ba_continuity_35_validation.sh"
       - "scripts/ba_gate_c_runner.sh"
       - "scripts/ba_gate_c_memory_probe.py"
       - "tests/unit/test_ba_gate_c_runner.py"
