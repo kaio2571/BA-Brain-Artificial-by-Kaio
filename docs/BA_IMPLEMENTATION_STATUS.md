@@ -281,7 +281,7 @@ Padrão para todas as fases futuras: [BA_ERROR_HANDLING_STANDARD.md](BA_ERROR_HA
 
 Proposta registrada em [BA_PERSISTENT_ORGANISM_STATE_V0.1.md](BA_PERSISTENT_ORGANISM_STATE_V0.1.md). A lacuna central é que o Journal registra eventos e proveniência, mas não persiste o estado integral de DevelopmentalMemory, Connectome e fenótipos. A proposta define quatro responsabilidades: BA Core (semântica do estado), K.BA Execution Ledger (ciclo operacional), Decision Journal (eventos/governança) e Developmental Snapshot Archive (snapshots versionados e endereçados por conteúdo).
 
-A primeira implementação deverá preservar a independência das crates e oferecer uma operação transacional única para snapshot + lote de eventos Journal, com SHA-256, schema explícito, idempotência e falha fechada. A restauração será inicialmente read-only; não haverá promoção de fenótipo, hereditariedade, rewiring, executor ou mutação do host. A maturidade de NeuralDNA, NeuralStem e BACKBONE permanece independente e `SpecificationOnly` nos fixtures.
+A implementação realizada preservou a independência das crates: P1 adicionou snapshots append-only e transação snapshot + Journal; P2 adicionou DTOs tipados e manifesto; P3 adicionou restauração read-only. Não há promoção de fenótipo, hereditariedade, rewiring, executor ou mutação do host. A maturidade de NeuralDNA, NeuralStem e BACKBONE permanece independente e `SpecificationOnly` nos fixtures.
 
 
 ## Incrementos P1–P4 integrados — estado atualizado em 2026-12-03
@@ -292,12 +292,8 @@ A primeira implementação deverá preservar a independência das crates e ofere
 - **Séries ambientais:** PR #19 integrada em `ebe10a1a7e614114ee452d783ae0fd9e9ec4a981`; CI pós-merge BA Core #60, Bridge #426 e License Policy #592 passou.
 - **P4 parcial — reconciliação e leases:** PR #20 integrada em `68df940fc2ad7763339dc0f5316aaa288606ceab`; CI pós-merge K.BA Runtime #308, Bridge #427 e License Policy #593 passou.
 
-**P4 ainda não está completo:** crash injection abrangente, WAL/reopen nos pontos de falha, reconciliação das operações do Execution Ledger, e integração do lease journal nos pontos reais de admissão/execução ainda estão pendentes. O ExecutionLeaseManager permanece process-local; leases interrompidos não são reativados.
+**P4 ainda não está completo:** crash injection abrangente, WAL/reopen nos pontos de falha, reconciliação das operações do Execution Ledger e integração do lease journal nos pontos reais de admissão/execução ainda estão pendentes. O ExecutionLeaseManager permanece process-local; leases interrompidos não são reativados.
 
 ## Conformidade de fronteira — P2/P3/P4
 
 O adaptador de persistência/restauração é interno ao Bridge BA Core ↔ K.BA. A reconciliação lê Archive/Journal; o lease journal persiste somente metadata de lifecycle. O Browser–Repository Bridge Protocol v0 continua read-only conforme ADR-0003. AIVP independente, sandbox, runner atestado, assinatura de recibos e Completion Gate permanecem não integrados.
-
-
-
-O snapshot adapter é interno ao Bridge BA Core ↔ K.BA e não expõe operação de escrita no Browser–Repository Bridge Protocol v0. O broker externo permanece read-only conforme ADR-0003. CI, quando aprovado, comprova somente os jobs/testes executados; AIVP independente, sandbox, runner atestado e Completion Gate permanecem não integrados.
