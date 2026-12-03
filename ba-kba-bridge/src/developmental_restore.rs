@@ -896,10 +896,7 @@ fn number_pair(
     Ok([first, second])
 }
 
-fn invalid_artifact(
-    artifact_kind: &str,
-    reason: impl Into<String>,
-) -> OrganismStateRestoreError {
+fn invalid_artifact(artifact_kind: &str, reason: impl Into<String>) -> OrganismStateRestoreError {
     OrganismStateRestoreError::InvalidArtifact {
         artifact_kind: artifact_kind.to_owned(),
         reason: reason.into(),
@@ -912,9 +909,7 @@ mod tests {
     use crate::{persist_organism_state, record_developmental_episode, OrganismStateCapture};
     use ba_core::connectome::{ConnectomeCase, PlasticityPolicy};
     use ba_core::developmental_memory::{DevelopmentalPillarReference, PillarMaturity};
-    use kba_cognitive_runtime::{
-        DecisionJournal, JournalEventInput, JournalEventKind,
-    };
+    use kba_cognitive_runtime::{DecisionJournal, JournalEventInput, JournalEventKind};
     use std::collections::BTreeMap;
     use std::fs;
     use std::path::PathBuf;
@@ -927,10 +922,8 @@ mod tests {
     impl TestDirectory {
         fn new() -> Self {
             let id = NEXT_RESTORE_DIRECTORY.fetch_add(1, Ordering::Relaxed);
-            let path = std::env::temp_dir().join(format!(
-                "ba-organism-restore-{}-{id}",
-                std::process::id()
-            ));
+            let path = std::env::temp_dir()
+                .join(format!("ba-organism-restore-{}-{id}", std::process::id()));
             fs::create_dir_all(&path).unwrap();
             #[cfg(unix)]
             {
@@ -990,8 +983,18 @@ mod tests {
         Connectome {
             revision: 1,
             nodes: vec![
-                ConnectomeNode { id: 1, layer: 0, role: ConnectomeNodeRole::Input, bias: 0.0 },
-                ConnectomeNode { id: 2, layer: 1, role: ConnectomeNodeRole::Output, bias: 0.0 },
+                ConnectomeNode {
+                    id: 1,
+                    layer: 0,
+                    role: ConnectomeNodeRole::Input,
+                    bias: 0.0,
+                },
+                ConnectomeNode {
+                    id: 2,
+                    layer: 1,
+                    role: ConnectomeNodeRole::Output,
+                    bias: 0.0,
+                },
             ],
             synapses: vec![Synapse {
                 id: 1,
