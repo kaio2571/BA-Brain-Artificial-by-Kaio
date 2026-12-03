@@ -332,3 +332,8 @@ Diretórios existentes não são alterados automaticamente; o diretório final a
 ## Próxima implementação em curso — Developmental Snapshot Archive P1
 
 A PR de implementação adiciona ao K.BA schema v3 (migração v1/v2→v3) um Archive append-only de payloads de estado opacos, com SHA-256, hash-chain, idempotência, relação pai/filho e escrita transacional conjunta com lote de eventos do Journal. O limite inicial é 8 MiB por snapshot e ainda requer benchmark representativo. O Bridge não está integrado ao Archive nesta fatia; BA Core continua independente de K.BA. Restore, reconciliação e crash injection permanecem próximos gates. O Zyphon continua adiado até a conclusão das etapas de software.
+
+
+## P2 em curso — Bridge tipado do estado do organismo
+
+A próxima fatia conecta o Archive ao domínio real da BA sem dependência BA Core → K.BA: snapshots separados de identidade, DevelopmentalMemory, Connectome ativo/candidato e fenótipos; manifesto composto publicado por último; proveniência Journal validada antes da persistência. O manifesto deixa ausentes (null) body topology, ambiente, metabolismo e temporal evidence até seus DTOs serem implementados. Restore read-only e reconciliação permanecem P3. A branch `feat/ba-organism-state-bridge-v0.1` está aguardando CI.
