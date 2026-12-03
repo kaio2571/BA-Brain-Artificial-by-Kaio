@@ -22,10 +22,57 @@
 //! machine-independent policy defaults. The allostatic region is an in-memory
 //! diagnostic fixture, not a host actuator or an instruction to change the OS.
 
+// Journal metadata is intentionally narrower than Rust Debug output. Keep
+// persisted values stable and compatible with the Ledger's ASCII allowlist.
+#[cfg(target_os = "linux")]
+fn journal_clock_domain_value(domain: &ba_core::temporal_regulation::ClockDomain) -> String {
+    // ClockDomain::encoded() uses '@'; the Journal metadata contract excludes it.
+    domain.encoded().replace('@', ":")
+}
+
+#[cfg(target_os = "linux")]
+fn journal_phenotype_axes_value(axes: [f64; 2]) -> String {
+    format!("{},{}", axes[0], axes[1])
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod journal_metadata_tests {
+    use super::*;
+
+    fn assert_ledger_value(value: &str) {
+        assert!(value.len() <= 256);
+        assert!(value.chars().all(|character| {
+            character.is_ascii_alphanumeric()
+                || matches!(character, '-' | '_' | '.' | ':' | ',' | '/')
+        }));
+    }
+
+    #[test]
+    fn integrated_cycle_metadata_uses_ledger_safe_encodings() {
+        let domain = ba_core::temporal_regulation::ClockDomain {
+            source: "linux-clock-monotonic".to_owned(),
+            epoch: "boot@namespace:pid-42".to_owned(),
+        };
+        let encoded_domain = journal_clock_domain_value(&domain);
+        assert_eq!(encoded_domain, "linux-clock-monotonic:boot:namespace:pid-42");
+        assert_ledger_value(&encoded_domain);
+
+        let axes = journal_phenotype_axes_value([0.5, 0.75]);
+        assert_eq!(axes, "0.5,0.75");
+        assert_ledger_value(&axes);
+
+        for label in ["available", "pressure", "scarcity", "unknown", "none"] {
+            assert_ledger_value(label);
+        }
+    }
+}
+
 #[cfg(target_os = "linux")]
 fn main() -> Result<(), String> {
     use ba_core::allostasis::{AllostasisSystem, AllostaticRegion};
-    use ba_core::allostatic_resource_feedback::AllostaticResourceFeedbackPolicy;
+    use ba_core::allostatic_resource_feedback::{
+        AllostaticResourceFeedbackPolicy, AllostaticResourceState,
+    };
     use ba_core::body_survey::BodySurvey;
     use ba_core::cgroup_memory_budget::CgroupBudgetFreshnessPolicy;
     use ba_core::hardware_telemetry::{BodyTelemetryProvider, MetricKind};
@@ -569,6 +616,13 @@ fn main() -> Result<(), String> {
             .as_ref()
             .ok_or_else(|| "integrated adaptive cycle omitted temporal evidence".to_owned())?;
         let mut details = BTreeMap::new();
+        let resource_state_label = match integrated_report.resource_state {
+            Some(AllostaticResourceState::Available) => "available",
+            Some(AllostaticResourceState::Pressure) => "pressure",
+            Some(AllostaticResourceState::Scarcity) => "scarcity",
+            Some(AllostaticResourceState::Unknown(_)) => "unknown",
+            None => "none",
+        };
         details.insert(
             "record_type".to_owned(),
             "integrated_adaptive_cycle".to_owned(),
@@ -580,7 +634,7 @@ fn main() -> Result<(), String> {
         details.insert("shadow_cycle_id".to_owned(), cycle_id.clone());
         details.insert(
             "resource_state".to_owned(),
-            format!("{:?}", integrated_report.resource_state),
+            resource_state_label.to_owned(),
         );
         details.insert(
             "effective_adaptation_rate_scale".to_owned(),
@@ -592,7 +646,7 @@ fn main() -> Result<(), String> {
         );
         details.insert(
             "active_clock_domain".to_owned(),
-            temporal.clock_domain.encoded(),
+            journal_clock_domain_value(&temporal.clock_domain),
         );
         details.insert(
             "active_clock_ticks_ns".to_owned(),
@@ -617,11 +671,11 @@ fn main() -> Result<(), String> {
         );
         details.insert(
             "phenotype_axes_before".to_owned(),
-            format!("{:?}", region.phenotype.axes_before),
+            journal_phenotype_axes_value(region.phenotype.axes_before),
         );
         details.insert(
             "phenotype_axes_after".to_owned(),
-            format!("{:?}", region.phenotype.axes_after),
+            journal_phenotype_axes_value(region.phenotype.axes_after),
         );
         details.insert(
             "phenotype_plasticity_cost".to_owned(),
