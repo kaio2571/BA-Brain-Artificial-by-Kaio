@@ -667,6 +667,15 @@ fn developmental_snapshot_rejects_conflicts_and_cross_organism_parents() {
         )
         .is_err());
 
+    let mut missing_parent = sample_domain_snapshot("snapshot-missing-parent");
+    missing_parent.parent_snapshot_id = Some("snapshot-does-not-exist".to_owned());
+    assert!(ledger
+        .store_domain_snapshot_with_journal_events(
+            missing_parent,
+            vec![snapshot_commit_event("snapshot-missing-parent")],
+        )
+        .is_err());
+
     let mut child = sample_domain_snapshot("snapshot-child");
     child.parent_snapshot_id = Some("snapshot-parent".to_owned());
     child.organism_id = "another-organism".to_owned();
