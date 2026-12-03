@@ -283,7 +283,7 @@ A primeira implementação deverá preservar a independência das crates e ofere
 ## P1 — Developmental Snapshot Archive (branch de implementação)
 
 - **Branch:** `feat/ba-developmental-snapshot-archive-v0.1-impl`.
-- **Escopo:** K.BA schema v3, armazenamento append-only de snapshots opacos, digest SHA-256, hash-chain, idempotência e escrita atômica de snapshot + eventos Journal correlacionados.
-- **Testes adicionados:** round-trip/reopen, idempotência sem duplicar Journal, conflito de ID, identidade do pai, falha injetada entre append Journal e insert do snapshot, correlação obrigatória, adulteração do payload, triggers append-only e migração v2→v3.
+- **Escopo:** K.BA schema v3 (migração v1/v2→v3), armazenamento append-only de snapshots opacos, digest SHA-256, hash-chain, idempotência e escrita atômica de snapshot + eventos Journal correlacionados.
+- **Testes adicionados:** round-trip/reopen, idempotência sem duplicar Journal, conflito de ID, identidade do pai, falha injetada entre append Journal e insert do snapshot, correlação obrigatória, adulteração do payload, triggers append-only e migração v1/v2→v3.
 - **CI:** pendente no momento deste registro. Não declarar P1 validado até todos os workflows passarem no HEAD exato.
 - **Limites:** Bridge ainda não persiste DTOs BA; não há restore de DevelopmentalMemory/Connectome, reconciliação global nem validação física no Zyphon.
