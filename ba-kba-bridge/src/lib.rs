@@ -942,7 +942,10 @@ pub fn record_developmental_episode(
         "source_shadow_cycle_id".to_owned(),
         episode.source_shadow_cycle_id.clone(),
     );
-    episode_details.insert("source_shadow_sequence".to_owned(), source_sequence.to_string());
+    episode_details.insert(
+        "source_shadow_sequence".to_owned(),
+        source_sequence.to_string(),
+    );
     episode_details.insert(
         "integrated_cycle_sequence".to_owned(),
         integrated_sequence.to_string(),
