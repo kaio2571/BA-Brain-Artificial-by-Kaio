@@ -1151,11 +1151,10 @@ mod tests {
     }
 
     fn assert_f64_round_trip(actual: f64, expected: f64) {
-        let scale = actual.abs().max(expected.abs()).max(1.0);
-        let tolerance = 8.0 * f64::EPSILON * scale;
-        assert!(
-            (actual - expected).abs() <= tolerance,
-            "floating-point round trip exceeded tolerance: actual={actual}, expected={expected}, tolerance={tolerance}"
+        assert_eq!(
+            actual.to_bits(),
+            expected.to_bits(),
+            "floating-point snapshot round trip changed the original bit pattern: actual={actual:?}, expected={expected:?}"
         );
     }
 
