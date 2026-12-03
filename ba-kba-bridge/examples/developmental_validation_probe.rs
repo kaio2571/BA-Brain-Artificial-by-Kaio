@@ -297,10 +297,7 @@ fn run(journal_directory: &Path, source_shadow_cycle_id: &str) -> Result<(), Box
     drop(ledger);
     let reopened_ledger = ExecutionLedger::open(database)?;
     reopened_ledger.verify_integrity()?;
-    let restored = restore_organism_state(
-        &reopened_ledger,
-        &archive_receipt.manifest.snapshot_id,
-    )?;
+    let restored = restore_organism_state(&reopened_ledger, &archive_receipt.manifest.snapshot_id)?;
     if restored.identity != identity
         || restored.memory != memory
         || restored.connectome != connectome
@@ -387,7 +384,10 @@ fn run(journal_directory: &Path, source_shadow_cycle_id: &str) -> Result<(), Box
     println!("journal_integrity=verified");
     println!("journal_reopen_integrity=verified");
     println!("developmental_episode_recovered_after_reopen=true");
-    println!("organism_manifest_snapshot_id={}", archive_receipt.manifest.snapshot_id);
+    println!(
+        "organism_manifest_snapshot_id={}",
+        archive_receipt.manifest.snapshot_id
+    );
     println!("organism_state_restore_round_trip=verified");
     println!("organism_state_restore_read_only=true");
     println!("organism_state_active_phenotype_promoted=false");
