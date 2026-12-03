@@ -4,7 +4,7 @@
 #
 # Pin origin/main, build/test the three owning crates, then perform a sequential
 # read-only Linux EnvironmentalSeries capture on the current host. The only
-# intended host write is a new private Archive/Journal directory under
+# application-data write is a new private Archive/Journal directory under
 # ~/.local/state/ba. The directory is preserved for audit.
 
 set -Eeuo pipefail
@@ -18,7 +18,6 @@ mkdir -p "$HOME/Downloads"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 LOG="$HOME/Downloads/ba-environmental-series-zyphon-$STAMP.log"
 STATE_PARENT="$HOME/.local/state/ba"
-JOURNAL_DIR=""
 
 SAMPLES="${1:-6}"
 INTERVAL_MS="${2:-250}"
