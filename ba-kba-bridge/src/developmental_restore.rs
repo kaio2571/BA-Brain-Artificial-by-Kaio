@@ -1184,10 +1184,7 @@ mod tests {
             actual.mean_error_improvement,
             expected.mean_error_improvement,
         );
-        assert_f64_round_trip(
-            actual.worst_case_regression,
-            expected.worst_case_regression,
-        );
+        assert_f64_round_trip(actual.worst_case_regression, expected.worst_case_regression);
         assert_f64_round_trip(
             actual.minimum_mean_error_improvement,
             expected.minimum_mean_error_improvement,
@@ -1202,7 +1199,8 @@ mod tests {
     fn assert_memory_round_trip(actual: &DevelopmentalMemory, expected: &DevelopmentalMemory) {
         assert_eq!(actual.identity(), expected.identity());
         assert_eq!(actual.episodes().len(), expected.episodes().len());
-        for (actual_episode, expected_episode) in actual.episodes().iter().zip(expected.episodes()) {
+        for (actual_episode, expected_episode) in actual.episodes().iter().zip(expected.episodes())
+        {
             assert_eq!(actual_episode.episode_id, expected_episode.episode_id);
             assert_eq!(actual_episode.identity_id, expected_episode.identity_id);
             assert_eq!(
