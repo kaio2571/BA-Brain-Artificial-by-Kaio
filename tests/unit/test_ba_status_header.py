@@ -32,6 +32,24 @@ class StatusHeaderTests(unittest.TestCase):
             )
             self.assertEqual(MODULE.count_test_attributes(root), 2)
 
+    def test_raw_strings_and_escaped_char_literals_are_lexed(self):
+        source = (
+            r'''const RAW: &str = r"raw terminates at this quote \"'''
+            + ";\\n"
+            + r'''const QUOTE: char = '\\'';'''
+            + "\\n"
+            + r'''const HEX: char = '\\x2F';'''
+            + "\\n"
+            + "fn borrow(value: &'static str) {}\\n"
+            + "#[test]\\n"
+        )
+        code = MODULE.strip_rust_comments_and_strings(source)
+        self.assertNotIn("const RAW", code)
+        self.assertNotIn("const QUOTE", code)
+        self.assertNotIn("const HEX", code)
+        self.assertIn("&'static str", code)
+        self.assertIn("#[test]", code)
+
     def test_minimums_are_monotonic(self):
         self.assertTrue(MODULE.minimums_satisfied({
             "ba_core": 324, "kba": 89, "ba-kba-bridge": 32,
