@@ -244,13 +244,23 @@ fn duplicate_episode_id_is_rejected_without_appending_a_second_batch() {
             JournalEventInput {
                 subject_id: "shadow-cycle-accepted-001".to_owned(),
                 correlation_id: Some("shadow-cycle-accepted-001".to_owned()),
-                kind: JournalEventKind::IntegratedAdaptiveCycleEvaluated,
+                kind: JournalEventKind::AdaptationEvaluated,
                 details: BTreeMap::from([
+                    (
+                        "record_type".to_owned(),
+                        "integrated_adaptive_cycle".to_owned(),
+                    ),
                     (
                         "source_kind".to_owned(),
                         "live_linux_shadow_report".to_owned(),
                     ),
+                    (
+                        "shadow_cycle_id".to_owned(),
+                        "shadow-cycle-accepted-001".to_owned(),
+                    ),
                     ("dt_ns".to_owned(), "1000000".to_owned()),
+                    ("component_executor_invoked".to_owned(), "false".to_owned()),
+                    ("host_resource_mutations".to_owned(), "none".to_owned()),
                 ]),
             },
         )
