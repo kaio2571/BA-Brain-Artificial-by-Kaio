@@ -4,14 +4,14 @@
 use kba_cognitive_runtime::{
     ActionEvidence, ActionProposal, ActionRisk, AdaptiveCognitiveNetwork, CognitiveCapability,
     CognitiveConnection, CognitiveRequest, CognitiveRuntime, ComponentExecutor, ComponentId,
-    ConnectionKind, DecisionJournal, EvidenceAuthority, EvidenceFreshness,
+    ConnectionKind, DecisionJournal, DurableLeaseState, EvidenceAuthority, EvidenceFreshness,
     EvidenceVerificationError, ExecutionControl, ExecutionLeaseManager, ExecutionLedger,
     ExecutionStatus, ExecutionTarget, ExecutorRegistry, GovernedExecutionContext, Guardian,
-    DurableLeaseState, LeaseLifecycleJournal,
     GuardianPolicy, GuardianReason, HumanApprovalAuthority, HumanApprovalReceipt,
-    HumanApprovalVerificationError, JournalEventInput, JournalEventKind, LedgerStatus, NetworkNode,
-    NeuralComponent, NeuralComponentKind, ResourceBudget, ResourceSnapshot, ResourceVector,
-    RuntimeError, VerifiedEvidence, VerifiedHumanApproval, CONTRACT_SCHEMA_VERSION,
+    HumanApprovalVerificationError, JournalEventInput, JournalEventKind, LeaseLifecycleJournal,
+    LedgerStatus, NetworkNode, NeuralComponent, NeuralComponentKind, ResourceBudget,
+    ResourceSnapshot, ResourceVector, RuntimeError, VerifiedEvidence, VerifiedHumanApproval,
+    CONTRACT_SCHEMA_VERSION,
 };
 use rusqlite::Connection;
 use serde_json::{json, Value};
@@ -351,7 +351,9 @@ fn governed_runtime_journals_decision_and_executes_only_after_permit() {
     assert_eq!(events[3].payload.kind, JournalEventKind::LeaseReleased);
     assert_eq!(events[4].payload.kind, JournalEventKind::ExecutionObserved);
 
-    let recovered = LeaseLifecycleJournal.recover_after_restart(&ledger).unwrap();
+    let recovered = LeaseLifecycleJournal
+        .recover_after_restart(&ledger)
+        .unwrap();
     assert_eq!(recovered.interrupted_count, 0);
     assert_eq!(recovered.records.len(), 1);
     assert_eq!(recovered.records[0].state, DurableLeaseState::Released);
