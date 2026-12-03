@@ -14,8 +14,8 @@ use ba_core::connectome::{
     ErrorMetrics, PlasticityDecision, Synapse,
 };
 use ba_core::developmental_memory::{
-    DevelopmentalEpisode, DevelopmentalIdentityManifest, DevelopmentalMemory,
-    DevelopmentalPillar, DevelopmentalPillarReference, PillarMaturity,
+    DevelopmentalEpisode, DevelopmentalIdentityManifest, DevelopmentalMemory, DevelopmentalPillar,
+    DevelopmentalPillarReference, PillarMaturity,
 };
 use ba_core::integrated_adaptive_loop::AdaptivePhenotype;
 use kba_cognitive_runtime::{
@@ -33,7 +33,10 @@ const MAX_ORGANISM_CAPTURE_BYTES: usize = 32 * 1024 * 1024;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OrganismStateArchiveError {
     InvalidCaptureId,
-    CapturePayloadTooLarge { bytes: usize, limit: usize },
+    CapturePayloadTooLarge {
+        bytes: usize,
+        limit: usize,
+    },
     InvalidIdentity(String),
     InvalidConnectome(String),
     InvalidMemoryEpisode(String),
@@ -148,11 +151,9 @@ pub fn persist_organism_state(
         }
     }
 
-    ledger.verify_integrity().map_err(|error| archive_error(
-        "preflight",
-        Vec::new(),
-        error,
-    ))?;
+    ledger
+        .verify_integrity()
+        .map_err(|error| archive_error("preflight", Vec::new(), error))?;
     validate_episode_journal_provenance(ledger, capture.memory)?;
 
     let parent_manifest = match capture.parent_manifest_snapshot_id {
@@ -179,8 +180,7 @@ pub fn persist_organism_state(
             let parent_value: Value = serde_json::from_slice(&parent.payload).map_err(|error| {
                 OrganismStateArchiveError::InvalidParentManifest(error.to_string())
             })?;
-            if parent_value["schema_version"].as_u64()
-                != Some(u64::from(SNAPSHOT_SCHEMA_VERSION))
+            if parent_value["schema_version"].as_u64() != Some(u64::from(SNAPSHOT_SCHEMA_VERSION))
                 || parent_value["organism_id"].as_str() != Some(identity.identity_id.as_str())
             {
                 return Err(OrganismStateArchiveError::InvalidParentManifest(
@@ -214,7 +214,9 @@ pub fn persist_organism_state(
         identity_payload.len(),
         memory_payload.len(),
         connectome_payload.len(),
-        candidate_payload.as_ref().map_or(0, |payload| payload.len()),
+        candidate_payload
+            .as_ref()
+            .map_or(0, |payload| payload.len()),
         phenotype_payload.len(),
     ];
     if let Some(bytes) = payload_sizes
@@ -324,9 +326,8 @@ pub fn persist_organism_state(
         "host_resource_mutations": "none",
         "capture_scope": "developmental_connectome_phenotype"
     });
-    let manifest_payload = serde_json::to_vec(&manifest).map_err(|error| {
-        archive_error("organism_state_manifest", committed.clone(), error)
-    })?;
+    let manifest_payload = serde_json::to_vec(&manifest)
+        .map_err(|error| archive_error("organism_state_manifest", committed.clone(), error))?;
     let manifest_receipt = store_artifact(
         ledger,
         identity.identity_id.as_str(),
@@ -339,9 +340,9 @@ pub fn persist_organism_state(
         &mut committed,
     )?;
 
-    ledger.verify_integrity().map_err(|error| {
-        archive_error("post_commit_integrity", committed.clone(), error)
-    })?;
+    ledger
+        .verify_integrity()
+        .map_err(|error| archive_error("post_commit_integrity", committed.clone(), error))?;
 
     Ok(OrganismStateArchiveReceipt {
         capture_id: capture_id.to_owned(),
@@ -399,11 +400,7 @@ fn store_artifact(
             committed.push(receipt.clone());
             Ok(receipt)
         }
-        Err(error) => Err(archive_error(
-            artifact_kind,
-            committed.clone(),
-            error,
-        )),
+        Err(error) => Err(archive_error(artifact_kind, committed.clone(), error)),
     }
 }
 
@@ -429,7 +426,9 @@ fn validate_episode_journal_provenance(
                 && event.payload.details.get("reason").map(String::as_str)
                     == Some("shadow_candidate_accepted")
             {
-                accepted_cycles.entry(event.payload.subject_id.clone()).or_insert(event.sequence);
+                accepted_cycles
+                    .entry(event.payload.subject_id.clone())
+                    .or_insert(event.sequence);
             }
             if event.payload.kind == JournalEventKind::AdaptationEvaluated
                 && event.payload.details.get("record_type").map(String::as_str)
@@ -461,15 +460,21 @@ fn validate_episode_journal_provenance(
                     .and_then(|value| value.parse::<u128>().ok())
                     .map_or(false, |dt_ns| dt_ns > 0)
             {
-                integrated_cycles.entry(event.payload.subject_id.clone()).or_insert(event.sequence);
+                integrated_cycles
+                    .entry(event.payload.subject_id.clone())
+                    .or_insert(event.sequence);
             }
             if event.payload.kind == JournalEventKind::AdaptationEvaluated {
                 match event.payload.details.get("record_type").map(String::as_str) {
                     Some("connectome_candidate_evaluated") => {
-                        candidate_episodes.entry(event.payload.subject_id.clone()).or_insert(event.sequence);
+                        candidate_episodes
+                            .entry(event.payload.subject_id.clone())
+                            .or_insert(event.sequence);
                     }
                     Some("developmental_episode_recorded") => {
-                        recorded_episodes.entry(event.payload.subject_id.clone()).or_insert(event.sequence);
+                        recorded_episodes
+                            .entry(event.payload.subject_id.clone())
+                            .or_insert(event.sequence);
                     }
                     _ => {}
                 }
@@ -486,9 +491,15 @@ fn validate_episode_journal_provenance(
         let integrated = integrated_cycles.get(&episode.source_shadow_cycle_id);
         let candidate = candidate_episodes.get(&episode.episode_id);
         let recorded = recorded_episodes.get(&episode.episode_id);
-        if accepted.zip(integrated).map_or(true, |(accepted, integrated)| accepted >= integrated)
-            || integrated.zip(candidate).map_or(true, |(integrated, candidate)| integrated >= candidate)
-            || candidate.zip(recorded).map_or(true, |(candidate, recorded)| candidate >= recorded)
+        if accepted
+            .zip(integrated)
+            .map_or(true, |(accepted, integrated)| accepted >= integrated)
+            || integrated
+                .zip(candidate)
+                .map_or(true, |(integrated, candidate)| integrated >= candidate)
+            || candidate
+                .zip(recorded)
+                .map_or(true, |(candidate, recorded)| candidate >= recorded)
         {
             return Err(OrganismStateArchiveError::MissingEpisodeJournalRecord(
                 episode.episode_id.clone(),
@@ -708,9 +719,9 @@ fn decision_name(decision: PlasticityDecision) -> &'static str {
 fn valid_capture_id(value: &str) -> bool {
     !value.is_empty()
         && value.len() <= MAX_CAPTURE_ID_LENGTH
-        && value.bytes().all(|byte| {
-            byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.')
-        })
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
 }
 
 fn archive_error(
@@ -741,10 +752,8 @@ mod tests {
     impl TestDirectory {
         fn new() -> Self {
             let id = NEXT_DIRECTORY.fetch_add(1, Ordering::Relaxed);
-            let path = std::env::temp_dir().join(format!(
-                "ba-organism-state-{}-{id}",
-                std::process::id()
-            ));
+            let path =
+                std::env::temp_dir().join(format!("ba-organism-state-{}-{id}", std::process::id()));
             fs::create_dir_all(&path).unwrap();
             #[cfg(unix)]
             {
@@ -828,9 +837,7 @@ mod tests {
         }
     }
 
-    fn build_candidate(
-        connectome: &Connectome,
-    ) -> (ConnectomeCandidate, ConnectomeEvaluation) {
+    fn build_candidate(connectome: &Connectome) -> (ConnectomeCandidate, ConnectomeEvaluation) {
         let training = vec![ConnectomeCase {
             inputs: BTreeMap::from([(1, 0.25)]),
             targets: BTreeMap::from([(2, 0.45)]),
@@ -884,12 +891,18 @@ mod tests {
         let mut accepted = BTreeMap::new();
         accepted.insert("reason".to_owned(), "shadow_candidate_accepted".to_owned());
         let mut integrated = BTreeMap::new();
-        integrated.insert("record_type".to_owned(), "integrated_adaptive_cycle".to_owned());
+        integrated.insert(
+            "record_type".to_owned(),
+            "integrated_adaptive_cycle".to_owned(),
+        );
         integrated.insert(
             "shadow_cycle_id".to_owned(),
             "shadow-cycle-bridge-001".to_owned(),
         );
-        integrated.insert("source_kind".to_owned(), "live_linux_shadow_report".to_owned());
+        integrated.insert(
+            "source_kind".to_owned(),
+            "live_linux_shadow_report".to_owned(),
+        );
         integrated.insert("component_executor_invoked".to_owned(), "false".to_owned());
         integrated.insert("host_resource_mutations".to_owned(), "none".to_owned());
         integrated.insert("dt_ns".to_owned(), "1000000".to_owned());
@@ -977,7 +990,11 @@ mod tests {
         );
         ledger.verify_integrity().unwrap();
 
-        let journal_count = DecisionJournal.list_page(&ledger, 0, 100).unwrap().events.len();
+        let journal_count = DecisionJournal
+            .list_page(&ledger, 0, 100)
+            .unwrap()
+            .events
+            .len();
         let retry = persist_organism_state(
             &mut ledger,
             OrganismStateCapture {
@@ -993,7 +1010,11 @@ mod tests {
         assert!(retry.manifest.already_present);
         assert!(retry.identity.already_present);
         assert_eq!(
-            DecisionJournal.list_page(&ledger, 0, 100).unwrap().events.len(),
+            DecisionJournal
+                .list_page(&ledger, 0, 100)
+                .unwrap()
+                .events
+                .len(),
             journal_count
         );
         ledger.verify_integrity().unwrap();
