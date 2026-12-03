@@ -135,12 +135,13 @@ pub fn persist_organism_state(
             .connectome()
             .validate()
             .map_err(|error| OrganismStateArchiveError::InvalidCandidate(error.to_string()))?;
-        if candidate.base_revision() != capture.connectome.revision
+        if candidate.base_snapshot() != capture.connectome
+            || candidate.base_revision() != capture.connectome.revision
             || candidate.candidate_revision() != candidate.connectome().revision
             || candidate.training_case_count() == 0
         {
             return Err(OrganismStateArchiveError::InvalidCandidate(
-                "candidate does not descend from the supplied active Connectome".to_owned(),
+                "candidate does not descend from the exact supplied active Connectome".to_owned(),
             ));
         }
     }
@@ -268,6 +269,9 @@ pub fn persist_organism_state(
         "developmental_memory": receipt_json(&memory_receipt),
         "connectome": receipt_json(&connectome_receipt),
         "candidate_connectome": candidate_receipt.as_ref().map(receipt_json),
+        "candidate_connectome_base": candidate_receipt
+            .as_ref()
+            .map(|_| receipt_json(&connectome_receipt)),
         "phenotype": receipt_json(&phenotype_receipt),
         "body_topology": Value::Null,
         "environment_state": Value::Null,
