@@ -17,6 +17,7 @@ mod journal;
 mod snapshot_reconciliation;
 mod network;
 mod planner;
+mod persistent_lease;
 mod resources;
 mod runtime;
 mod types;
@@ -54,6 +55,10 @@ pub use journal::{
 };
 pub use network::{AdaptiveCognitiveNetwork, NetworkError, PlasticityUpdate};
 pub use planner::{plan_with_executor_ids, ExecutionPlan, PlannedComponent};
+pub use persistent_lease::{
+    DurableLeaseJournalError, DurableLeaseRecord, DurableLeaseRecoveryReport, DurableLeaseState,
+    LeaseLifecycleJournal,
+};
 pub use resources::{
     ExecutionTarget, ProcessingProfile, ResourceBudget, ResourceError, ResourceSnapshot,
     ResourceVector,
