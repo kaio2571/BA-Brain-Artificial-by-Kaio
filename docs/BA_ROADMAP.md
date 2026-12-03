@@ -7,37 +7,76 @@
 
 Priorizar fundamentos integrados, observáveis e reversíveis. Cada fase precisa de contratos, testes determinísticos, evidências, documentação e critérios de saída. Fases podem se sobrepor quando isso não comprometer a integridade dos contratos.
 
-## Estado integrado e próxima sequência (2026-12-03)
+## Estado integrado e sequência ativa (2026-12-03)
 
-**Baseline histórica da integração de três frentes:** `00a3b446a3023f6e6d3be77b8ccfe9d89be38358` (PR #12). Snapshot atual após PR #14: `0c93d37a525e82c93556d92d5e7b5a0ca28b58f2`. As PRs #2–#6, #9–#12 estão merged. A PR #1 permanece separada como proveniência documental; PR #8 foi fechada sem merge.
+**Baseline atual da `main`:** `6bdba28662e108f3e6b72871a09951681b1acae0`. As PRs #18, #19 e #20 foram integradas depois da base P2 `2cf18c2adddb879cf128c563548e9f6fcacba0a4`. A integração anterior das três frentes cognitivas continua ancorada na PR #12 (`00a3b446a3023f6e6d3be77b8ccfe9d89be38358`).
 
-**PR #12 — Three-Front Integration v0.1 — integrada:** conecta:
-1. BA Core `IntegratedAdaptiveLoop`: SignalEcology → SignalReceptor → plasticidade fenotípica → Homeostasis → Allostasis. Alvo defendido de propriedade única, candidatos clonados, feedback metabólico e tick temporal com commit integral.
-2. Desenvolvimento/memória: referências versionadas independentes NeuralDNA, NeuralStem e BACKBONE; episódios vinculados ao Shadow de origem; Journal registra proveniência em lote atômico.
-3. Connectome/plasticidade funcional: grafo dirigido, candidato versionado, treino/validação separados, erro médio e pior caso. Candidato vinculado ao snapshot de origem; `AcceptedForReview` não promove o connectome.
+### PR #18 — P3: restauração read-only do estado desenvolvimental
 
-**Correções adicionais da auditoria:** metadados de episódio separados dos metadados do candidato para respeitar o limite de 32 campos; digest SHA-256 persistido sob chave permitida pela política de minimização; valores do recibo integrado codificados de forma compatível com o Ledger; Connectome rejeita vazamento de estímulos entre treino/validação e candidatos oriundos de grafos diferentes com mesma revisão.
+**Merge:** `6bdba28662e108f3e6b72871a09951681b1acae0`.
 
-**Validação de software no HEAD exato pré-merge `d75797a60627a0d0971a020724b9b8872a1dea70`:**
-- BA Core — Rust stable/1.75, format, Clippy e testes: success (303 testes de biblioteca + 4 de exemplo por toolchain).
-- K.BA Runtime — Rust stable/1.75, format, Clippy e testes: success.
-- Cliente Python/cognitive memory: success.
-- Bridge — Rust 1.75, format, Clippy, testes, shell syntax e Gate C safety contracts: success.
-- GPL-3.0-only License Policy: success.
-- Merge: `00a3b446a3023f6e6d3be77b8ccfe9d89be38358`.
+- Adiciona `restore_organism_state` no Bridge. A API verifica integridade do Ledger, resolve manifesto e snapshots por referência exata e valida identidade, domínio, artifact kind, schema, sequência, digest e hash.
+- Reconstrói semanticamente identidade/pilares, DevelopmentalMemory, Connectome ativo/candidato e fenótipos.
+- Revalida proveniência Journal dos episódios na ordem Shadow aceito → ciclo integrado → candidato avaliado → episódio registrado.
+- O candidato reconstruído precisa derivar do Connectome-base arquivado, preservando topologia, identidade das arestas e limites.
+- O teste round-trip usa comparação exata para identidade, referências, sequências, revisões, grafos e decisões; campos `f64` usam tolerância restrita a 8 × `f64::EPSILON` relativa à escala do valor.
+- O probe desenvolvimental persiste e restaura no mesmo Ledger após close/reopen. Os dados de desenvolvimento e Connectome continuam fixtures controladas; o Shadow ID de origem é real, mas a série baseline/pressão/recuperação não é telemetria física.
 
-**Gate físico Zyphon — NOT RUN para o novo tick integrado:** a execução Shadow anterior precede esta integração. Reexecutar `temporal_shadow_cycle_probe`, confirmar `integrated_cycle_recorded=true` e executar `developmental_validation_probe` com o novo `shadow_cycle_id` no mesmo Journal. O developmental probe usa baseline/pressão/recuperação sintética; não classificar essa série como telemetria física. O workflow BA Core pulou o probe Linux; CI de software não substitui o ensaio no host-alvo.
+**Limites:** restauração é read-only e não ativa estados, não promove candidatos, não altera fenótipo ativo, não cria hereditariedade, não realiza rewiring nem executa componentes. `body_topology`, `environment_state`, `metabolic_state` e `temporal_evidence` continuam explicitamente ausentes/null no schema v1.
 
-**Estado científico/operacional:** NeuralDNA, NeuralStem e BACKBONE permanecem `SpecificationOnly` nos fixtures. Não há genoma/hereditariedade, persistência desenvolvimental completa, promoção automática, rewiring, executor físico, daemon, cgroup writes ou adaptação aplicada.
+**CI pós-merge:** BA Core #62, Bridge #430 e License Policy #596 concluíram com sucesso. No Bridge, os oito testes unitários de persistência/restauração passaram; os testes de integração do Bridge e os contratos de segurança também passaram.
 
-**Próxima sequência técnica:**
-1. Repetir o Shadow integrado e o developmental probe no Zyphon.
-2. Construir uma série temporal real de coletas sequenciais no mesmo ciclo, sem simular pressão por execuções isoladas.
-3. Reconciliar Journal ↔ Execution Ledger, leases persistentes e recuperação após restart sem replay.
-4. Implementar autoridade criptográfica, gestão de chaves e aprovação humana operacional antes de qualquer executor.
-5. Auditar e portar seletivamente as linhas upstream de Durable Feedback Ledger e executor físico delimitado; não importar cadeias cumulativas sem reconciliação.
-6. Avançar NeuralDNA/NeuralStem/BACKBONE somente por gates independentes reproduzíveis.
+### PR #19 — séries temporais ambientais limitadas
 
+**Merge:** `ebe10a1a7e614114ee452d783ae0fd9e9ec4a981`.
+
+- Adiciona `EnvironmentalSeries` ao BA Core.
+- Só ingere observações previamente avaliadas como Fresh e sequence Qualified, válidas, finitas e Measured/Estimated.
+- Mantém streams separados por provider, métrica, scope, device e clock domain/epoch; nunca combina domínios temporais diferentes.
+- Retenção FIFO limitada a 1–4096 amostras por stream, com recibo de rejeições/evicções.
+- Tendência endpoint (delta/taxa) só é emitida com pelo menos duas amostras e elapsed monotônico positivo no mesmo clock domain.
+
+**Limites:** o módulo não coleta sensores por conta própria, não interpola lacunas, não presume cadência, não aciona Allostasis/phenotype, não muda orçamento e não altera o host. Ainda falta um probe de coletas reais repetidas e a avaliação da qualidade das séries no Zyphon antes de conectar tendências aos controladores.
+
+**CI pós-merge:** BA Core #60, Bridge #426 e License Policy #592 concluíram com sucesso.
+
+### PR #20 — reconciliação read-only e Journal do ciclo de vida dos leases
+
+**Merge:** `68df940fc2ad7763339dc0f5316aaa288606ceab`.
+
+- `reconcile_domain_snapshots` compara Archive e Journal em páginas limitadas e relata snapshots consistentes, eventos sem snapshot, órfãos, commits duplicados, correlação/metadados divergentes, pai ausente/incompatível e falhas de integridade/leitura.
+- O relatório é read-only. Falha de leitura ou integridade impede classificar os artefatos como Consistent; não há reparo, exclusão ou replay.
+- `LeaseLifecycleJournal` registra grant, renew, release, cancel e expire com metadata mínima e correlation ID opcional.
+- Após restart, leases sem evento terminal são classificados como `InterruptedAfterRestart`. Reservas/handles não são reconstruídos e nenhuma operação é repetida.
+
+**Limites:** `ExecutionLeaseManager` permanece process-local. O adaptador persiste metadados de lifecycle, não um scheduler/gerenciador de reservas durável. A integração dos recibos nos pontos de admissão/execução e os testes de crash em cada fronteira ainda são necessários. `record_expired` depende de evidência temporal fornecida pelo chamador; TTL relativo não é convertido em `Instant` após restart.
+
+**CI pós-merge:** K.BA Runtime #308, Bridge #427 e License Policy #593 concluíram com sucesso.
+
+### Evidência física Zyphon — escopo e lacunas
+
+O log `ba-three-front-zyphon-20261203-075551.log` registra execução em Zyphon sobre o SHA `2cf18c2adddb879cf128c563548e9f6fcacba0a4`, antes dos merges #18–#20. Ele confirma:
+- 5/5 testes P2 no host;
+- compilação dos probes Release;
+- leitura real de procfs/cgroup com 29 observações qualificadas;
+- um ciclo Shadow aceito e ciclo integrado gravado;
+- episódio desenvolvimental ligado ao mesmo Shadow ID;
+- integridade Journal após close/reopen;
+- ausência de mutação do host.
+
+**NOT RUN no SHA atual `6bdba28`:** restauração P3 e round-trip P2→P3 no Zyphon, ingestão multi-coleta da nova `EnvironmentalSeries` e relatório de reconciliação da base integrada. A validação física anterior não deve ser promovida retroativamente para esses incrementos. A série desenvolvimental de baseline/pressão/recuperação continua sintética/controlada.
+
+### Próxima sequência técnica
+
+1. Atualizar o runner e executar no Zyphon o snapshot `6bdba28`: Shadow real, captura P2 no mesmo Ledger, close/reopen, restore P3, verificação de referências e reconciliação read-only. Manter fixtures desenvolvimentais identificadas separadamente da telemetria física.
+2. Criar um probe de coletas ambientais repetidas que alimente `EnvironmentalSeries` com amostras Fresh/Qualified no mesmo clock domain, preserve boot epoch e registre rejeições, lacunas e custo.
+3. Completar P4: crash injection antes/durante/após commits, WAL/reopen, reconciliação Archive↔Journal e correlação com Execution Ledger, recuperação de leases interrompidos e prova de ausência de replay.
+4. Adicionar DTOs/contratos próprios para body topology, environment, metabolism e temporal evidence. Não fundir domínios no Journal nem usar campos opacos sem schema.
+5. Implementar autoridade criptográfica concreta, key store, rotação/revogação e aprovação humana operacional antes de qualquer executor mutável.
+6. Avançar NeuralDNA, NeuralStem e BACKBONE em gates independentes; os fixtures atuais continuam `SpecificationOnly`.
+
+**Fronteiras inalteradas:** BA Core continua autoridade semântica do organismo; K.BA é autoridade operacional; Journal mantém eventos/proveniência metadata-only; Archive mantém snapshots append-only; Bridge é a fronteira interna tipada. Browser–Repository Bridge Protocol v0 continua read-only conforme ADR-0003. AIVP independente, runner atestado e Completion Gate ainda não estão integrados.
+ 
 ## Linha de desenvolvimento
 
 | Etapa | Objetivo | Critério de saída |
