@@ -35,6 +35,8 @@ mod developmental_snapshot;
 pub use developmental_snapshot::*;
 mod developmental_restore;
 pub use developmental_restore::*;
+mod environmental_archive;
+pub use environmental_archive::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MemoryAdmissionError {
