@@ -1,13 +1,13 @@
 # BA — Estado de Implementação e Evidências
 
 **Atualizado em:** 2026-12-03  
-**Baseline da main:** `392b425307ce0591e53f4d6d63792597405ebec6` (PR #23 merged; continuidade integrada validada no Zyphon).  
+**Baseline da main:** `aaf29912285674ed8a39d487e3ecc67908ccfbe3` (PR #29 merged; probe ambiental sequencial integrado; execução física pendente).  
 **Finalidade:** registrar estado integrado, protótipos, evidências e gates pendentes sem confundir implementação de software com validação física.  
 **Regra:** PR/branch não é integração; CI não substitui execução no host-alvo; protótipo não é capacidade operacional.
 
 ## Snapshot atual — continuidade e frentes de desenvolvimento 45% (2026-12-03)
 
-**Baseline da main:** `cd2d09a6a5ca20f9ebc9b1c9222aad8a4dd6c7ef`.  
+**Baseline da main:** `aaf29912285674ed8a39d487e3ecc67908ccfbe3`.  
 **Regra de medição:** implementação integrada, CI e execução física são evidências diferentes. O gate de continuidade 35% permanece fechado no SHA de host anterior `392b425307ce0591e53f4d6d63792597405ebec6`; esta atualização não transfere aquele resultado físico para o baseline atual.
 
 | Incremento | Estado na main | O que foi validado | O que permanece fora do escopo |
@@ -19,6 +19,7 @@
 | EnvironmentalSeries checkpoint/archive — PR #26 | Integrado | Checkpoint v1, limites de 256 streams e até 4096 amostras/stream, origem/clock/sequence/freshness/estimativa preservados, restore validado e idempotência | Snapshot ambiental separado; não anexado ainda ao manifesto P2/P3 |
 | Lease admission — PR #27 | Integrado | Grant durável antes do executor; falha de grant aborta a operação e mantém zero chamadas ao executor | Release não confirmado gera warning; reserva/handle não são reidratados após restart |
 | DevelopmentProgram v0.1 — PR #28 | Integrado | DAG acíclico, pré-requisitos aprovados, fitness regional, evidências, revisão explícita e rollback | Sem genoma, hereditariedade, diferenciação, rewiring ou promoção do fenótipo ativo |
+| Probe sequencial Zyphon — PR #29 | Integrado | Binário release, CLI help, runner pinado e sintaxe/safety CI | Não comprova coleta física real até ser executado no Zyphon |
 
 ### Testes e CI dos quatro incrementos
 
@@ -31,7 +32,7 @@
 
 ### Gate físico atual — EnvironmentalSeries no Zyphon
 
-A nova série persistente ainda não tem prova física multi-amostra no Zyphon. A PR #29 em desenvolvimento adiciona um probe que:
+A PR #29 está integrada na main (`aaf29912285674ed8a39d487e3ecc67908ccfbe3`). O probe passou CI no HEAD pré-merge `79dbf15fe51d9d3633f8b08f80d9565b9f3640e6`: K.BA Rust 1.75/stable, BA Core, Bridge, Clippy, testes, build release `--help`, shell syntax, safety contracts e GPL-3.0-only. A execução física multi-amostra no Zyphon ainda não foi realizada. O probe:
 1. reutiliza as mesmas instâncias de providers durante todas as coletas;
 2. usa nova referência BOOTTIME por amostra e uma SequenceGuard contínua;
 3. retém somente evidência Fresh, Qualified, finita e Measured/Estimated;
