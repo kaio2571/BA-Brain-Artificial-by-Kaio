@@ -1362,7 +1362,8 @@ impl ExecutionLedger {
         let mut snapshot_previous = ZERO_HASH.to_owned();
         let mut snapshot_cursor = 0_i64;
         loop {
-            let page = self.list_domain_snapshots_page(snapshot_cursor, MAX_DOMAIN_SNAPSHOT_PAGE_SIZE)?;
+            let page =
+                self.list_domain_snapshots_page(snapshot_cursor, MAX_DOMAIN_SNAPSHOT_PAGE_SIZE)?;
             for snapshot in page.snapshots {
                 if snapshot.previous_hash != snapshot_previous {
                     return Err(ExecutionLedgerError::SnapshotCorrupt(format!(
