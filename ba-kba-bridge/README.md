@@ -67,4 +67,4 @@ A branch `feat/ba-organism-state-bridge-v0.1` adiciona `persist_organism_state`,
 - Body topology, environment, metabolismo e temporal evidence ainda não são persistidos por esta fatia. Restore read-only é etapa posterior.
 - Limites iniciais: 8 MiB por artefato e 32 MiB por captura. CI não substitui validação física no Zyphon.
 
-**Status:** implementação em PR #17, aguardando CI/revisão; não é baseline integrada.
+**Status:** CI passou no commit de código `76d8e4f`; PR #17 aguarda revisão/merge e ainda não é baseline integrada.
