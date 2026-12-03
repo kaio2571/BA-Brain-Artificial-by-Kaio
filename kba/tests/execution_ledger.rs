@@ -634,8 +634,8 @@ fn developmental_snapshot_and_journal_batch_commit_atomically_and_reopen() {
     assert!(retried.already_present);
     assert_eq!(retried.snapshot_hash, receipt.snapshot_hash);
     assert_eq!(
-        ledger
-            .list_journal_events_page(0, 100)
+        DecisionJournal
+            .list_page(&ledger, 0, 100)
             .unwrap()
             .events
             .len(),
@@ -737,8 +737,8 @@ fn developmental_snapshot_journal_failure_rolls_back_both_domains() {
         .get_domain_snapshot("snapshot-rollback")
         .unwrap()
         .is_none());
-    assert!(ledger
-        .list_journal_events_page(0, 100)
+    assert!(DecisionJournal
+        .list_page(&ledger, 0, 100)
         .unwrap()
         .events
         .is_empty());
