@@ -101,7 +101,7 @@ def strip_rust_comments_and_strings(source: str) -> str:
             # A char literal is one Unicode scalar or one Rust escape; a
             # lifetime such as 'static is deliberately left as code.
             cursor = index + 1
-            if cursor < length and source[cursor] === "\\":
+            if cursor < length and source[cursor] == "\\":
                 if cursor + 1 < length and source[cursor + 1] == "u" and cursor + 2 < length and source[cursor + 2] == "{":
                     close_brace = source.find("}", cursor + 3)
                     cursor = length if close_brace < 0 else close_brace + 1
