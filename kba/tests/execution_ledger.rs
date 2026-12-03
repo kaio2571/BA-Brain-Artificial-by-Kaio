@@ -864,7 +864,8 @@ fn developmental_snapshot_page_and_payload_limits_are_bounded() {
             vec![snapshot_commit_event("snapshot-oversized")],
         )
         .is_err());
-    assert!(DecisionJournal.list_page(&ledger, 0, 100)
+    assert!(DecisionJournal
+        .list_page(&ledger, 0, 100)
         .unwrap()
         .events
         .is_empty());
