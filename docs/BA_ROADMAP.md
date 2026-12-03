@@ -9,7 +9,7 @@ Priorizar fundamentos integrados, observáveis e reversíveis. Cada fase precisa
 
 ## Estado atual — continuidade integrada e frentes do marco 45% (2026-12-03)
 
-**Baseline atual da main:** `cd2d09a6a5ca20f9ebc9b1c9222aad8a4dd6c7ef`. A continuidade 35% foi fechada separadamente no Zyphon no SHA `392b425307ce0591e53f4d6d63792597405ebec6`; o resultado físico desse ensaio não deve ser atribuído automaticamente ao novo baseline.
+**Baseline atual da main:** `aaf29912285674ed8a39d487e3ecc67908ccfbe3`. A continuidade 35% foi fechada separadamente no Zyphon no SHA `392b425307ce0591e53f4d6d63792597405ebec6`; o resultado físico desse ensaio não deve ser atribuído automaticamente ao novo baseline.
 
 ### Quatro frentes integradas em paralelo
 
@@ -33,7 +33,7 @@ A CI pós-merge do baseline `cd2d09a` também passou: BA Core, Bridge e License 
 
 ### Próximo gate físico do marco
 
-A captura ambiental multi-amostra no host ainda está pendente. O probe e o runner em desenvolvimento na PR #29 estão sendo construídos para manter instâncias dos providers, clock domain e sequence guard durante várias coletas, persistir a série e verificar o restore no mesmo host. O ensaio precisa ocorrer no Zyphon após CI da PR #29. Até lá, **não declarar 45% de conclusão global certificado**; o escopo de software das quatro frentes está integrado, mas a evidência física multi-amostra e a ligação da série ao manifesto/controlador continuam abertas.
+A captura ambiental multi-amostra no host ainda está pendente. A **PR #29 está merged** no SHA `aaf29912285674ed8a39d487e3ecc67908ccfbe3`; o probe e o runner estão disponíveis na `main`. O HEAD pré-merge `79dbf15fe51d9d3633f8b08f80d9565b9f3640e6` passou K.BA Rust 1.75/stable, BA Core, Bridge/Clippy/testes, `--help` release, shell syntax, safety contracts e License Policy. Runs: Bridge `47112634078`, K.BA `47112634191`, License `47112634053`. A execução física no Zyphon permanece pendente. Até esse ensaio passar, **não declarar 45% de conclusão global certificado**; a evidência física multi-amostra e a ligação da série ao manifesto/controlador continuam abertas.
 
 Documento do ensaio: [BA EnvironmentalSeries — validação sequencial no Zyphon v0.1](BA_ENVIRONMENTAL_SERIES_ZYPHON_V0.1.md).  
 Continuidade anterior: [BA Continuidade Integrada v0.1](BA_CONTINUITY_INTEGRATED_V0.1.md).
