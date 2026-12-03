@@ -1202,9 +1202,7 @@ mod tests {
     fn assert_memory_round_trip(actual: &DevelopmentalMemory, expected: &DevelopmentalMemory) {
         assert_eq!(actual.identity(), expected.identity());
         assert_eq!(actual.episodes().len(), expected.episodes().len());
-        for (actual_episode, expected_episode) in
-            actual.episodes().iter().zip(expected.episodes())
-        {
+        for (actual_episode, expected_episode) in actual.episodes().iter().zip(expected.episodes()) {
             assert_eq!(actual_episode.episode_id, expected_episode.episode_id);
             assert_eq!(actual_episode.identity_id, expected_episode.identity_id);
             assert_eq!(
@@ -1250,10 +1248,7 @@ mod tests {
         }
     }
 
-    fn assert_candidate_round_trip(
-        actual: &ConnectomeCandidate,
-        expected: &ConnectomeCandidate,
-    ) {
+    fn assert_candidate_round_trip(actual: &ConnectomeCandidate, expected: &ConnectomeCandidate) {
         assert_eq!(actual.base_revision(), expected.base_revision());
         assert_eq!(actual.candidate_revision(), expected.candidate_revision());
         assert_eq!(actual.training_case_count(), expected.training_case_count());
@@ -1261,10 +1256,7 @@ mod tests {
         assert_connectome_round_trip(actual.connectome(), expected.connectome());
     }
 
-    fn assert_phenotypes_round_trip(
-        actual: &[AdaptivePhenotype],
-        expected: &[AdaptivePhenotype],
-    ) {
+    fn assert_phenotypes_round_trip(actual: &[AdaptivePhenotype], expected: &[AdaptivePhenotype]) {
         assert_eq!(actual.len(), expected.len());
         for (actual_item, expected_item) in actual.iter().zip(expected) {
             assert_eq!(actual_item.region_id, expected_item.region_id);
@@ -1336,10 +1328,7 @@ mod tests {
         assert_eq!(restored.identity, identity);
         assert_memory_round_trip(&restored.memory, &memory);
         assert_connectome_round_trip(&restored.connectome, &original_active);
-        assert_candidate_round_trip(
-            restored.candidate_connectome.as_ref().unwrap(),
-            &candidate,
-        );
+        assert_candidate_round_trip(restored.candidate_connectome.as_ref().unwrap(), &candidate);
         assert_phenotypes_round_trip(&restored.phenotypes, &original_phenotype);
         assert_eq!(restored.parent_manifest_snapshot_id, None);
         assert_eq!(
