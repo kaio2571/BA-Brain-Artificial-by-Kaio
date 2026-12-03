@@ -13,7 +13,7 @@ Adicionar armazenamento durável e versionado para snapshots de estado do organi
 
 ## Alterações da versão
 
-- Schema SQLite v2→v3 com tabela `developmental_snapshots`.
+- Schema SQLite v1/v2→v3 com tabela `developmental_snapshots`.
 - `DomainSnapshotInput`, `DomainSnapshot`, `DomainSnapshotReceipt` e `DomainSnapshotsPage`.
 - `store_domain_snapshot_with_journal_events` grava snapshot e eventos correlacionados em uma única transação `IMMEDIATE`.
 - Cada evento do lote exige `correlation_id == snapshot_id`.
