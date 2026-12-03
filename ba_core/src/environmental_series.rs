@@ -340,14 +340,24 @@ mod tests {
     fn retains_bounded_samples_and_estimates_trend_inside_one_clock_domain() {
         let mut series = series(2);
         assert_eq!(
-            series.ingest(&snapshot(vec![evidence(
-                0.1, 1_000_000_000, 1, "boot-A", TemporalAssessment::Fresh { age_ns: 1 },
-                TemporalSequenceAssessment::Qualified,
-            )])).accepted_samples,
+            series
+                .ingest(&snapshot(vec![evidence(
+                    0.1,
+                    1_000_000_000,
+                    1,
+                    "boot-A",
+                    TemporalAssessment::Fresh { age_ns: 1 },
+                    TemporalSequenceAssessment::Qualified,
+                )]))
+                .accepted_samples,
             1
         );
         let receipt = series.ingest(&snapshot(vec![evidence(
-            0.4, 2_000_000_000, 2, "boot-A", TemporalAssessment::Fresh { age_ns: 1 },
+            0.4,
+            2_000_000_000,
+            2,
+            "boot-A",
+            TemporalAssessment::Fresh { age_ns: 1 },
             TemporalSequenceAssessment::Qualified,
         )]));
         assert_eq!(receipt.accepted_samples, 1);
@@ -357,7 +367,11 @@ mod tests {
         assert!((trends[0].rate_per_second - 0.3).abs() < 1e-9);
 
         let receipt = series.ingest(&snapshot(vec![evidence(
-            0.6, 3_000_000_000, 3, "boot-A", TemporalAssessment::Fresh { age_ns: 1 },
+            0.6,
+            3_000_000_000,
+            3,
+            "boot-A",
+            TemporalAssessment::Fresh { age_ns: 1 },
             TemporalSequenceAssessment::Qualified,
         )]));
         assert_eq!(receipt.evicted_samples, 1);
@@ -368,11 +382,19 @@ mod tests {
     fn never_combines_provider_clock_epochs() {
         let mut series = series(4);
         series.ingest(&snapshot(vec![evidence(
-            0.1, 1_000_000_000, 1, "boot-A", TemporalAssessment::Fresh { age_ns: 1 },
+            0.1,
+            1_000_000_000,
+            1,
+            "boot-A",
+            TemporalAssessment::Fresh { age_ns: 1 },
             TemporalSequenceAssessment::Qualified,
         )]));
         series.ingest(&snapshot(vec![evidence(
-            0.9, 2_000_000_000, 1, "boot-B", TemporalAssessment::Fresh { age_ns: 1 },
+            0.9,
+            2_000_000_000,
+            1,
+            "boot-B",
+            TemporalAssessment::Fresh { age_ns: 1 },
             TemporalSequenceAssessment::Qualified,
         )]));
         assert_eq!(series.stream_count(), 2);
@@ -384,8 +406,14 @@ mod tests {
         let mut series = series(4);
         let receipt = series.ingest(&snapshot(vec![
             evidence(
-                0.8, 1_000_000_000, 1, "boot-A",
-                TemporalAssessment::Stale { age_ns: 2_000_000, max_age_ns: 1_000_000 },
+                0.8,
+                1_000_000_000,
+                1,
+                "boot-A",
+                TemporalAssessment::Stale {
+                    age_ns: 2_000_000,
+                    max_age_ns: 1_000_000,
+                },
                 TemporalSequenceAssessment::Qualified,
             ),
             evidence(
