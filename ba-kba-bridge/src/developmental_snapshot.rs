@@ -20,7 +20,7 @@ use ba_core::developmental_memory::{
 use ba_core::integrated_adaptive_loop::AdaptivePhenotype;
 use kba_cognitive_runtime::{
     DecisionJournal, DomainSnapshotInput, DomainSnapshotReceipt, ExecutionLedger,
-    ExecutionLedgerError, JournalEventInput, JournalEventKind, MAX_DOMAIN_SNAPSHOT_BYTES,
+    JournalEventInput, JournalEventKind, MAX_DOMAIN_SNAPSHOT_BYTES,
 };
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -244,47 +244,55 @@ pub fn persist_organism_state(
     let capture_id = capture.capture_id;
     let identity_receipt = store_artifact(
         ledger,
-        identity.identity_id.as_str(),
-        capture_id,
-        "identity",
-        "developmental_identity",
-        "identity_manifest",
-        identity_payload,
-        None,
+        ArtifactWrite {
+            organism_id: identity.identity_id.as_str(),
+            capture_id,
+            suffix: "identity",
+            domain: "developmental_identity",
+            artifact_kind: "identity_manifest",
+            payload: identity_payload,
+            parent_snapshot_id: None,
+        },
         &mut committed,
     )?;
     let memory_receipt = store_artifact(
         ledger,
-        identity.identity_id.as_str(),
-        capture_id,
-        "memory",
-        "developmental_memory",
-        "memory_episodes",
-        memory_payload,
-        None,
+        ArtifactWrite {
+            organism_id: identity.identity_id.as_str(),
+            capture_id,
+            suffix: "memory",
+            domain: "developmental_memory",
+            artifact_kind: "memory_episodes",
+            payload: memory_payload,
+            parent_snapshot_id: None,
+        },
         &mut committed,
     )?;
     let connectome_receipt = store_artifact(
         ledger,
-        identity.identity_id.as_str(),
-        capture_id,
-        "connectome",
-        "connectome",
-        "connectome_graph",
-        connectome_payload,
-        None,
+        ArtifactWrite {
+            organism_id: identity.identity_id.as_str(),
+            capture_id,
+            suffix: "connectome",
+            domain: "connectome",
+            artifact_kind: "connectome_graph",
+            payload: connectome_payload,
+            parent_snapshot_id: None,
+        },
         &mut committed,
     )?;
     let candidate_receipt = if let Some(payload) = candidate_payload {
         Some(store_artifact(
             ledger,
-            identity.identity_id.as_str(),
-            capture_id,
-            "candidate-connectome",
-            "connectome",
-            "connectome_candidate",
-            payload,
-            None,
+            ArtifactWrite {
+                organism_id: identity.identity_id.as_str(),
+                capture_id,
+                suffix: "candidate-connectome",
+                domain: "connectome",
+                artifact_kind: "connectome_candidate",
+                payload,
+                parent_snapshot_id: None,
+            },
             &mut committed,
         )?)
     } else {
@@ -292,13 +300,15 @@ pub fn persist_organism_state(
     };
     let phenotype_receipt = store_artifact(
         ledger,
-        identity.identity_id.as_str(),
-        capture_id,
-        "phenotype",
-        "phenotype",
-        "adaptive_phenotype",
-        phenotype_payload,
-        None,
+        ArtifactWrite {
+            organism_id: identity.identity_id.as_str(),
+            capture_id,
+            suffix: "phenotype",
+            domain: "phenotype",
+            artifact_kind: "adaptive_phenotype",
+            payload: phenotype_payload,
+            parent_snapshot_id: None,
+        },
         &mut committed,
     )?;
 
@@ -330,13 +340,15 @@ pub fn persist_organism_state(
         .map_err(|error| archive_error("organism_state_manifest", committed.clone(), error))?;
     let manifest_receipt = store_artifact(
         ledger,
-        identity.identity_id.as_str(),
-        capture_id,
-        "organism-manifest",
-        "organism",
-        "organism_state_manifest",
-        manifest_payload,
-        capture.parent_manifest_snapshot_id,
+        ArtifactWrite {
+            organism_id: identity.identity_id.as_str(),
+            capture_id,
+            suffix: "organism-manifest",
+            domain: "organism",
+            artifact_kind: "organism_state_manifest",
+            payload: manifest_payload,
+            parent_snapshot_id: capture.parent_manifest_snapshot_id,
+        },
         &mut committed,
     )?;
 
@@ -355,26 +367,30 @@ pub fn persist_organism_state(
     })
 }
 
+struct ArtifactWrite<'a> {
+    organism_id: &'a str,
+    capture_id: &'a str,
+    suffix: &'a str,
+    domain: &'a str,
+    artifact_kind: &'a str,
+    payload: Vec<u8>,
+    parent_snapshot_id: Option<&'a str>,
+}
+
 fn store_artifact(
     ledger: &mut ExecutionLedger,
-    organism_id: &str,
-    capture_id: &str,
-    suffix: &str,
-    domain: &str,
-    artifact_kind: &str,
-    payload: Vec<u8>,
-    parent_snapshot_id: Option<&str>,
+    write: ArtifactWrite<'_>,
     committed: &mut Vec<DomainSnapshotReceipt>,
 ) -> Result<DomainSnapshotReceipt, OrganismStateArchiveError> {
-    let snapshot_id = format!("{capture_id}-{suffix}");
+    let snapshot_id = format!("{}-{}", write.capture_id, write.suffix);
     let mut details = BTreeMap::new();
     details.insert(
         "record_type".to_owned(),
         "organism_state_snapshot_committed".to_owned(),
     );
-    details.insert("capture_id".to_owned(), capture_id.to_owned());
-    details.insert("artifact_kind".to_owned(), artifact_kind.to_owned());
-    details.insert("organism_id".to_owned(), organism_id.to_owned());
+    details.insert("capture_id".to_owned(), write.capture_id.to_owned());
+    details.insert("artifact_kind".to_owned(), write.artifact_kind.to_owned());
+    details.insert("organism_id".to_owned(), write.organism_id.to_owned());
     details.insert(
         "schema_version".to_owned(),
         SNAPSHOT_SCHEMA_VERSION.to_string(),
@@ -387,20 +403,24 @@ fn store_artifact(
     };
     let input = DomainSnapshotInput {
         snapshot_id,
-        organism_id: organism_id.to_owned(),
-        domain: domain.to_owned(),
-        artifact_kind: artifact_kind.to_owned(),
+        organism_id: write.organism_id.to_owned(),
+        domain: write.domain.to_owned(),
+        artifact_kind: write.artifact_kind.to_owned(),
         schema_version: SNAPSHOT_SCHEMA_VERSION,
-        source_revision: capture_id.to_owned(),
-        parent_snapshot_id: parent_snapshot_id.map(str::to_owned),
-        payload,
+        source_revision: write.capture_id.to_owned(),
+        parent_snapshot_id: write.parent_snapshot_id.map(str::to_owned),
+        payload: write.payload,
     };
     match ledger.store_domain_snapshot_with_journal_events(input, vec![event]) {
         Ok(receipt) => {
             committed.push(receipt.clone());
             Ok(receipt)
         }
-        Err(error) => Err(archive_error(artifact_kind, committed.clone(), error)),
+        Err(error) => Err(archive_error(
+            write.artifact_kind,
+            committed.clone(),
+            error,
+        )),
     }
 }
 
