@@ -71,3 +71,12 @@ Se uma etapa falhar após snapshots anteriores terem sido confirmados, eles perm
 5. Implementar relatório de órfãos e reconciliação de manifestos.
 6. Crash injection nos limites de gravação e restart.
 7. Executar Zyphon somente após os gates de software aprovados.
+
+
+## Fronteiras normativas do IA Roadmap
+
+- Esta API é um adaptador interno de persistência entre BA Core e K.BA. **Não é uma operação do Browser–Repository Bridge Protocol v0**, não é exposta à extensão/modelo e não adiciona escrita ou execução ao broker local. O protocolo externo v0 e o gate ADR-0003 permanecem read-only (status, manifesto, leitura, ranges e busca). Qualquer futura escrita externa exige contrato e gate independentes.
+- O Bridge traduz DTOs; BA Core não importa K.BA nem SQLite. K.BA valida envelope, tamanho, digest, hash-chain, transação e correlação Journal, mas não interpreta a semântica dos bytes.
+- A memória persistida não concede autoridade nem permissão. Os eventos de estado são proveniência, não autorização de executor ou promoção fenotípica.
+- A captura é vinculada a um capture ID, organismo e snapshots exatos. Alteração posterior cria novo capture ID; retry idêntico é idempotente.
+- AIVP permanece especificação proposta. Os workflows CI verificam apenas os jobs/testes executados no commit; não constituem verificador independente de produção, atestação de runner, sandbox ou Completion Gate.
