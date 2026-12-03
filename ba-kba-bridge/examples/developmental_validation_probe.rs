@@ -155,6 +155,7 @@ fn build_identity() -> DevelopmentalIdentityManifest {
                 maturity: PillarMaturity::SpecificationOnly,
                 revision: "contract-v0.1".to_owned(),
                 source_ref: "docs/BA_DEVELOPMENTAL_SUBSTRATE_V0.1.md".to_owned(),
+                validation_ref: None,
                 content_sha256: None,
             },
             DevelopmentalPillarReference {
@@ -162,6 +163,7 @@ fn build_identity() -> DevelopmentalIdentityManifest {
                 maturity: PillarMaturity::SpecificationOnly,
                 revision: "contract-v0.1".to_owned(),
                 source_ref: "docs/BA_DEVELOPMENTAL_SUBSTRATE_V0.1.md".to_owned(),
+                validation_ref: None,
                 content_sha256: None,
             },
             DevelopmentalPillarReference {
@@ -169,6 +171,7 @@ fn build_identity() -> DevelopmentalIdentityManifest {
                 maturity: PillarMaturity::SpecificationOnly,
                 revision: "roadmap-reference-v0.1".to_owned(),
                 source_ref: "docs/BA_ROADMAP.md".to_owned(),
+                validation_ref: None,
                 content_sha256: None,
             },
         ],
