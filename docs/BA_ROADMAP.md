@@ -351,22 +351,9 @@ Diretórios existentes não são alterados automaticamente; o diretório final a
 **Próxima implementação:** validar fisicamente no Zyphon a ligação Shadow → IntegratedAdaptiveLoop → Journal; depois desenvolver séries multi-coleta e fechar reconciliação/persistência entre Journal, Execution Ledger e leases. Autoridade criptográfica, key store e aprovação humana operacional precedem qualquer executor adaptativo. NeuralDNA, NeuralStem e BACKBONE permanecem independentes da memória operacional SQLite e do Execution Ledger; nesta integração estão referenciados como SpecificationOnly.
 
 
-## Atualização integrada — 2026-12-03
+## Registro histórico — PR #14 (2026-12-03, snapshot anterior às PRs #18–#20)
 
-**Baseline atual:** `main` = `0c93d37a525e82c93556d92d5e7b5a0ca28b58f2` (PR #14 merged).
-
-**PR #14 — Freshness Coverage e Journal Reopen Recovery v0.2 — integrada:**
-- políticas de frescor ampliadas para métricas procfs/cgroup emitidas pelo Shadow probe;
-- recibo Allostasis passa a distinguir alvo anterior, desejado, posterior, delta e memória de persistência;
-- developmental probe fecha/reabre SQLite, verifica integridade e recupera episódio por paginação;
-- ID de episódio incorpora o Shadow de origem para evitar colisões entre execuções.
-
-**CI pré-merge do HEAD `03b750efccd8d9dc1c124bd7721d434f525fe5aa`:** License Policy, K.BA Runtime (Rust 1.75/stable e Python) e Bridge (Rust 1.75, fmt, Clippy, testes e safety contracts) passaram. A validação close/reopen não é crash injection. **CI pós-merge no commit `0c93d37`: PASS** — License Policy, K.BA Runtime (Rust 1.75/stable e Python) e BA Core ↔ K.BA Bridge (fmt, Clippy, testes e safety contracts).
-
-**Próximo incremento arquitetural:** [BA Persistent Organism State v0.1](BA_PERSISTENT_ORGANISM_STATE_V0.1.md). A proposta separa BA Core como autoridade semântica do estado do organismo, K.BA como autoridade operacional, Journal como trilha de eventos e Developmental Snapshot Archive como persistência de snapshots. O próximo trabalho deve implementar a menor fatia vertical: armazenamento append-only de snapshots + eventos Journal na mesma transação SQLite, com digest, schema, idempotência e testes de falha. Não transformar o Journal em armazenamento de blobs nem fazer BA Core depender de K.BA.
-
-**Gate Zyphon:** permanece planejado para depois dos incrementos de software. Nenhuma validação física nova foi executada nesta atualização.
-
+**Baseline naquele momento:** `main` = `0c93d37a525e82c93556d92d5e7b5a0ca28b58f2`. A PR #14 ampliou freshness coverage, adicionou campos explícitos no recibo Allostasis e verificou recuperação do episódio após close/reopen do SQLite. Esse teste não foi crash/power-loss injection. O estado atual está na seção de estado integrado no início deste documento.
 
 ## Histórico de implementação — persistência P0–P3
 
