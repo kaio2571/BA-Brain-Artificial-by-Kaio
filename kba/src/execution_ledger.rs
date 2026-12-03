@@ -733,6 +733,20 @@ impl ExecutionLedger {
         input: DomainSnapshotInput,
         events: Vec<crate::journal::JournalEventInput>,
     ) -> Result<DomainSnapshotReceipt, ExecutionLedgerError> {
+        self.store_domain_snapshot_with_journal_events_inner(input, events, || {})
+    }
+
+    /// Shared transaction body with a private pre-commit hook for process-crash
+    /// testing. Production callers always use the public no-op-hook wrapper.
+    fn store_domain_snapshot_with_journal_events_inner<F>(
+        &mut self,
+        input: DomainSnapshotInput,
+        events: Vec<crate::journal::JournalEventInput>,
+        before_commit: F,
+    ) -> Result<DomainSnapshotReceipt, ExecutionLedgerError>
+    where
+        F: FnOnce(),
+    {
         let payload_sha256 = validate_domain_snapshot_input(&input)?;
         let prepared_events = prepare_journal_events(events)?;
         if prepared_events.iter().any(|(payload, _)| {
@@ -853,6 +867,10 @@ impl ExecutionLedger {
                 snapshot.snapshot_hash,
             ],
         )?;
+        // This boundary is deliberately after both Journal and Archive writes
+        // and before SQLite COMMIT. The test-only caller aborts the process here
+        // to prove that no partial cross-domain state survives recovery.
+        before_commit();
         tx.commit()?;
         set_private_file_permissions(&self.path)?;
         Ok(snapshot_receipt(&snapshot, false))
@@ -1979,4 +1997,121 @@ fn set_private_file_permissions(path: &Path) -> Result<(), ExecutionLedgerError>
 #[cfg(not(unix))]
 fn set_private_file_permissions(_path: &Path) -> Result<(), ExecutionLedgerError> {
     Ok(())
+}
+
+#[cfg(test)]
+mod crash_injection_tests {
+    use super::*;
+    use std::process::Command;
+    use std::thread;
+    use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+    fn crash_test_snapshot() -> DomainSnapshotInput {
+        DomainSnapshotInput {
+            snapshot_id: "crash-snapshot-001".to_owned(),
+            organism_id: "ba-crash-test-organism".to_owned(),
+            domain: "developmental".to_owned(),
+            artifact_kind: "phenotype".to_owned(),
+            schema_version: 1,
+            source_revision: "crash-test-v1".to_owned(),
+            parent_snapshot_id: None,
+            payload: b"versioned-candidate-state".to_vec(),
+        }
+    }
+
+    fn crash_test_event() -> crate::journal::JournalEventInput {
+        crate::journal::JournalEventInput {
+            subject_id: "crash-snapshot-001".to_owned(),
+            correlation_id: Some("crash-snapshot-001".to_owned()),
+            kind: crate::journal::JournalEventKind::DomainSnapshotCommitted,
+            details: BTreeMap::from([(
+                "record_type".to_owned(),
+                "developmental_snapshot_committed".to_owned(),
+            )]),
+        }
+    }
+
+    #[test]
+    fn crash_child_aborts_between_archive_and_journal_commit() {
+        let Ok(database) = std::env::var("KBA_ARCHIVE_CRASH_DB") else {
+            return;
+        };
+        let ready_file = std::env::var("KBA_ARCHIVE_CRASH_READY").unwrap();
+        let mut ledger = ExecutionLedger::open(database).unwrap();
+        let _ = ledger.store_domain_snapshot_with_journal_events_inner(
+            crash_test_snapshot(),
+            vec![crash_test_event()],
+            || {
+                // The marker proves both writes reached the transaction before
+                // the child aborts without running Rust destructors or COMMIT.
+                std::fs::write(ready_file, b"transaction-open").unwrap();
+                std::process::abort();
+            },
+        );
+        panic!("process abort failpoint was not reached");
+    }
+
+    #[test]
+    fn archive_and_journal_recover_atomically_after_process_crash() {
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let directory =
+            std::env::temp_dir().join(format!("kba-archive-crash-{}-{nonce}", std::process::id()));
+        std::fs::create_dir_all(&directory).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o700)).unwrap();
+        }
+        let database = directory.join("execution-ledger.sqlite3");
+        let ready_file = directory.join("child-ready");
+
+        let mut child = Command::new(std::env::current_exe().unwrap())
+            .arg("--exact")
+            .arg("execution_ledger::crash_injection_tests::crash_child_aborts_between_archive_and_journal_commit")
+            .arg("--nocapture")
+            .env("KBA_ARCHIVE_CRASH_DB", &database)
+            .env("KBA_ARCHIVE_CRASH_READY", &ready_file)
+            .spawn()
+            .unwrap();
+
+        let mut ready = false;
+        for _ in 0..500 {
+            if ready_file.exists() {
+                ready = true;
+                break;
+            }
+            if let Some(status) = child.try_wait().unwrap() {
+                panic!("crash child exited before reaching the transaction boundary: {status}");
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
+        if !ready {
+            let _ = child.kill();
+            let _ = child.wait();
+            panic!("crash child did not reach the bounded pre-commit boundary");
+        }
+
+        let status = child.wait().unwrap();
+        assert!(!status.success(), "crash child must terminate abnormally");
+
+        // Reopening SQLite must discard the uncommitted Journal event and
+        // snapshot together. A partial prefix would fail this assertion.
+        let ledger = ExecutionLedger::open(&database).unwrap();
+        assert!(ledger
+            .get_domain_snapshot("crash-snapshot-001")
+            .unwrap()
+            .is_none());
+        assert!(crate::journal::DecisionJournal
+            .list_page(&ledger, 0, 100)
+            .unwrap()
+            .events
+            .is_empty());
+        ledger.verify_integrity().unwrap();
+
+        drop(ledger);
+        std::fs::remove_dir_all(directory).unwrap();
+    }
 }
