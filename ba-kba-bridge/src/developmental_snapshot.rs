@@ -1166,5 +1166,4 @@ mod tests {
             .snapshots
             .is_empty());
     }
-
 }
