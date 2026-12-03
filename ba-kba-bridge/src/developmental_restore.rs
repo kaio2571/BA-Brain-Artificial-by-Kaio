@@ -679,10 +679,14 @@ fn validate_episode_provenance(
             if event.payload.kind == kba_cognitive_runtime::JournalEventKind::AdaptationEvaluated {
                 match details.get("record_type").map(String::as_str) {
                     Some("connectome_candidate_evaluated") => {
-                        candidate.entry(event.payload.subject_id.clone()).or_insert(event.sequence);
+                        candidate
+                            .entry(event.payload.subject_id.clone())
+                            .or_insert(event.sequence);
                     }
                     Some("developmental_episode_recorded") => {
-                        recorded.entry(event.payload.subject_id.clone()).or_insert(event.sequence);
+                        recorded
+                            .entry(event.payload.subject_id.clone())
+                            .or_insert(event.sequence);
                     }
                     _ => {}
                 }
@@ -699,16 +703,22 @@ fn validate_episode_provenance(
         let integrated_sequence = integrated.get(&episode.source_shadow_cycle_id);
         let candidate_sequence = candidate.get(&episode.episode_id);
         let recorded_sequence = recorded.get(&episode.episode_id);
-        if accepted_sequence.zip(integrated_sequence)
+        if accepted_sequence
+            .zip(integrated_sequence)
             .map_or(true, |(a, i)| a >= i)
-            || integrated_sequence.zip(candidate_sequence)
+            || integrated_sequence
+                .zip(candidate_sequence)
                 .map_or(true, |(i, c)| i >= c)
-            || candidate_sequence.zip(recorded_sequence)
+            || candidate_sequence
+                .zip(recorded_sequence)
                 .map_or(true, |(c, r)| c >= r)
         {
             return Err(invalid_artifact(
                 "memory_episodes",
-                format!("episode {} lacks ordered Journal provenance", episode.episode_id),
+                format!(
+                    "episode {} lacks ordered Journal provenance",
+                    episode.episode_id
+                ),
             ));
         }
     }
@@ -734,9 +744,11 @@ fn validate_pillar_maturity(
         let item = summary
             .iter()
             .find(|item| item.get("pillar").and_then(Value::as_str) == Some(name))
-            .ok_or_else(|| OrganismStateRestoreError::InvalidManifest(format!(
-                "pillar {name} missing from manifest summary"
-            )))?;
+            .ok_or_else(|| {
+                OrganismStateRestoreError::InvalidManifest(format!(
+                    "pillar {name} missing from manifest summary"
+                ))
+            })?;
         if string(item, "maturity", "pillar_maturity")? != maturity_name(reference.maturity)
             || string(item, "revision", "pillar_maturity")? != reference.revision
         {
