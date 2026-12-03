@@ -389,7 +389,11 @@ mod tests {
                 TemporalSequenceAssessment::Qualified,
             ),
             evidence(
-                0.5, 2_000_000_000, 2, "boot-A", TemporalAssessment::Fresh { age_ns: 1 },
+                0.5,
+                2_000_000_000,
+                2,
+                "boot-A",
+                TemporalAssessment::Fresh { age_ns: 1 },
                 TemporalSequenceAssessment::NotAttemptedNoMatchingClockReference,
             ),
         ]));
@@ -403,11 +407,19 @@ mod tests {
     fn rejects_sequence_regression_even_when_ticks_increase() {
         let mut series = series(4);
         series.ingest(&snapshot(vec![evidence(
-            0.1, 1_000_000_000, 2, "boot-A", TemporalAssessment::Fresh { age_ns: 1 },
+            0.1,
+            1_000_000_000,
+            2,
+            "boot-A",
+            TemporalAssessment::Fresh { age_ns: 1 },
             TemporalSequenceAssessment::Qualified,
         )]));
         let receipt = series.ingest(&snapshot(vec![evidence(
-            0.2, 2_000_000_000, 1, "boot-A", TemporalAssessment::Fresh { age_ns: 1 },
+            0.2,
+            2_000_000_000,
+            1,
+            "boot-A",
+            TemporalAssessment::Fresh { age_ns: 1 },
             TemporalSequenceAssessment::Qualified,
         )]));
         assert_eq!(receipt.rejected_out_of_order, 1);
