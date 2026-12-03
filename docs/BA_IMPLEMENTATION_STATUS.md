@@ -1,13 +1,13 @@
 # BA — Estado de Implementação e Evidências
 
 **Atualizado em:** 2026-12-03  
-**Baseline da main:** `0c93d37a525e82c93556d92d5e7b5a0ca28b58f2` (PR #14 merged; PR #12 permanece como marco de integração das três frentes).  
+**Baseline da main:** `392b425307ce0591e53f4d6d63792597405ebec6` (PR #23 merged; continuidade integrada validada no Zyphon).  
 **Finalidade:** registrar estado integrado, protótipos, evidências e gates pendentes sem confundir implementação de software com validação física.  
 **Regra:** PR/branch não é integração; CI não substitui execução no host-alvo; protótipo não é capacidade operacional.
 
 ## Snapshot atual — continuidade P1/P2/P3 + ambiente + Ledger (2026-12-03)
 
-**Baseline de código após os merges:** `6bdba28662e108f3e6b72871a09951681b1acae0`. A tabela e os parágrafos históricos abaixo registram estados de snapshots anteriores; esta seção é a fonte de verdade para os incrementos recentes.
+**Baseline de código atual:** `392b425307ce0591e53f4d6d63792597405ebec6`. A tabela e os parágrafos históricos abaixo registram estados de snapshots anteriores; esta seção é a fonte de verdade para os incrementos recentes.
 
 | Incremento | Estado na main | O que comprova | O que não comprova |
 |---|---|---|---|
@@ -27,11 +27,13 @@ A dependência `serde_json` do Bridge habilita `float_roundtrip`; testes exigem 
 
 ### Evidência Zyphon e gate atual
 
-A campanha Zyphon anterior passou no baseline P2 `2cf18c2adddb879cf128c563548e9f6fcacba0a4`: P2 Bridge tests 5/5, Shadow integrado, 29 observações qualificadas, Journal íntegro e close/reopen do episódio. A série de pressão/recuperação era fixture controlado. Como o run antecede P3, PR #19 e PR #20, ele não valida o SHA composto atual.
+A execução Zyphon em `2026-12-03 09:14:17 -03:00` passou no SHA `392b425307ce0591e53f4d6d63792597405ebec6` (`RESULT: PASS`, `EXIT=0`). Foram aprovados 86 testes K.BA, 314 BA Core e 30 Bridge (430 no total), os dois builds release e a política GPL-3.0-only. No host, dois providers Linux produziram 29 observações qualificadas; o Shadow foi executado em scope systemd limitado a MemoryHigh=3 GiB, MemoryMax=4 GiB e swap zero; o candidato foi aceito, o tick foi registrado e o Journal permaneceu íntegro. Não houve invocação de executor, intent de execução nem mutação de hardware/SO.
 
-**Próxima execução:** `bash scripts/ba_continuity_35_validation.sh`. O script fixa `origin/main`, testa K.BA/BA Core/Bridge, cria Journal privado 0700, executa Shadow sob scope transitório e exige `organism_state_restore_round_trip=verified` no mesmo Journal. O script distingue expressamente close/reopen de crash injection.
+O developmental probe recuperou o episódio após close/reopen do mesmo Journal e comprovou restore P3 read-only. Sua sequência de 50 ticks usou `deterministic_controlled_fixture`, não 50 amostras físicas. O Connectome terminou `AcceptedForReview`, sem promoção de fenótipo, mutação hereditária ou rewiring. Crash/power-loss recovery não foi testado. NeuralDNA, NeuralStem e BACKBONE permanecem `SpecificationOnly`.
 
-**Gate 35%:** integração de software concluída para P1/P2/P3, séries ambientais e reconciliação/lease lifecycle; a conclusão global de 35% continua condicionada à execução bem-sucedida no Zyphon sobre o SHA atual. Não converter CI ou o run antigo em prova do novo host baseline.
+**Gate de continuidade 35%: FECHADO** para o escopo definido no documento detalhado. Isso não equivale a declarar implementadas as lacunas listadas acima.
+
+**Evidências:** log `~/Downloads/ba-continuity-35-zyphon-20261203-091417.log`; Journal preservado em `~/.local/state/ba/continuity-35-20261203-091417.t4TIFT` (modo 0700).
 
 Documento detalhado: [BA Continuidade Integrada v0.1](BA_CONTINUITY_INTEGRATED_V0.1.md).
 
