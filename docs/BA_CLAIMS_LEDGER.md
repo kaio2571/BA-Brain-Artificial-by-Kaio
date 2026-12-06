@@ -179,7 +179,7 @@ Cada novo commit que introduza capacidade ou evidência deve acrescentar uma lin
 | Causal workload benefit / market readiness | No real-workload campaign or product acceptance | **NOT RUN** | No claim made |
 
 
-## BA BACKBONE — PR #43 integrada à main; H0.3 em revisão (2026-12-06)
+## BA BACKBONE — PR #43 integrada; H0.3 validado em CI na Draft PR #44 (2026-12-06)
 
 | Alegação | Referência | Evidência | Estado / limite |
 |---|---|---|---|
@@ -223,7 +223,8 @@ Todos os 7 workflows de pull request terminaram em sucesso no HEAD `7e4b00cce9ff
 
 | Alegação | Referência | Evidência | Estado / limite |
 |---|---|---|---|
-| O novo módulo valida RSDP/SDT/RSDT/XSDT e entry points SMBIOS 2.x/3.x | Branch `integration/ba-backbone-firmware-tables-h0.3`; PR [#44](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/44) | `ba_backbone/src/firmware_tables.rs`; fixtures sintéticas; parser puro, bounded e sem `unsafe` | **CANDIDATE — CI/review pendentes no HEAD final**; não integrado à main |
+| O novo módulo valida RSDP/SDT/RSDT/XSDT e entry points SMBIOS 2.x/3.x | Branch `integration/ba-backbone-firmware-tables-h0.3`; PR [#44](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/44) | `ba_backbone/src/firmware_tables.rs`; fixtures sintéticas; parser puro, bounded e sem `unsafe` | **PASS — code/test SHA `d12b1bd5091fe73bc195e04da2a8a0a961e1e61b`; CI 6/6 workflows success**; Draft PR #44 não integrada à main e revisão independente pendente |
+| CI de H0.3 conclui a validação de software/VM | Code/test SHA `d12b1bd5091fe73bc195e04da2a8a0a961e1e61b` | UEFI workflow [`47715573306`](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47715573306): 76 testes, fmt, Clippy default + feature, UEFI PE/COFF, QEMU/OVMF; seis workflows de PR concluídas em success | **PASS — software/VM**; não equivale a revisão independente nem validação física |
 | O módulo lê ACPI/SMBIOS físico pela UEFI Configuration Table | Não há implementação física neste incremento | Endereços são somente metadados; APIs recebem slices já fornecidos | **NOT IMPLEMENTED**; H0.4 precisa validar intervalos completos no mapa UEFI e mapear a memória com lifecycle definido |
 | Tabelas MADT/SRAT/SLIT/MCFG fornecem topologia operacional | Não há parsers específicos destas tabelas neste incremento | A API valida somente cabeçalho SDT e estrutura RSDT/XSDT | **NOT IMPLEMENTED**; não declarar topologia CPU/APIC/NUMA/PCIe |
 
