@@ -81,7 +81,8 @@ SPDX-License-Identifier: GPL-3.0-only
 - **PR #33 — proveniência e Stage 0:** merged em `main`; HEAD da PR `85e3dafaf8652c3f045b9a3f88087ebedcb33625`, merge commit `f9cd1281a9f4e5c17f9e39b64b7d1015b9172cb7`. Alterou somente `README.md`, `docs/BA_IMPLEMENTATION_STATUS.md`, `docs/BA_CLAIMS_LEDGER.md` e `docs/BA_ROADMAP.md`; não alterou crates Rust nem manifestos Cargo. Os cinco workflows pré-merge passaram no HEAD da PR.
 - **PR #8:** encerrada sem merge; a evolução posterior do mesmo recurso foi integrada pela PR #9. Não há código pendente a resgatar desse primeiro HEAD.
 - As PRs de implementação #2–#21 (exceto a #8 supersedida) e #23–#32 estão merged. As PRs #1 e #22 foram fechadas sem merge; a PR #33 foi integrada em `f9cd128`.
-- As PRs #34 (reconciliação documental) e #35 (hardening dos runners) foram encerradas sem merge em 2026-12-06, como supersedidas pela PR #36. Seus HEADs originais (`00f6b672d1f5bfddf3dea9eab0ad307cb7f3c40f` e `cf682f4c41b00cc727195321a37efebbc8ed860a`) foram preservados como os dois pais do commit de consolidação `b8e1dd72a0700ef5715f8d0c27e5f1c8829d4d8c`, que combina os 14 caminhos das propostas sem sobreposição. A PR #36 está aberta, ainda não merged, e passou 5/5 workflows nesse SHA exato. Essa evidência não se transfere a commits posteriores; qualquer atualização exige CI própria. A revisão independente Gate 2 continua pendente; Gate 3 (overhead/RSS) e Gate 4 (captura física no Zyphon) continuam NOT RUN. Os detalhes e links dos runs estão no Claims Ledger.
+- **PRs #34 e #35:** encerradas sem merge como supersedidas, com seus HEADs preservados como pais do commit de consolidação `b8e1dd72a0700ef5715f8d0c27e5f1c8829d4d8c`.
+- **PR #36 — consolidação documental e hardening:** merged em `main` em 2026-12-06; HEAD da PR `7620fdc75ee8be44dc1d0622eae47175dddd4330`, merge commit `404096ed483aa7e074d4507241b1c5162622e2dc`. O merge incorporou 14 caminhos sem sobreposição entre os conjuntos originais. A integração foi autorizada pelo mantenedor mesmo com Gate 2 `INCONCLUSIVE`; essa exceção operacional não é uma aprovação independente, não muda o veredicto do Gate 2 e não libera a Etapa 1. A CI pré-merge passou 5/5 no HEAD exato da PR. Os resultados pós-merge estão registrados no Claims Ledger.
 - A triagem de branches confirmou que a existência de refs divergentes não significa código pendente. Os arquivos centrais das branches `feat/ba-45-persistent-lease-admission` (`kba/src/runtime.rs`, `kba/tests/governed_middleware.rs`), `feat/ba-45-crash-injection-archive-journal` (`kba/src/execution_ledger.rs`), `feat/ba-45-development-program-v0.1` (`ba_core/src/development_program.rs`), `feat/ba-45-environmental-series-persistence` (`ba-kba-bridge/src/environmental_archive.rs`, `ba_core/src/environmental_series.rs`), `feat/ba-45-environmental-series-zyphon` (`ba-kba-bridge/examples/environmental_series_capture_probe.rs`) e `fix/continuity-35-banner-printf` (`scripts/ba_continuity_35_validation.sh`) têm blobs idênticos aos da `main`. `phase/execution-ledger-v0.1`, `phase/gate-c-runner-v0.1`, `integration/ba-kba-resource-bridge-v0.1`, `integration/kba-runtime-foundation-v0.5` e `feat/kba-execution-ledger-host-api-v0.2` estão totalmente atrás da `main`. Não reimportar commits desses branches sem diff semântico novo.
 
 ## CI — Stage 0 no snapshot `161309009e5f8eadf59c457859d83933ec80b75a`
@@ -96,13 +97,13 @@ Os cinco workflows abaixo concluíram `completed / success` no mesmo commit exat
 
 **Gate 1 / CI Stage 0:** PASS no SHA `161309009e5f8eadf59c457859d83933ec80b75a`.
 
-**Gate 2 / auditoria documental independente:** houve um `FAIL` histórico no commit `da386e3280e7764750df4f344e334535e7260a34` (1 major e 2 minor). O commit `161309009e5f8eadf59c457859d83933ec80b75a` contém as correções de baseline, README↔matriz, links e contador lexical. Não há review ou thread de revisão independente registrada para o snapshot corrigido `1613090`; tampouco há auditoria independente registrada para o HEAD documental atual `f9cd1281a9f4e5c17f9e39b64b7d1015b9172cb7`. Portanto, o Gate 2 da `main` atual permanece **INCONCLUSIVE**, não PASS.
+**Gate 2 / auditoria documental independente:** houve um `FAIL` histórico no commit `da386e3280e7764750df4f344e334535e7260a34` (1 major e 2 minor). O commit `161309009e5f8eadf59c457859d83933ec80b75a` contém as correções de baseline, README↔matriz, links e contador lexical. Não há revisão independente registrada para o snapshot corrigido `1613090`, para `f9cd1281a9f4e5c17f9e39b64b7d1015b9172cb7` ou para o merge commit atual `404096ed483aa7e074d4507241b1c5162622e2dc`. O merge da PR #36 ocorreu por exceção expressamente autorizada pelo mantenedor e não substitui o parecer independente. Portanto, o Gate 2 da `main` atual permanece **INCONCLUSIVE**, não PASS; a Etapa 1 continua bloqueada.
 
 **Gate 3 — overhead e RSS:** NOT RUN.  
 **Gate 4 — validação física no Zyphon:** NOT RUN para a captura sequencial EnvironmentalSeries no snapshot `1613090` e no HEAD documental atual `f9cd128`. A CI não coleta sensores nem executa o probe físico.
 
 
-## CI pós-merge — HEAD atual de `main` `f9cd1281a9f4e5c17f9e39b64b7d1015b9172cb7`
+## CI pós-merge histórica — HEAD `f9cd1281a9f4e5c17f9e39b64b7d1015b9172cb7` (PR #33)
 
 Os cinco workflows de `push` concluíram `completed / success` no merge commit da PR #33:
 
@@ -113,6 +114,23 @@ Os cinco workflows de `push` concluíram `completed / success` no merge commit d
 - **License Policy:** PASS — [run 47685696365](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47685696365).
 
 **Gate 1 / CI da `main` atual:** PASS para os cinco workflows acima. Isso comprova apenas os jobs executados no SHA indicado; não fecha Gate 2, Gate 3 ou Gate 4.
+
+## CI pós-merge — PR #36, HEAD de `main` `404096ed483aa7e074d4507241b1c5162622e2dc`
+
+A PR #36 foi integrada em 2026-12-06. O HEAD da PR foi `7620fdc75ee8be44dc1d0622ae47175dddd4330`, com 5/5 workflows de pré-merge aprovados. Os cinco workflows de `push` também concluíram `completed / success` no merge commit atual:
+
+- **K.BA Runtime:** PASS — [run 47694722988](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47694722988).
+- **BA Core:** PASS — [run 47694722917](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47694722917).
+- **BA Core ↔ K.BA Resource Bridge:** PASS — [run 47694722979](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47694722979).
+- **BA RAPL Collector Tests:** PASS — [run 47694722951](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47694722951).
+- **License Policy:** PASS — [run 47694722929](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47694722929).
+
+**Gate 1 / CI pós-merge:** PASS no SHA `404096ed483aa7e074d4507241b1c5162622e2dc` para os cinco workflows listados. A CI não constitui aprovação do Gate 2 nem validação física.
+
+**Gate 2:** permanece **INCONCLUSIVE**. O merge foi uma exceção autorizada pelo mantenedor sem veredicto independente registrado; não liberar a Etapa 1 com base nesse merge.
+
+**Gate 3 — overhead e RSS:** NOT RUN.  
+**Gate 4 — captura física no Zyphon:** NOT RUN; o workflow Bridge não coleta sensores.
 
 ## Evidência física e Gate 4
 
