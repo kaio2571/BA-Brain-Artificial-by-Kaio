@@ -12,12 +12,14 @@ use crate::{
     DecisionJournal, ExecutionLedger, ExecutionLedgerError, JournalEvent, JournalEventInput,
     JournalEventKind, ResourceVector,
 };
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fmt::{Display, Formatter};
 
 const LEASE_RECORD_SCHEMA: &str = "1";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum DurableLeaseState {
     ActiveAtLastEvent,
     InterruptedAfterRestart,
@@ -26,7 +28,7 @@ pub enum DurableLeaseState {
     Expired,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DurableLeaseRecord {
     pub lease_id: String,
     pub correlation_id: Option<String>,
@@ -66,7 +68,7 @@ impl From<ExecutionLedgerError> for DurableLeaseJournalError {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct DurableLeaseRecoveryReport {
     pub records: Vec<DurableLeaseRecord>,
     pub interrupted_count: usize,
@@ -152,6 +154,37 @@ impl LeaseLifecycleJournal {
         lease_id: &str,
     ) -> Result<JournalEvent, DurableLeaseJournalError> {
         self.record_terminal(ledger, lease_id, JournalEventKind::LeaseExpired, "expire")
+    }
+
+    /// Persist interruption markers for every lease that was still active
+    /// when this process opened the Ledger. The operation is restart-safe:
+    /// each marker is appended only once, and a crash midway leaves only the
+    /// remaining active records for the next startup. No reservation or
+    /// process-local handle is reconstructed.
+    pub fn reconcile_after_restart(
+        &self,
+        ledger: &mut ExecutionLedger,
+    ) -> Result<DurableLeaseRecoveryReport, DurableLeaseJournalError> {
+        let records = read_records(ledger)?;
+        let interrupted = records
+            .values()
+            .filter(|record| record.state == DurableLeaseState::ActiveAtLastEvent)
+            .cloned()
+            .collect::<Vec<_>>();
+
+        for record in &interrupted {
+            self.append(
+                ledger,
+                &record.lease_id,
+                record.correlation_id.as_deref(),
+                JournalEventKind::LeaseInterrupted,
+                schema_details(),
+            )?;
+        }
+
+        let mut report = self.recover_after_restart(ledger)?;
+        report.interrupted_count = interrupted.len();
+        Ok(report)
     }
 
     /// Recover lifecycle metadata after process restart. Leases whose final
@@ -287,7 +320,8 @@ fn read_records(
                 }
                 JournalEventKind::LeaseReleased
                 | JournalEventKind::LeaseCancelled
-                | JournalEventKind::LeaseExpired => {
+                | JournalEventKind::LeaseExpired
+                | JournalEventKind::LeaseInterrupted => {
                     let record = records.get_mut(lease_id).ok_or_else(|| {
                         DurableLeaseJournalError::LeaseNotFound(lease_id.to_owned())
                     })?;
@@ -296,6 +330,9 @@ fn read_records(
                         JournalEventKind::LeaseReleased => DurableLeaseState::Released,
                         JournalEventKind::LeaseCancelled => DurableLeaseState::Cancelled,
                         JournalEventKind::LeaseExpired => DurableLeaseState::Expired,
+                        JournalEventKind::LeaseInterrupted => {
+                            DurableLeaseState::InterruptedAfterRestart
+                        }
                         _ => unreachable!(),
                     };
                     record.last_sequence = event.sequence;
@@ -324,6 +361,7 @@ fn is_our_lease_event(kind: &JournalEventKind) -> bool {
             | JournalEventKind::LeaseReleased
             | JournalEventKind::LeaseCancelled
             | JournalEventKind::LeaseExpired
+            | JournalEventKind::LeaseInterrupted
     )
 }
 
@@ -534,6 +572,75 @@ mod tests {
         );
         assert_eq!(report.records[0].cost, cost());
         assert_eq!(report.records[0].ttl_ms, None);
+    }
+
+    #[test]
+    fn restart_reconciliation_persists_interruption_once_without_reactivating_lease() {
+        let directory = TestDirectory::new();
+        let database = directory.database();
+        {
+            let mut ledger = ExecutionLedger::open(&database).unwrap();
+            LeaseLifecycleJournal
+                .record_granted(
+                    &mut ledger,
+                    "lease-restart-001",
+                    Some("operation-restart-001"),
+                    cost(),
+                    Some(5_000),
+                )
+                .unwrap();
+        }
+
+        let first_report = {
+            let mut ledger = ExecutionLedger::open(&database).unwrap();
+            let report = LeaseLifecycleJournal
+                .reconcile_after_restart(&mut ledger)
+                .unwrap();
+            assert_eq!(report.interrupted_count, 1);
+            assert_eq!(report.records.len(), 1);
+            assert_eq!(
+                report.records[0].state,
+                DurableLeaseState::InterruptedAfterRestart
+            );
+            assert_eq!(
+                DecisionJournal
+                    .list_page(&ledger, 0, 100)
+                    .unwrap()
+                    .events
+                    .iter()
+                    .filter(|event| event.payload.kind == JournalEventKind::LeaseInterrupted)
+                    .count(),
+                1
+            );
+            report
+        };
+        assert_eq!(first_report.interrupted_count, 1);
+
+        let mut ledger = ExecutionLedger::open(&database).unwrap();
+        let second_report = LeaseLifecycleJournal
+            .reconcile_after_restart(&mut ledger)
+            .unwrap();
+        assert_eq!(second_report.interrupted_count, 0);
+        assert_eq!(second_report.records.len(), 1);
+        assert_eq!(
+            second_report.records[0].state,
+            DurableLeaseState::InterruptedAfterRestart
+        );
+        assert_eq!(
+            DecisionJournal
+                .list_page(&ledger, 0, 100)
+                .unwrap()
+                .events
+                .iter()
+                .filter(|event| event.payload.kind == JournalEventKind::LeaseInterrupted)
+                .count(),
+            1
+        );
+        assert!(matches!(
+            LeaseLifecycleJournal.record_released(&mut ledger, "lease-restart-001"),
+            Err(DurableLeaseJournalError::InvalidTransition { .. })
+        ));
+        ledger.verify_integrity().unwrap();
     }
 
     #[test]

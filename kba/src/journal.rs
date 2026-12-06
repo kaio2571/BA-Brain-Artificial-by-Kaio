@@ -26,6 +26,7 @@ pub enum JournalEventKind {
     LeaseExpired,
     LeaseReleased,
     LeaseCancelled,
+    LeaseInterrupted,
     ExecutionObserved,
     AdaptationEvaluated,
     AdaptationAccepted,

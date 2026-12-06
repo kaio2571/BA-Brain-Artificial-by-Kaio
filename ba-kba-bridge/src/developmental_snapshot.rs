@@ -27,6 +27,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{Display, Formatter};
 
 const SNAPSHOT_SCHEMA_VERSION: u16 = 1;
+const ORGANISM_MANIFEST_SCHEMA_WITH_ENVIRONMENT: u16 = 2;
 const MAX_CAPTURE_ID_LENGTH: usize = 100;
 const MAX_ORGANISM_CAPTURE_BYTES: usize = 32 * 1024 * 1024;
 
@@ -44,6 +45,7 @@ pub enum OrganismStateArchiveError {
     InvalidCandidate(String),
     MissingEpisodeJournalRecord(String),
     InvalidParentManifest(String),
+    InvalidEnvironmentalSeriesSnapshot(String),
     Serialization(String),
     Archive {
         artifact_kind: String,
@@ -91,6 +93,25 @@ pub struct OrganismStateArchiveReceipt {
 pub fn persist_organism_state(
     ledger: &mut ExecutionLedger,
     capture: OrganismStateCapture<'_>,
+) -> Result<OrganismStateArchiveReceipt, OrganismStateArchiveError> {
+    persist_organism_state_inner(ledger, capture, None)
+}
+
+/// Persist an organism capture linked to a previously committed EnvironmentalSeries
+/// snapshot for the same organism. Only the manifest moves to schema v2; existing
+/// developmental artefacts and environmental archive remain schema v1.
+pub fn persist_organism_state_with_environment(
+    ledger: &mut ExecutionLedger,
+    capture: OrganismStateCapture<'_>,
+    environmental_series_snapshot_id: &str,
+) -> Result<OrganismStateArchiveReceipt, OrganismStateArchiveError> {
+    persist_organism_state_inner(ledger, capture, Some(environmental_series_snapshot_id))
+}
+
+fn persist_organism_state_inner(
+    ledger: &mut ExecutionLedger,
+    capture: OrganismStateCapture<'_>,
+    environmental_series_snapshot_id: Option<&str>,
 ) -> Result<OrganismStateArchiveReceipt, OrganismStateArchiveError> {
     if !valid_capture_id(capture.capture_id) {
         return Err(OrganismStateArchiveError::InvalidCaptureId);
@@ -156,6 +177,44 @@ pub fn persist_organism_state(
         .map_err(|error| archive_error("preflight", Vec::new(), error))?;
     validate_episode_journal_provenance(ledger, capture.memory)?;
 
+    let environmental_series_reference = match environmental_series_snapshot_id {
+        Some(snapshot_id) => {
+            let snapshot = ledger
+                .get_domain_snapshot(snapshot_id)
+                .map_err(|error| {
+                    OrganismStateArchiveError::InvalidEnvironmentalSeriesSnapshot(error.to_string())
+                })?
+                .ok_or_else(|| {
+                    OrganismStateArchiveError::InvalidEnvironmentalSeriesSnapshot(
+                        "snapshot does not exist".to_owned(),
+                    )
+                })?;
+            if snapshot.organism_id != identity.identity_id
+                || snapshot.domain != "environment"
+                || snapshot.artifact_kind != "environmental_series"
+                || snapshot.schema_version != SNAPSHOT_SCHEMA_VERSION
+            {
+                return Err(
+                    OrganismStateArchiveError::InvalidEnvironmentalSeriesSnapshot(
+                        "snapshot envelope does not match this organism's EnvironmentalSeries v1"
+                            .to_owned(),
+                    ),
+                );
+            }
+            crate::environmental_archive::restore_environmental_series(ledger, snapshot_id)
+                .map_err(|error| {
+                    OrganismStateArchiveError::InvalidEnvironmentalSeriesSnapshot(error.to_string())
+                })?;
+            Some(snapshot_reference(&snapshot))
+        }
+        None => None,
+    };
+    let manifest_schema_version = if environmental_series_reference.is_some() {
+        ORGANISM_MANIFEST_SCHEMA_WITH_ENVIRONMENT
+    } else {
+        SNAPSHOT_SCHEMA_VERSION
+    };
+
     let parent_manifest = match capture.parent_manifest_snapshot_id {
         Some(parent_id) => {
             let parent = ledger
@@ -171,7 +230,10 @@ pub fn persist_organism_state(
             if parent.organism_id != identity.identity_id
                 || parent.domain != "organism"
                 || parent.artifact_kind != "organism_state_manifest"
-                || parent.schema_version != SNAPSHOT_SCHEMA_VERSION
+                || !matches!(
+                    parent.schema_version,
+                    SNAPSHOT_SCHEMA_VERSION | ORGANISM_MANIFEST_SCHEMA_WITH_ENVIRONMENT
+                )
             {
                 return Err(OrganismStateArchiveError::InvalidParentManifest(
                     "parent is not a compatible manifest for this organism".to_owned(),
@@ -180,7 +242,7 @@ pub fn persist_organism_state(
             let parent_value: Value = serde_json::from_slice(&parent.payload).map_err(|error| {
                 OrganismStateArchiveError::InvalidParentManifest(error.to_string())
             })?;
-            if parent_value["schema_version"].as_u64() != Some(u64::from(SNAPSHOT_SCHEMA_VERSION))
+            if parent_value["schema_version"].as_u64() != Some(u64::from(parent.schema_version))
                 || parent_value["organism_id"].as_str() != Some(identity.identity_id.as_str())
             {
                 return Err(OrganismStateArchiveError::InvalidParentManifest(
@@ -245,6 +307,7 @@ pub fn persist_organism_state(
     let identity_receipt = store_artifact(
         ledger,
         ArtifactWrite {
+            schema_version: SNAPSHOT_SCHEMA_VERSION,
             organism_id: identity.identity_id.as_str(),
             capture_id,
             suffix: "identity",
@@ -258,6 +321,7 @@ pub fn persist_organism_state(
     let memory_receipt = store_artifact(
         ledger,
         ArtifactWrite {
+            schema_version: SNAPSHOT_SCHEMA_VERSION,
             organism_id: identity.identity_id.as_str(),
             capture_id,
             suffix: "memory",
@@ -271,6 +335,7 @@ pub fn persist_organism_state(
     let connectome_receipt = store_artifact(
         ledger,
         ArtifactWrite {
+            schema_version: SNAPSHOT_SCHEMA_VERSION,
             organism_id: identity.identity_id.as_str(),
             capture_id,
             suffix: "connectome",
@@ -285,6 +350,7 @@ pub fn persist_organism_state(
         Some(store_artifact(
             ledger,
             ArtifactWrite {
+                schema_version: SNAPSHOT_SCHEMA_VERSION,
                 organism_id: identity.identity_id.as_str(),
                 capture_id,
                 suffix: "candidate-connectome",
@@ -301,6 +367,7 @@ pub fn persist_organism_state(
     let phenotype_receipt = store_artifact(
         ledger,
         ArtifactWrite {
+            schema_version: SNAPSHOT_SCHEMA_VERSION,
             organism_id: identity.identity_id.as_str(),
             capture_id,
             suffix: "phenotype",
@@ -312,8 +379,8 @@ pub fn persist_organism_state(
         &mut committed,
     )?;
 
-    let manifest = json!({
-        "schema_version": SNAPSHOT_SCHEMA_VERSION,
+    let mut manifest = json!({
+        "schema_version": manifest_schema_version,
         "organism_id": identity.identity_id,
         "capture_id": capture_id,
         "parent_manifest": parent_manifest,
@@ -336,11 +403,15 @@ pub fn persist_organism_state(
         "host_resource_mutations": "none",
         "capture_scope": "developmental_connectome_phenotype"
     });
+    if let Some(reference) = environmental_series_reference {
+        manifest["environmental_series"] = json!(reference);
+    }
     let manifest_payload = serde_json::to_vec(&manifest)
         .map_err(|error| archive_error("organism_state_manifest", committed.clone(), error))?;
     let manifest_receipt = store_artifact(
         ledger,
         ArtifactWrite {
+            schema_version: manifest_schema_version,
             organism_id: identity.identity_id.as_str(),
             capture_id,
             suffix: "organism-manifest",
@@ -368,6 +439,7 @@ pub fn persist_organism_state(
 }
 
 struct ArtifactWrite<'a> {
+    schema_version: u16,
     organism_id: &'a str,
     capture_id: &'a str,
     suffix: &'a str,
@@ -393,7 +465,7 @@ fn store_artifact(
     details.insert("organism_id".to_owned(), write.organism_id.to_owned());
     details.insert(
         "schema_version".to_owned(),
-        SNAPSHOT_SCHEMA_VERSION.to_string(),
+        write.schema_version.to_string(),
     );
     let event = JournalEventInput {
         subject_id: snapshot_id.clone(),
@@ -406,7 +478,7 @@ fn store_artifact(
         organism_id: write.organism_id.to_owned(),
         domain: write.domain.to_owned(),
         artifact_kind: write.artifact_kind.to_owned(),
-        schema_version: SNAPSHOT_SCHEMA_VERSION,
+        schema_version: write.schema_version,
         source_revision: write.capture_id.to_owned(),
         parent_snapshot_id: write.parent_snapshot_id.map(str::to_owned),
         payload: write.payload,
@@ -757,6 +829,14 @@ mod tests {
     use super::*;
     use crate::record_developmental_episode;
     use ba_core::connectome::{ConnectomeCase, PlasticityPolicy};
+    use ba_core::environmental_series::{EnvironmentalSeries, EnvironmentalSeriesPolicy};
+    use ba_core::hardware_telemetry::{
+        MetricKind, MetricObservation, MetricScope, MetricUnit, ObservationStatus, SampleTime,
+    };
+    use ba_core::temporal_evidence::{
+        TemporalEvidenceSnapshot, TemporalObservationEvidence, TemporalSequenceAssessment,
+    };
+    use ba_core::temporal_regulation::TemporalAssessment;
     use std::fs;
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicU64, Ordering};
@@ -955,6 +1035,45 @@ mod tests {
         }]
     }
 
+    fn build_environmental_series() -> EnvironmentalSeries {
+        let sampled_at = SampleTime {
+            clock_domain: "linux-clock-boottime@boot-001".to_owned(),
+            monotonic_ticks: 1_000_000_000,
+            resolution_ns: Some(1),
+            sequence: Some(1),
+        };
+        let observation = MetricObservation {
+            metric: MetricKind::CpuUtilization,
+            value: Some(0.42),
+            unit: MetricUnit::Fraction,
+            status: ObservationStatus::Measured,
+            provider_id: "linux-procfs-v1".to_owned(),
+            device_id: None,
+            scope: MetricScope::System,
+            sampled_at: Some(sampled_at.clone()),
+            confidence: Some(1.0),
+            freshness_limit_ms: Some(1_000),
+            estimation_method: None,
+        };
+        let evidence = TemporalObservationEvidence {
+            batch_captured_at: sampled_at.clone(),
+            observation,
+            temporal_assessment: TemporalAssessment::Fresh { age_ns: 20 },
+            sequence_assessment: TemporalSequenceAssessment::Qualified,
+        };
+        let snapshot = TemporalEvidenceSnapshot {
+            collected_at: sampled_at,
+            provider_reports: Vec::new(),
+            observations: vec![evidence],
+        };
+        let mut series = EnvironmentalSeries::new(EnvironmentalSeriesPolicy {
+            max_samples_per_stream: 8,
+        })
+        .unwrap();
+        assert_eq!(series.ingest(&snapshot).accepted_samples, 1);
+        series
+    }
+
     #[test]
     fn persists_identity_memory_connectome_phenotype_and_manifest_as_linked_snapshots() {
         let directory = TestDirectory::new();
@@ -1000,10 +1119,18 @@ mod tests {
         assert_eq!(value["metabolic_state"], Value::Null);
         assert_eq!(value["temporal_evidence"], Value::Null);
         assert_eq!(value["pillar_maturity"].as_array().unwrap().len(), 3);
+        assert_eq!(manifest.schema_version, SNAPSHOT_SCHEMA_VERSION);
+        assert_eq!(value["schema_version"], SNAPSHOT_SCHEMA_VERSION);
+        assert!(value.get("environmental_series").is_none());
         assert_eq!(
             value["identity"]["snapshot_id"].as_str(),
             Some(receipt.identity.snapshot_id.as_str())
         );
+        let restored_v1 =
+            crate::restore_organism_state(&ledger, &receipt.manifest.snapshot_id).unwrap();
+        assert_eq!(restored_v1.identity, *memory.identity());
+        assert!(restored_v1.environmental_series.is_none());
+        assert!(restored_v1.environmental_series_snapshot_id.is_none());
         ledger.verify_integrity().unwrap();
 
         let journal_count = DecisionJournal
@@ -1033,6 +1160,164 @@ mod tests {
                 .len(),
             journal_count
         );
+        ledger.verify_integrity().unwrap();
+    }
+
+    #[test]
+    fn schema_v2_manifest_links_and_restores_environmental_series_with_v1_children() {
+        let directory = TestDirectory::new();
+        let mut ledger = ExecutionLedger::open(directory.database()).unwrap();
+        let identity = build_identity();
+        let connectome = build_connectome();
+        let (candidate, evaluation) = build_candidate(&connectome);
+        let memory = build_memory(identity, evaluation);
+        add_source_evidence(&mut ledger);
+        record_developmental_episode(
+            &mut ledger,
+            &DecisionJournal,
+            memory.identity(),
+            &memory.episodes()[0],
+        )
+        .unwrap();
+        let environmental_series = build_environmental_series();
+        let environment_receipt = crate::persist_environmental_series(
+            &mut ledger,
+            "environment-capture-v2",
+            &memory.identity().identity_id,
+            "linux-shadow-capture-001",
+            None,
+            &environmental_series,
+        )
+        .unwrap();
+
+        let phenotypes = build_phenotypes();
+        let capture = || OrganismStateCapture {
+            capture_id: "capture-with-environment-v2",
+            memory: &memory,
+            connectome: &connectome,
+            candidate: Some(&candidate),
+            phenotypes: &phenotypes,
+            parent_manifest_snapshot_id: None,
+        };
+        let receipt = persist_organism_state_with_environment(
+            &mut ledger,
+            capture(),
+            &environment_receipt.snapshot_id,
+        )
+        .unwrap();
+        assert!(!receipt.manifest.already_present);
+        assert_eq!(receipt.identity.schema_version, SNAPSHOT_SCHEMA_VERSION);
+        assert_eq!(receipt.memory.schema_version, SNAPSHOT_SCHEMA_VERSION);
+        assert_eq!(receipt.connectome.schema_version, SNAPSHOT_SCHEMA_VERSION);
+        assert_eq!(receipt.phenotype.schema_version, SNAPSHOT_SCHEMA_VERSION);
+        assert_eq!(
+            receipt.manifest.schema_version,
+            ORGANISM_MANIFEST_SCHEMA_WITH_ENVIRONMENT
+        );
+
+        let manifest = ledger
+            .get_domain_snapshot(&receipt.manifest.snapshot_id)
+            .unwrap()
+            .unwrap();
+        let value: Value = serde_json::from_slice(&manifest.payload).unwrap();
+        assert_eq!(
+            value["schema_version"],
+            ORGANISM_MANIFEST_SCHEMA_WITH_ENVIRONMENT
+        );
+        assert_eq!(
+            value["environmental_series"]["snapshot_id"].as_str(),
+            Some(environment_receipt.snapshot_id.as_str())
+        );
+        assert_eq!(value["environmental_series"]["schema_version"], 1);
+        assert_eq!(value["environment_state"], Value::Null);
+        assert_eq!(value["temporal_evidence"], Value::Null);
+
+        let restored =
+            crate::restore_organism_state(&ledger, &receipt.manifest.snapshot_id).unwrap();
+        assert_eq!(
+            restored.environmental_series_snapshot_id.as_deref(),
+            Some(environment_receipt.snapshot_id.as_str())
+        );
+        assert_eq!(
+            restored.environmental_series.as_ref(),
+            Some(&environmental_series)
+        );
+        assert_eq!(restored.identity, *memory.identity());
+        assert_eq!(restored.memory, memory);
+
+        let journal_count = DecisionJournal
+            .list_page(&ledger, 0, 100)
+            .unwrap()
+            .events
+            .len();
+        let retry = persist_organism_state_with_environment(
+            &mut ledger,
+            capture(),
+            &environment_receipt.snapshot_id,
+        )
+        .unwrap();
+        assert!(retry.manifest.already_present);
+        assert!(retry.identity.already_present);
+        assert_eq!(
+            DecisionJournal
+                .list_page(&ledger, 0, 100)
+                .unwrap()
+                .events
+                .len(),
+            journal_count
+        );
+        ledger.verify_integrity().unwrap();
+    }
+
+    #[test]
+    fn schema_v2_capture_rejects_environment_snapshot_from_another_organism() {
+        let directory = TestDirectory::new();
+        let mut ledger = ExecutionLedger::open(directory.database()).unwrap();
+        let identity = build_identity();
+        let connectome = build_connectome();
+        let (_, evaluation) = build_candidate(&connectome);
+        let memory = build_memory(identity, evaluation);
+        add_source_evidence(&mut ledger);
+        record_developmental_episode(
+            &mut ledger,
+            &DecisionJournal,
+            memory.identity(),
+            &memory.episodes()[0],
+        )
+        .unwrap();
+        let environmental_series = build_environmental_series();
+        let foreign_snapshot = crate::persist_environmental_series(
+            &mut ledger,
+            "foreign-environment-capture",
+            "another-organism",
+            "linux-shadow-capture-foreign",
+            None,
+            &environmental_series,
+        )
+        .unwrap();
+        let error = persist_organism_state_with_environment(
+            &mut ledger,
+            OrganismStateCapture {
+                capture_id: "capture-reject-foreign-environment",
+                memory: &memory,
+                connectome: &connectome,
+                candidate: None,
+                phenotypes: &build_phenotypes(),
+                parent_manifest_snapshot_id: None,
+            },
+            &foreign_snapshot.snapshot_id,
+        )
+        .unwrap_err();
+        assert!(matches!(
+            error,
+            OrganismStateArchiveError::InvalidEnvironmentalSeriesSnapshot(_)
+        ));
+        assert!(ledger
+            .list_domain_snapshots_page(0, 4)
+            .unwrap()
+            .snapshots
+            .iter()
+            .all(|snapshot| snapshot.domain != "organism"));
         ledger.verify_integrity().unwrap();
     }
 
