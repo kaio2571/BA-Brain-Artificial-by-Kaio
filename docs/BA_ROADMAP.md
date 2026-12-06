@@ -13,6 +13,8 @@ Priorizar fundamentos integrados, observáveis e reversíveis. Cada fase precisa
 
 **Verificação Stage 0:** os cinco workflows pós-merge da `main` atual `f9cd128` (K.BA Runtime, BA Core, Bridge, RAPL collectors e License Policy) concluíram `success`; evidências e links estão no Claims Ledger. O Gate 2 continua **INCONCLUSIVE**, pois não há auditoria independente registrada para o HEAD exato `f9cd128`. Overhead/RSS e nova captura EnvironmentalSeries no Zyphon continuam NOT RUN. Não iniciar a etapa 1 antes do encerramento independente do Gate 2.
 
+**Acompanhamento atual (não merged):** PR #34 tem CI 5/5 aprovada para reconciliação documental; PR #35 tem CI 2/2 aprovada para hardening dos runners Zyphon, incluindo a regressão fail-closed. Ambas permanecem abertas aguardando revisão independente. A evidência está separada por HEAD no [Claims Ledger](BA_CLAIMS_LEDGER.md).
+
 ### Entregas integradas depois da base P3
 
 As PRs #25–#28 adicionaram crash injection limitado ao processo, persistência bounded de EnvironmentalSeries, grant durável antes da execução e DevelopmentProgram com revisão/rollback. PR #29 adicionou o probe sequencial; #30 sincronizou documentos e #31 corrigiu o runner. PR #32 estabeleceu a baseline Stage 0 e PR #33 reconciliou proveniência e evidências. As PRs #32–#33 são documentais; não ampliam o código executável. Todos os incrementos de código citados estão integrados na baseline funcional `b9842715`; evidências e limites por entrega constam em [BA_IMPLEMENTATION_STATUS.md](BA_IMPLEMENTATION_STATUS.md) e [BA_CLAIMS_LEDGER.md](BA_CLAIMS_LEDGER.md).
