@@ -161,33 +161,30 @@ pub fn restore_organism_state(
         .schema_version
         == ORGANISM_MANIFEST_SCHEMA_WITH_ENVIRONMENT
     {
-            let reference = manifest.get("environmental_series").ok_or_else(|| {
-                OrganismStateRestoreError::InvalidManifest(
-                    "v2 manifest is missing environmental_series".to_owned(),
-                )
-            })?;
-            if reference.is_null() {
-                (None, None)
-            } else {
-                let snapshot =
-                    load_environmental_series_reference(ledger, reference, organism_id)?;
-                let series = crate::environmental_archive::restore_environmental_series(
-                    ledger,
-                    &snapshot.snapshot_id,
-                )
-                .map_err(|error| {
-                    OrganismStateRestoreError::EnvironmentalSeries(error.to_string())
-                })?;
-                (Some(snapshot.snapshot_id), Some(series))
-            }
-        } else {
-            if manifest.get("environmental_series").is_some() {
-                return Err(OrganismStateRestoreError::InvalidManifest(
-                    "v1 manifest cannot contain environmental_series".to_owned(),
-                ));
-            }
+        let reference = manifest.get("environmental_series").ok_or_else(|| {
+            OrganismStateRestoreError::InvalidManifest(
+                "v2 manifest is missing environmental_series".to_owned(),
+            )
+        })?;
+        if reference.is_null() {
             (None, None)
-        };
+        } else {
+            let snapshot = load_environmental_series_reference(ledger, reference, organism_id)?;
+            let series = crate::environmental_archive::restore_environmental_series(
+                ledger,
+                &snapshot.snapshot_id,
+            )
+            .map_err(|error| OrganismStateRestoreError::EnvironmentalSeries(error.to_string()))?;
+            (Some(snapshot.snapshot_id), Some(series))
+        }
+    } else {
+        if manifest.get("environmental_series").is_some() {
+            return Err(OrganismStateRestoreError::InvalidManifest(
+                "v1 manifest cannot contain environmental_series".to_owned(),
+            ));
+        }
+        (None, None)
+    };
 
     let identity_snapshot = load_receipt_reference(
         ledger,
