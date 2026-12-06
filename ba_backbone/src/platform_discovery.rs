@@ -565,7 +565,7 @@ mod tests {
                         );
                     }
                 }
-                if address == 1 {
+                if length == ACPI_RSDP_V1_LEN || length == SMBIOS_32_ENTRY_POINT_MIN_LEN {
                     Ok(FirmwareRangeCoverage {
                         physical_start: address,
                         length: u32::try_from(length).unwrap(),
