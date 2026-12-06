@@ -138,3 +138,19 @@ This increment does not:
 The v1 software cycle may be called **integrated in Shadow Mode** only when all fork workflows pass on one exact HEAD, the checkpoint and vertical probes execute, the durable K.BA restart/replanning regression passes on that same HEAD, and an independent reviewer marks the source review PASS.
 
 It must not be called autonomous, physically adaptive, causal, production-ready or market-ready until the later gates above are passed.
+
+
+## 9. Exact-HEAD fork CI — 2026-12-06
+
+Software validation completed successfully on code/test HEAD `0f3dd0eae4629d1c72f917a6717524fd3c674423`.
+
+- Adaptive Cycle v1 on Rust 1.75/stable: passed formatting, Clippy, all BA Core targets, vertical probe, checkpoint capture/verify in separate processes and GPL validation.
+- BA Core Rust 1.75/stable: passed.
+- BA Core ↔ K.BA Bridge Rust 1.75: passed K.BA, BA Core and Bridge formatting/Clippy/tests plus EnvironmentalSeries help-only and runner safety contracts.
+- K.BA Runtime and durable feedback: passed Rust 1.75/stable and Python/SQLite crash recovery; crash suite reported 42 passed.
+- Evidence-driven K.BA post-restart re-planning: passed.
+- RAPL collectors and GPL-only policy: passed.
+
+Run IDs and detailed scope are maintained in [BA_ADAPTIVE_CYCLE_VALIDATION_RECORD_2026-12-06.md](BA_ADAPTIVE_CYCLE_VALIDATION_RECORD_2026-12-06.md).
+
+The PR remains Draft pending independent source review. Consolidated Zyphon validation, causal workload benefit, measured overhead, Guardian/lease rollback and market/product acceptance are not established. This v1 remains caller-owned and Shadow-only; no host actuation is enabled.

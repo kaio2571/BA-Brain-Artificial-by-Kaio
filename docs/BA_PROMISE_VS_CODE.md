@@ -81,3 +81,19 @@ SPDX-License-Identifier: GPL-3.0-only
 | AdaptiveRemediation Shadow | **Only-in-another-branch** | `adaptive_remediation.rs` + Linux cgroup evidence modules | Sem atuador; owner/delegation são caller declarations |
 | Primeiro ciclo vertical BA Core | **Only-in-another-branch** | `adaptive_vertical_cycle_probe.rs` | Fixture sintética e `action_applied=false` |
 | Durable K.BA feedback/replanning | **Only-in-another-branch** | PR #41 incorporada na branch consolidada | Regressão sintética; feedback Shadow não é automaticamente ingerido |
+
+
+## Adaptive Cycle v1 — consolidated candidate
+
+| Capability | Code state | Evidence | Acceptance boundary |
+|---|---|---|---|
+| Phase 5.3 provider temporal evidence → Allostasis | Present and reused in fork | Existing fork sources plus PR #42 BA Core tests | No new clock/controller was introduced |
+| Phase 5.4 AdaptiveCheckpoint | Implemented in PR #42 branch | Rust 1.75/stable tests and separate-process probe | Checksum is corruption detection, not authenticity; no power-loss claim |
+| Phase 5.5 AdaptiveRemediation | Implemented in PR #42 branch | Shadow engine and cgroup evidence tests | `action_applied=false`; no host actuator |
+| First BA vertical cycle | Executed in PR #42 branch | Deterministic vertical probe on Rust 1.75/stable | Synthetic fixtures; no causal benefit claim |
+| K.BA durable feedback and restart/re-planning | Implemented in PR #42 branch | 42 crash/memory tests and post-restart re-planning workflow | Synthetic task feedback; exact-once distributed semantics not claimed |
+| Independent source review | Not completed | No reviewer approval on PR #42 | Required before promotion |
+| Zyphon validation of consolidated HEAD | Not executed | No exact-HEAD physical run | Required before claims of live physical adaptation |
+| Production / market readiness | Not established | No operational/customer acceptance campaign | Do not infer from CI |
+
+Full run IDs, exact SHA and limits: [BA_ADAPTIVE_CYCLE_VALIDATION_RECORD_2026-12-06.md](BA_ADAPTIVE_CYCLE_VALIDATION_RECORD_2026-12-06.md).

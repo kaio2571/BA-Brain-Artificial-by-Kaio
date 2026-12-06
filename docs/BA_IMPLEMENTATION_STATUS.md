@@ -218,3 +218,12 @@ Não iniciar a etapa seguinte se a condição de saída da etapa atual falhar.
 **Validação:** workflow `.github/workflows/ba-adaptive-cycle.yml` executa Rust 1.75.0 e stable, Clippy, todos os testes, o probe vertical e checkpoint capture/verify em processos separados. Os workflows K.BA executam crash recovery e feedback → SQLite → restart → replanning. Só os resultados no mesmo HEAD final contam como aceitação.
 
 **Não provado:** benefício causal em workload real, atuação física, Guardian/leases/rollback, power-loss durability, overhead sustentado ou prontidão comercial.
+
+
+## Exact-HEAD software validation — Adaptive Cycle v1
+
+The consolidated candidate in [PR #42](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/42) passed its complete fork CI on code/test HEAD `0f3dd0eae4629d1c72f917a6717524fd3c674423`. This includes BA Core Rust 1.75/stable, the vertical and checkpoint probes, K.BA crash recovery (42 Python tests), post-restart re-planning, Bridge, RAPL collector tests and GPL policy.
+
+Detailed workflow/run provenance and limits: [BA_ADAPTIVE_CYCLE_VALIDATION_RECORD_2026-12-06.md](BA_ADAPTIVE_CYCLE_VALIDATION_RECORD_2026-12-06.md).
+
+**State remains:** Draft / not merged. Independent review pending. Physical validation of this consolidated HEAD on Zyphon, causal workload benefit and runtime overhead campaigns remain NOT RUN. Software CI does not establish market readiness or authorize host actuation.

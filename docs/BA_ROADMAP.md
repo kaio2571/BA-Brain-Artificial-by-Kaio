@@ -428,3 +428,12 @@ A integração é completa em **Shadow Mode** e em persistência/replanejamento 
 - Depois expandir CPU/I/O e, mais tarde, térmico/energia/GPU.
 
 Não abrir nova vertical enquanto a revisão/CI deste incremento e o contrato de ponte acima permanecerem pendentes.
+
+
+## Adaptive Cycle v1 — exact-HEAD software evidence
+
+Fork PR #42 passed all applicable workflows on code/test HEAD `0f3dd0eae4629d1c72f917a6717524fd3c674423`: BA Core Rust 1.75/stable, deterministic vertical cycle, checkpoint cross-process capture/restore, K.BA durable feedback/crash recovery, restart/re-planning, Bridge, RAPL tests and GPL policy.
+
+Evidence register: [BA_ADAPTIVE_CYCLE_VALIDATION_RECORD_2026-12-06.md](BA_ADAPTIVE_CYCLE_VALIDATION_RECORD_2026-12-06.md).
+
+**Remaining acceptance gates:** independent source review; repeated read-only live-provider validation on Zyphon with a finite delegated cgroup and real workload instrumentation; measured overhead; explicit BA Core outcome → K.BA evidence-backed feedback contract. Phase 5.6 Guardian/journal/leases and Phase 5.7 limited actuation remain future phases. The v1 candidate remains Shadow-only and unmerged.

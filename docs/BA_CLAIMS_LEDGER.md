@@ -162,3 +162,18 @@ Cada novo commit que introduza capacidade ou evidência deve acrescentar uma lin
 | Feedback K.BA sobrevive a crash/restart e muda o próximo plano | `kba_bridge/client.py`, `memory.py` e testes | PR #41, 42 testes crash/memory e regressão feedback→restart→replan no HEAD #41 | **PR candidate**; nova rodada no HEAD unificado necessária |
 | Decisão Shadow alimenta feedback K.BA apenas após resultado validado | Ainda sem adapter | Contrato de eventos ainda não implementado | **NOT IMPLEMENTED**; não tratar Shadow eligibility como resultado |
 | Closed-loop físico no host | Guardian/leases/Actuation Helper/Phase 5.7 | Sem teste físico de atuação neste incremento | **NOT RUN / NOT AUTHORIZED** |
+
+
+## Adaptive Cycle v1 — software acceptance record
+
+| Claim | Exact evidence | State | Limitation |
+|---|---|---|---|
+| BA Core vertical cycle compiles and executes on Rust 1.75/stable | PR #42 code/test HEAD `0f3dd0eae4629d1c72f917a6717524fd3c674423`; workflow 47705494612 and 47705499519 | **PASS — software** | Deterministic synthetic fixture; candidate remains Shadow |
+| Adaptive checkpoint capture/restore works across processes | Same HEAD; workflow 47705494612 / 47705499519 | **PASS — software/process integration** | No power-loss/kernel/storage-controller claim |
+| Checkpoint persistence fault, process interruption and concurrency tests pass | Same HEAD; BA Core workflows 47705499409 and adaptive workflow | **PASS — software** | Last successful rename wins; no logical cross-process version arbitration |
+| K.BA durable feedback/crash recovery passes | Same HEAD; workflow 47705499459; 42 Python tests | **PASS — software/process integration** | Local durable intent + at-least-once dispatch + idempotent application; not distributed exactly-once |
+| Feedback persists and changes next plan after restart | Same HEAD; workflow 47705499444 | **PASS — synthetic re-planning regression** | Does not prove real-world adaptive benefit |
+| BA Core ↔ K.BA Bridge and host safety contracts pass | Same HEAD; workflow 47705499376 | **PASS — software** | No actuation enabled |
+| Independent source review | No reviewer submission on PR #42 | **PENDING** | Must be assessed independently of implementation author |
+| Consolidated physical Zyphon validation | No run on exact consolidated HEAD | **NOT RUN** | Prior upstream host evidence is not fork evidence |
+| Causal workload benefit / market readiness | No real-workload campaign or product acceptance | **NOT RUN** | No claim made |
