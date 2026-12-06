@@ -3,9 +3,10 @@
 Copyright (C) 2026 K410Sh4  
 SPDX-License-Identifier: GPL-3.0-only
 
-**Snapshot de código usado nesta auditoria:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`  
+**Snapshot funcional de código:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`  
+**Snapshot Stage 0 de documentação/workflows e CI:** `161309009e5f8eadf59c457859d83933ec80b75a`  
 **Branch:** `main`  
-**Data de verificação:** 2026-12-03
+**Data desta reconciliação:** 2026-12-06
 
 Este registro vincula cada afirmação técnica a um SHA e a evidência localizada. Não transfere evidência física de um SHA para outro.
 
@@ -23,6 +24,20 @@ Este registro vincula cada afirmação técnica a um SHA e a evidência localiza
 | Overhead governado p99 ≤ 10 ms, ≥ 200 chamadas | `b9842715c928a8afc50cb4e0cd18a0c7e7fc1` | Nenhum benchmark governado/ungoverned disponível para este SHA | **NOT RUN** |
 | RSS drift ≤ 5% após 1.000 chamadas | `b9842715c928a8afc50cb4e0cd18a0c7e7fc1` | Nenhum ensaio de 1.000 chamadas disponível | **NOT RUN** |
 | Auditoria independente Gate 2 concluída | `b9842715c928a8afc50cb4e0cd18a0c7e7fc1` | Nenhum relatório de auditor separado anexado | **NOT RUN** |
+
+## Evidência Stage 0 — commit `161309009e5f8eadf59c457859d83933ec80b75a`
+
+| Alegação | SHA | Evidência | Resultado / limite |
+|---|---|---|---|
+| K.BA Runtime (Python, Rust 1.75 e stable) passou | `161309009e5f8eadf59c457859d83933ec80b75a` | [Run 47130055901](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47130055901) | PASS; todos os jobs do workflow passaram |
+| BA Core (Rust stable e 1.75) passou | `161309009e5f8eadf59c457859d83933ec80b75a` | [Run 47130053624](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47130053624) | PASS; fmt, Clippy e testes nos dois toolchains |
+| BA Core ↔ K.BA Resource Bridge passou | `161309009e5f8eadf59c457859d83933ec80b75a` | [Run 47130053584](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47130053584) | PASS; inclui `--help` sem coleta física e safety contracts |
+| Coletores RAPL Python passaram | `161309009e5f8eadf59c457859d83933ec80b75a` | [Run 47130053717](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47130053717) | PASS; testes unitários do coletor, não atribuição energética exclusiva da BA |
+| GPL-3.0-only License Policy passou | `161309009e5f8eadf59c457859d83933ec80b75a` | [Run 47130053813](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47130053813) | PASS |
+| Gate 1 / CI Stage 0 está verde | `161309009e5f8eadf59c457859d83933ec80b75a` | Os cinco runs acima | PASS para os workflows listados |
+| Gate 2 independente foi aprovado após as correções | `161309009e5f8eadf59c457859d83933ec80b75a` | Nenhuma revisão independente ou review thread registrada para o HEAD corrigido | **INCONCLUSIVE / NOT RUN**; as correções estão no commit, mas a verificação independente não foi demonstrada |
+| Probe EnvironmentalSeries executou fisicamente no Zyphon | `161309009e5f8eadf59c457859d83933ec80b75a` | O run Bridge executou somente `--help` sem coleta | **NOT RUN** |
+| Adapter Ollama, overhead p99 e RSS drift passaram | `161309009e5f8eadf59c457859d83933ec80b75a` | Sem evidências e sem adapter Ollama integrado no snapshot | **NOT RUN** |
 
 ## Evidência histórica que não pode ser transferida
 
