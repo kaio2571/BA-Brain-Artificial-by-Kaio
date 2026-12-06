@@ -397,7 +397,7 @@ mod tests {
         assert_eq!(inventory.features, X86ProcessorFeatures::default());
     }
 
-    fn config_entry(guid: uefi::data_types::Guid, address_is_non_null: bool) -> ConfigTableEntry {
+    fn config_entry(guid: uefi::Guid, address_is_non_null: bool) -> ConfigTableEntry {
         let address = if address_is_non_null {
             core::ptr::NonNull::<u8>::dangling().as_ptr().cast()
         } else {
