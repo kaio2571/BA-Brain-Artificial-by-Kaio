@@ -402,3 +402,29 @@ A PR #41 (`feature/kba-durable-feedback-ledger-v0.1`) porta seletivamente upstre
 6. CI e revisão são ligados ao HEAD exato; resultados upstream não substituem a CI do fork.
 
 **Estado:** Draft, não merged. Esta fatia não fecha o ciclo adaptativo completo. A próxima integração, depois de revisão e aceitação, será ligar feedback comprovado de uma execução governada ao mesmo fluxo de avaliação/estratégia do BA Core, mantendo Shadow Mode e baseline congelada.
+
+ 
+## Ciclo adaptativo v1 — consolidação antes de novas verticais
+
+Branch de integração: `integration/ba-adaptive-cycle-v1` (baseada na PR #41). Esta fatia combina a cadeia Phase 5.4 → 5.5 → primeiro vertical probe com a persistência K.BA, preservando os limites Shadow.
+
+### Critérios de saída do ciclo v1
+1. Temporal/provider evidence e budgets qualificados alimentam o mesmo ciclo alostático; o gate cgroup permanece separado e fail-closed.
+2. Allostasis, Homeostasis e phenotype/plasticity do World são persistidos/restaurados atomicamente, sem restaurar relógios ou ambiente antigo.
+3. Falhas antes do rename preservam o checkpoint anterior; falha pós-rename informa `CommittedButDurabilityUnconfirmed`; child-process e concorrência observam apenas snapshots completos.
+4. Engine Shadow produz candidatos tipados apenas para perfis declarados e se abstém para Unknown/stale/mismatch; `action_applied=false`.
+5. K.BA mantém intenção de feedback durável, replay idempotente condicionado a versão/fingerprint e replanejamento após restart.
+6. CI Rust 1.75/stable, crash/restart e license passam no mesmo HEAD e o diff recebe revisão independente.
+
+### Limites do ciclo v1
+A integração é completa em **Shadow Mode** e em persistência/replanejamento K.BA, não em atuação autônoma. A decisão Shadow ainda não é conectada automaticamente ao ledger K.BA: é necessário um contrato explícito de evento/validação para evitar registrar proposta como sucesso. Não existe Guardian/Actuation Helper, lease de intervenção, rollback externo ou escrita em cgroup.
+
+### Próximas dependências — sem saltar gates
+- Especificar e testar o adapter BA Core Decision → evidence-backed K.BA feedback, com distinção entre proposal, execution receipt e independently validated outcome.
+- Fechar Phase 5.6: Guardian separado, journal durável de intervenção, leases BOOTTIME-qualified e compare-before-restore.
+- Repetir provider/Shadow probes no Zyphon com cgroup delegado finito e instrumentação real do workload, em modo read-only.
+- Medir overhead CPU/RSS/I/O/wakeups e comportamento sustentado.
+- Somente após esses gates, especificar Phase 5.7: um único controller file allowlisted (memory.high) em cgroup descartável, com rollback independente validado.
+- Depois expandir CPU/I/O e, mais tarde, térmico/energia/GPU.
+
+Não abrir nova vertical enquanto a revisão/CI deste incremento e o contrato de ponte acima permanecerem pendentes.
