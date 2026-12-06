@@ -169,6 +169,9 @@ pub fn parse_acpi_rsdp(bytes: &[u8]) -> Result<AcpiRsdpInfo, FirmwareTableError>
             if length_usize > bytes.len() {
                 return Err(FirmwareTableError::Truncated);
             }
+            if bytes[33..36].iter().any(|byte| *byte != 0) {
+                return Err(FirmwareTableError::InvalidReservedField);
+            }
             if !checksum_is_zero(&bytes[..length_usize]) {
                 return Err(FirmwareTableError::InvalidChecksum);
             }
@@ -415,7 +418,16 @@ pub fn validate_smbios_table(
     if limit == 0 || limit > MAX_SMBIOS_TABLE_BYTES {
         return Err(FirmwareTableError::LengthLimitExceeded);
     }
-    if bytes.len() < limit {
+    let scan_limit = match entry_point.kind {
+        SmbiosEntryPointKind::V2_32Bit => {
+            if bytes.len() < limit {
+                return Err(FirmwareTableError::Truncated);
+            }
+            limit
+        }
+        SmbiosEntryPointKind::V3_64Bit => bytes.len().min(limit),
+    };
+    if scan_limit == 0 {
         return Err(FirmwareTableError::Truncated);
     }
 
@@ -424,8 +436,8 @@ pub fn validate_smbios_table(
     let mut cursor = 0_usize;
     let mut maximum_structure_bytes = 0_usize;
 
-    while cursor < limit {
-        if limit - cursor < 4 {
+    while cursor < scan_limit {
+        if scan_limit - cursor < 4 {
             return Err(FirmwareTableError::Truncated);
         }
         if structure_count >= MAX_SMBIOS_STRUCTURES {
@@ -443,7 +455,7 @@ pub fn validate_smbios_table(
         let formatted_end = cursor
             .checked_add(formatted_length)
             .ok_or(FirmwareTableError::InvalidLength)?;
-        if formatted_end > limit {
+        if formatted_end > scan_limit {
             return Err(FirmwareTableError::Truncated);
         }
 
@@ -455,7 +467,7 @@ pub fn validate_smbios_table(
 
         let mut string_end = formatted_end;
         let mut terminator_found = false;
-        while string_end.checked_add(1).is_some_and(|end| end < limit) {
+        while string_end.checked_add(1).is_some_and(|end| end < scan_limit) {
             if bytes[string_end] == 0 && bytes[string_end + 1] == 0 {
                 string_end += 2;
                 terminator_found = true;
@@ -468,7 +480,11 @@ pub fn validate_smbios_table(
         }
 
         let structure_bytes = string_end - cursor;
-        if structure_bytes > MAX_SMBIOS_STRUCTURE_BYTES {
+        if structure_bytes > MAX_SMBIOS_STRUCTURE_BYTES
+            || entry_point
+                .maximum_structure_size
+                .is_some_and(|maximum| structure_bytes > usize::from(maximum))
+        {
             return Err(FirmwareTableError::StructureTooLarge);
         }
         maximum_structure_bytes = maximum_structure_bytes.max(structure_bytes);
@@ -532,8 +548,8 @@ mod tests {
         bytes[16..20].copy_from_slice(&0x1234_5000_u32.to_le_bytes());
         bytes[20..24].copy_from_slice(&(ACPI_RSDP_V2_MIN_LEN as u32).to_le_bytes());
         bytes[24..32].copy_from_slice(&0x0000_0001_2345_6000_u64.to_le_bytes());
-        set_checksum(&mut bytes, 32, 0..ACPI_RSDP_V2_MIN_LEN);
         set_checksum(&mut bytes, 8, 0..20);
+        set_checksum(&mut bytes, 32, 0..ACPI_RSDP_V2_MIN_LEN);
         bytes
     }
 
@@ -762,14 +778,13 @@ mod tests {
             Err(FirmwareTableError::MissingStringTerminator)
         );
 
-        let mut no_end = vec![0_u8, 4, 0, 1, 0, 0];
+        let no_end = vec![0_u8, 4, 0, 1, 0, 0];
         let no_end_eps = parse_smbios_entry_point(&make_smbios_v2_entry(6, 1))
             .expect("valid EPS");
         assert_eq!(
             validate_smbios_table(&no_end, &no_end_eps),
             Err(FirmwareTableError::MissingEndOfTable)
         );
-        no_end[0] = 1;
     }
 
     #[test]
