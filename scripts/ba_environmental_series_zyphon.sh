@@ -90,7 +90,7 @@ main() {
         }
         cleanup_worktree() {
             if [[ -n "$WORKTREE" && -d "$WORKTREE" ]]; then
-                git -C "$ROOT" worktree remove --force "$WORKTREE" >/dev/null 2>&1 || true
+                git -C "$ROOT" -c core.hooksPath=/dev/null worktree remove --force "$WORKTREE" >/dev/null 2>&1 || true
             fi
             if [[ -n "$WORK_PARENT" && -d "$WORK_PARENT" ]]; then
                 rm -rf -- "$WORK_PARENT"
@@ -123,7 +123,7 @@ main() {
         esac
 
         echo "=== FETCH AND PIN ORIGIN/MAIN ==="
-        run_required "fetch" git -C "$ROOT" fetch --no-tags "$REMOTE_URL" refs/heads/main:refs/remotes/origin/main || exit $?
+        run_required "fetch" git -C "$ROOT" -c core.hooksPath=/dev/null fetch --no-tags "$REMOTE_URL" refs/heads/main:refs/remotes/origin/main || exit $?
         if SHA="$(git -C "$ROOT" rev-parse refs/remotes/origin/main)"; then
             :
         else
@@ -136,7 +136,7 @@ main() {
         run_required "revision" git -C "$ROOT" cat-file -e "$SHA:scripts/ba_environmental_series_zyphon.sh" || exit $?
 
         echo "=== CREATE ISOLATED DETACHED WORKTREE ==="
-        run_required "worktree" git -C "$ROOT" worktree add --detach "$WORKTREE" "$SHA" || exit $?
+        run_required "worktree" git -C "$ROOT" -c core.hooksPath=/dev/null worktree add --detach "$WORKTREE" "$SHA" || exit $?
         run_required "worktree" cd "$WORKTREE" || exit $?
 
         export CARGO_TARGET_DIR="$HOME/.cache/ba-environmental-series-target"
