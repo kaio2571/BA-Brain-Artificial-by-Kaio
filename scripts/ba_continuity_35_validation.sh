@@ -24,7 +24,7 @@ DEVELOPMENTAL_EXAMPLE="developmental_validation_probe"
 
 STAMP="$(date +%Y%m%d-%H%M%S)"
 DOWNLOADS="$HOME/Downloads"
-LOG="$DOWNLOADS/ba-continuity-35-zyphon-$STAMP.log"
+LOG=""
 STATE_DIR="$HOME/.local/state/ba"
 WORKTREE=""
 TMP_OUTPUT=""
@@ -38,7 +38,9 @@ fail() {
     if [[ "$#" -ge 3 ]]; then status="$3"; fi
     printf 'ERROR [BA-CONTINUITY/%s]: %s\nRESULT: FAIL\nLOG: %s\n' \
         "$stage" "$message" "$LOG" >&3
-    printf 'ERROR [BA-CONTINUITY/%s]: %s\n' "$stage" "$message" >>"$LOG"
+    if [[ -n "$LOG" ]]; then
+        printf 'ERROR [BA-CONTINUITY/%s]: %s\n' "$stage" "$message" >>"$LOG"
+    fi
     exit "$status"
 }
 
@@ -47,10 +49,10 @@ cleanup() {
     if [[ -n "$TMP_OUTPUT" && -d "$TMP_OUTPUT" ]]; then
         rm -rf -- "$TMP_OUTPUT"
     fi
-    if [[ -n "$WORKTREE" && -d "$WORKTREE" && -n "$ROOT" ]]; then
-        git -C "$ROOT" worktree remove --force "$WORKTREE" >>"$LOG" 2>&1 || true
+    if [[ -n "$WORKTREE" && -d "$WORKTREE" && -n "$ROOT" && -n "$LOG" ]]; then
+        git -C "$ROOT" -c core.hooksPath=/dev/null worktree remove --force "$WORKTREE" >>"$LOG" 2>&1 || true
     fi
-    if [[ -n "$JOURNAL" && -d "$JOURNAL" ]]; then
+    if [[ -n "$JOURNAL" && -d "$JOURNAL" && -n "$LOG" ]]; then
         printf 'journal_preserved=%s\n' "$JOURNAL" >>"$LOG"
     fi
     if [[ "$rc" -ne 0 ]]; then
@@ -58,16 +60,16 @@ cleanup() {
     fi
 }
 trap cleanup EXIT
+exec 3>&1
 
 mkdir -p "$DOWNLOADS" "$STATE_DIR" || {
-    printf 'Não foi possível preparar Downloads/estado BA.\n' >&2
+    printf 'ERROR [BA-CONTINUITY/logging]: não foi possível preparar Downloads/estado BA.\n' >&2
     exit 2
 }
-: >"$LOG" || {
-    printf 'Não foi possível criar %s\n' "$LOG" >&2
+LOG="$(mktemp "$DOWNLOADS/ba-continuity-35-zyphon-$STAMP.XXXXXX.log")" || {
+    printf 'ERROR [BA-CONTINUITY/logging]: não foi possível criar log exclusivo em Downloads.\n' >&2
     exit 2
 }
-exec 3>&1
 exec >>"$LOG" 2>&1
 
 printf '%s\n' '=== BA CONTINUITY 35% — ZYPHON VALIDATION ==='
@@ -91,10 +93,14 @@ cd "$ROOT" || fail "repository" "Não foi possível acessar $ROOT."
 REMOTE_URL="$(git remote get-url "$REMOTE" 2>/dev/null)" ||
     fail "remote" "Remote '$REMOTE' não configurado."
 case "$REMOTE_URL" in
-    *kaio2571/BA-Brain-Artificial-by-Kaio*) ;;
-    *) fail "remote" "Remote inesperado: $REMOTE_URL" 2 ;;
+    "https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio"|"https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio.git"|"git@github.com:kaio2571/BA-Brain-Artificial-by-Kaio"|"git@github.com:kaio2571/BA-Brain-Artificial-by-Kaio.git"|"ssh://git@github.com/kaio2571/BA-Brain-Artificial-by-Kaio"|"ssh://git@github.com/kaio2571/BA-Brain-Artificial-by-Kaio.git")
+        printf 'repository=%s\nremote_identity=verified\n' "$ROOT"
+        ;;
+    *)
+        # Do not print remote URLs: they may contain embedded credentials.
+        fail "remote" "Remote '$REMOTE' não corresponde ao repositório canônico autorizado." 2
+        ;;
 esac
-printf 'repository=%s\nremote=%s\n' "$ROOT" "$REMOTE_URL"
 
 printf '\n=== READ-ONLY CGROUP PREFLIGHT ===\n'
 [[ -r /sys/fs/cgroup/cgroup.controllers ]] ||
@@ -110,7 +116,7 @@ printf 'current_cgroup=%s\n' "$(awk -F: '$1 == "0" && $2 == "" {print $3; exit}'
 printf 'boot_id=%s\n' "$(cat /proc/sys/kernel/random/boot_id)"
 
 printf '\n=== FETCH AND PIN MAIN ===\n'
-git fetch --no-tags "$REMOTE" "+refs/heads/$BRANCH:refs/remotes/$REMOTE/$BRANCH" ||
+git -c core.hooksPath=/dev/null fetch --no-tags "$REMOTE_URL" "+refs/heads/$BRANCH:refs/remotes/$REMOTE/$BRANCH" ||
     fail "git-fetch" "Não foi possível buscar $REMOTE/$BRANCH." 2
 REMOTE_MAIN="$(git rev-parse "refs/remotes/$REMOTE/$BRANCH^{commit}")" ||
     fail "git-ref" "Não foi possível resolver origin/main."
@@ -131,7 +137,7 @@ printf 'ledger_reconciliation_lease_journal_merge=verified\n'
 WORKTREE="/tmp/ba-continuity-35-$STAMP"
 [[ ! -e "$WORKTREE" ]] ||
     fail "worktree" "Caminho temporário já existe: $WORKTREE" 2
-git worktree add --detach "$WORKTREE" "$REMOTE_MAIN" ||
+git -c core.hooksPath=/dev/null worktree add --detach "$WORKTREE" "$REMOTE_MAIN" ||
     fail "worktree" "Não foi possível preparar worktree isolada." 2
 [[ "$(git -C "$WORKTREE" rev-parse HEAD)" == "$REMOTE_MAIN" ]] ||
     fail "worktree" "SHA da worktree não corresponde a origin/main."

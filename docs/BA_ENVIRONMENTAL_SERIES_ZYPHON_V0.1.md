@@ -54,12 +54,12 @@ bash scripts/ba_environmental_series_zyphon.sh 6 250 3000 64
 
 | Parâmetro | Padrão | Significado |
 |---|---:|---|
-| Amostras | 6 | Número de coletas físicas sequenciais |
-| Intervalo | 250 ms | Espera entre snapshots |
-| Frescor | 3000 ms | Janela máxima explícita por provider/métrica |
-| Histórico por stream | 64 | Capacidade bounded do stream |
+| Amostras | 6 | Número de coletas físicas sequenciais; permitido de 2 a 128 |
+| Intervalo | 250 ms | Espera entre snapshots; permitido de 1 a 60000 ms |
+| Frescor | 3000 ms | Janela máxima explícita por provider/métrica; permitido de 1 a 300000 ms |
+| Histórico por stream | 64 | Capacidade bounded do stream; permitido de 2 a 4096 |
 
-O runner busca `origin/main`, fixa o SHA, cria um worktree detached e executa os testes das três crates antes do probe. O diretório Archive/Journal é criado sob `~/.local/state/ba` em modo 0700 e é preservado para auditoria. O log vai para `~/Downloads/ba-environmental-series-zyphon-*.log`.
+O runner valida os parâmetros antes de qualquer fetch ou compilação e limita a soma nominal das esperas entre amostras a 600000 ms; o tempo total de parede pode ser maior por causa da coleta dos providers, testes e compilação, pois esse limite não é um timeout global. Exige `origin` apontando exatamente para o repositório canônico (HTTPS ou SSH). URLs diferentes são rejeitadas sem imprimir o valor do remote, evitando vazamento caso contenha credenciais. Busca `main` pela URL já validada, fixa o SHA e cria um worktree detached. As operações Git de fetch, criação e remoção do worktree desativam hooks locais (`core.hooksPath=/dev/null`), impedindo que `post-fetch` ou `post-checkout` do clone executem comandos no host durante a validação. Em seguida executa os testes das três crates antes do probe. O diretório Archive/Journal é criado sob `~/.local/state/ba` em modo 0700 e é preservado para auditoria. O log vai para `~/Downloads/ba-environmental-series-zyphon-*.log`. Cada operação crítica (fetch, validação da revisão, worktree, três suítes Cargo e probe) propaga explicitamente o status não zero e interrompe a sequência; `RESULT: PASS` só é escrito após todas as etapas concluírem com sucesso. O runner também confere que o novo diretório Journal permaneça em modo `0700`.
 
 A validação deve retornar `RESULT: PASS` e, no probe, apresentar:
 

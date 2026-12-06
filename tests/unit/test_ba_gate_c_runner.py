@@ -1,7 +1,9 @@
 # Copyright (C) 2026 K410Sh4
 # SPDX-License-Identifier: GPL-3.0-only
 
+import os
 import re
+import stat
 import subprocess
 import sys
 import tempfile
@@ -98,6 +100,138 @@ class GateCProbeContractTests(unittest.TestCase):
         ):
             source = (ROOT / relative_path).read_text(encoding="utf-8")
             self.assertNotRegex(source, r"(?m)^\s*exit(?:\s|$)", relative_path)
+
+    def test_gate_c_preflight_creates_private_unique_logs(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            home = root / "home"
+            home.mkdir()
+            fake_python = root / "fake-python"
+            fake_python.write_text(
+                "#!/usr/bin/env bash\n"
+                'printf "SUMMARY: GATE C TEST %s\n" "${BA_TEST_RUN_ID}"\n',
+                encoding="utf-8",
+            )
+            fake_python.chmod(0o755)
+
+            environment = os.environ.copy()
+            environment["HOME"] = str(home)
+            environment["BA_PYTHON"] = str(fake_python)
+            environment.pop("SUDO_USER", None)
+
+            log_paths = []
+            for run_id in ("first", "second"):
+                environment["BA_TEST_RUN_ID"] = run_id
+                result = subprocess.run(
+                    ["bash", "scripts/ba_gate_c_runner.sh", "--preflight"],
+                    cwd=ROOT,
+                    env=environment,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("RESULT: PASS", result.stdout)
+                match = re.search(r"^LOG: (.+)$", result.stdout, re.MULTILINE)
+                self.assertIsNotNone(match, result.stdout)
+                log_path = Path(match.group(1).strip())
+                self.assertTrue(log_path.is_file())
+                self.assertEqual(stat.S_IMODE(log_path.stat().st_mode), 0o600)
+                self.assertIn(
+                    f"SUMMARY: GATE C TEST {run_id}",
+                    log_path.read_text(encoding="utf-8"),
+                )
+                log_paths.append(log_path)
+
+            self.assertNotEqual(
+                log_paths[0],
+                log_paths[1],
+                "consecutive Gate C runs overwrote or reused the same log",
+            )
+
+    def test_validation_suite_failure_logs_are_private_and_unique(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            home = root / "home"
+            bin_directory = root / "bin"
+            home.mkdir()
+            bin_directory.mkdir()
+
+            fake_python = bin_directory / "python"
+            fake_python.write_text(
+                "#!/usr/bin/env bash\n"
+                "exit 0\n",
+                encoding="utf-8",
+            )
+            fake_python.chmod(0o755)
+
+            fake_rustup = bin_directory / "rustup"
+            fake_rustup.write_text(
+                "#!/usr/bin/env bash\n"
+                'printf "TEST_RUSTUP_FAIL %s\n" "${BA_TEST_RUN_ID}" >&2\n'
+                "exit 23\n",
+                encoding="utf-8",
+            )
+            fake_rustup.chmod(0o755)
+
+            environment = os.environ.copy()
+            environment["HOME"] = str(home)
+            environment["BA_PYTHON"] = str(fake_python)
+            environment["PATH"] = (
+                str(bin_directory) + os.pathsep + environment.get("PATH", "")
+            )
+            environment.pop("SUDO_USER", None)
+
+            log_paths = []
+            for run_id in ("first", "second"):
+                environment["BA_TEST_RUN_ID"] = run_id
+                result = subprocess.run(
+                    ["bash", "scripts/ba_validation_suite.sh", "--software-only"],
+                    cwd=ROOT,
+                    env=environment,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                output = result.stdout + result.stderr
+                self.assertEqual(result.returncode, 23, output)
+                match = re.search(r"(?m)^log: (.+)$", output)
+                self.assertIsNotNone(match, output)
+                log_path = Path(match.group(1).strip())
+                self.assertTrue(log_path.is_file(), output)
+                self.assertEqual(stat.S_IMODE(log_path.stat().st_mode), 0o600)
+                self.assertIn(
+                    f"TEST_RUSTUP_FAIL {run_id}",
+                    log_path.read_text(encoding="utf-8"),
+                )
+                log_paths.append(log_path)
+
+            self.assertNotEqual(
+                log_paths[0],
+                log_paths[1],
+                "consecutive validation suite runs reused the same log",
+            )
+
+    def test_validation_entrypoints_declare_private_unique_logging(self):
+        gate_runner = (ROOT / "scripts" / "ba_gate_c_runner.sh").read_text(
+            encoding="utf-8"
+        )
+        suite_runner = (ROOT / "scripts" / "ba_validation_suite.sh").read_text(
+            encoding="utf-8"
+        )
+        for name, source in (
+            ("Gate C", gate_runner),
+            ("validation suite", suite_runner),
+        ):
+            with self.subTest(runner=name):
+                self.assertRegex(source, r"(?m)^\s*umask 077\s*$")
+                self.assertIn("mktemp", source)
+                self.assertNotIn("touch \"$log_file\"", source)
+        self.assertIn('unit="ba-gate-c-$timestamp-$log_id.scope"', gate_runner)
+        self.assertIn(
+            'log_file="$(mktemp "$download_dir/ba-validation-suite-$timestamp.XXXXXX.log")"',
+            suite_runner,
+        )
 
     def test_python_cli_does_not_call_sys_exit_or_system_exit(self):
         source = (ROOT / "scripts/ba_gate_c_memory_probe.py").read_text(encoding="utf-8")

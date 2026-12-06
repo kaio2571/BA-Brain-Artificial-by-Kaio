@@ -2,6 +2,7 @@
 # Copyright (C) 2026 K410Sh4
 # SPDX-License-Identifier: GPL-3.0-only
 set -uo pipefail
+umask 077
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 repo_root="$(cd -- "$script_dir/.." && pwd -P)"
@@ -145,14 +146,25 @@ main() {
         fi
     fi
     local download_dir="$download_home/Downloads"
-    if ! mkdir -p "$download_dir"; then
+    if [[ -n "${SUDO_USER:-}" && "$EUID" -eq 0 ]]; then
+        if [[ ! -d "$download_dir" ]]; then
+            if ! mkdir -p "$download_dir" || ! chown "$SUDO_USER" "$download_dir"; then
+                report_error "logging" "Não foi possível preparar Downloads para o usuário $SUDO_USER."
+                return 2
+            fi
+        fi
+    elif ! mkdir -p "$download_dir"; then
         report_error "logging" "Não foi possível preparar a pasta $download_dir."
         return 2
     fi
     timestamp="$(date +%Y%m%d-%H%M%S)"
-    log_file="$download_dir/ba-validation-suite-$timestamp.log"
-    if ! touch "$log_file"; then
-        report_error "logging" "Não foi possível criar o log $log_file."
+    log_file="$(mktemp "$download_dir/ba-validation-suite-$timestamp.XXXXXX.log")" || {
+        report_error "logging" "Não foi possível criar um log privado e exclusivo em Downloads."
+        return 2
+    }
+    if [[ -n "${SUDO_USER:-}" && "$EUID" -eq 0 ]] && ! chown "$SUDO_USER" "$log_file"; then
+        rm -f -- "$log_file"
+        report_error "logging" "Não foi possível atribuir o log ao usuário $SUDO_USER."
         return 2
     fi
     if ! exec > >(tee -a "$log_file") 2>&1; then
