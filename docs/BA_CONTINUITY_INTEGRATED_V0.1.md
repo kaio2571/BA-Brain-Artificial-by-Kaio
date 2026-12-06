@@ -33,7 +33,7 @@ As amostras são aceitas somente quando a evidência é Fresh, a sequência é Q
 
 A reconciliação é read-only e não classifica como Consistent quando a integridade global ou a leitura não foi comprovada. O LeaseLifecycleJournal registra grant/renew/release/cancel/expire e, após restart, classifica leases sem evento terminal como InterruptedAfterRestart. Não recria reservas, não reconstrói handles e não repete operações.
 
-A integração do journal no caminho real de admissão ainda precisa ser feita: registrar LeaseGranted antes da ação e falhar fechado se o append não for confirmado.
+**Nota temporal — estado logo após a PR #20:** naquele snapshot, a integração do journal no admission path ainda estava pendente. A PR #27 integrou posteriormente `LeaseGranted` ao caminho governado: o runtime adquire o lease process-local, registra o grant durável antes de invocar o executor e, se o append falhar, libera o handle e bloqueia a execução. Após o efeito, uma falha ao registrar `LeaseReleased` gera aviso de reconciliação; ela não desfaz o efeito já realizado.
 
 ## 2. Evidência e estado do Zyphon
 
@@ -97,8 +97,8 @@ A CI Rust 1.75/Bridge e a License Policy passaram na PR #23; o ensaio físico no
 
 ## 4. Lacunas deliberadamente mantidas
 
-- Crash injection e power-loss recovery do Archive/Journal ainda não foram demonstrados.
-- O ExecutionLeaseManager continua process-local e não está acoplado ao LeaseLifecycleJournal no caminho real de admissão.
+- A PR #25 demonstra crash de processo no limite pré-COMMIT, com Archive e evento Journal ausentes após reopen. Power-loss, falha física do dispositivo, corrupção de armazenamento e falhas em todos os pontos transacionais continuam sem evidência.
+- O admission path está acoplado ao LeaseLifecycleJournal pela PR #27, com grant durável antes do executor. ExecutionLeaseManager, reservas e handles continuam process-local; após restart não são reidratados, e leases sem transição terminal são classificados como interrompidos.
 - EnvironmentalSeries ainda não é persistido no manifesto do organismo nem integrado como controlador do ciclo adaptativo.
 - `body_topology`, `environment_state`, `metabolic_state` e `temporal_evidence` continuam ausentes/null no schema de organismo v1.
 - NeuralDNA, NeuralStem e BACKBONE permanecem `SpecificationOnly`; não declarar genoma executável, hereditariedade ou diferenciação implementada.
@@ -106,10 +106,10 @@ A CI Rust 1.75/Bridge e a License Policy passaram na PR #23; o ensaio físico no
 
 ## 5. Próxima sequência
 
-1. Desenvolver crash injection nos limites de escrita de snapshot/Journal, com processo independente e recuperação sem replay.
-2. Integrar EnvironmentalSeries ao fluxo de evidência ambiental e projetar DTOs próprios para persistência, sem preencher os campos null por inferência.
-3. Acoplar o LeaseLifecycleJournal ao admission path com política fail-closed e testes de concorrência/falha.
-4. Criar coleta física multi-amostra com relógios, sequências, frescor e proveniência preservados, sem confundir fixtures de desenvolvimento com observações do host.
+1. Ampliar a matriz de fault injection para limites de transação adicionais e falhas de recuperação, mantendo a recuperação fail-closed e sem replay; não chamar isso de power-loss sem ensaio específico.
+2. Integrar EnvironmentalSeries ao fluxo de evidência ambiental e projetar DTOs próprios para persistência no manifesto, sem preencher os campos null por inferência.
+3. Implementar reconciliação após restart entre Execution Ledger, Decision Journal e eventos de lease, incluindo falha de `LeaseReleased` pós-efeito; não reidratar reservas nem repetir operações automaticamente.
+4. Executar coleta física multi-amostra no Zyphon com relógios, sequências, frescor e proveniência preservados, sem confundir fixtures de desenvolvimento com observações do host.
 5. Só depois avançar para Guardian operacional, sandbox desenvolvimental e gates independentes de NeuralDNA/NeuralStem/BACKBONE.
 
 ---

@@ -5,8 +5,9 @@ SPDX-License-Identifier: GPL-3.0-only
 
 **Fonte única do estado atual do repositório.** Outros documentos podem definir contratos técnicos ou registrar evidências históricas, mas não devem publicar uma baseline concorrente.
 
-**Snapshot funcional de referência:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` (main imediatamente antes da PR #32, 2026-12-03).  
-**Snapshot de verificação Stage 0:** `161309009e5f8eadf59c457859d83933ec80b75a` (HEAD de `main` no momento da verificação em 2026-12-03). A PR #32 e a correção posterior desse SHA alteram documentação, workflows e a ferramenta de status, sem alterar crates Rust ou manifestos Cargo; portanto, a baseline funcional continua sendo `b9842715`.  
+**Snapshot funcional de referência:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` (última baseline com alterações executáveis integradas, PR #31, 2026-12-03).  
+**Snapshot de verificação Stage 0:** `161309009e5f8eadf59c457859d83933ec80b75a` (merge da PR #32, 2026-12-03). A atualização alterou documentação, workflows e a ferramenta de status, sem alterar crates Rust ou manifestos Cargo.  
+**HEAD atual de `main`:** `f9cd1281a9f4e5c17f9e39b64b7d1015b9172cb7` (merge da PR #33, 2026-12-06; quatro arquivos documentais, sem alteração de código executável ou manifestos Cargo). A baseline funcional auditada continua sendo `b9842715`; o SHA de `main` e o SHA da baseline de código são deliberadamente distintos.  
 **Cabeçalho dinâmico:** executar `python3 scripts/generate_ba_status_header.py` no checkout para produzir branch, HEAD, estado do worktree e contagens lexicais de atributos de teste Rust em código, excluindo comentários e strings.  
 **Matriz promessa↔código:** [BA_PROMISE_VS_CODE.md](BA_PROMISE_VS_CODE.md).  
 **Alegações vinculadas a SHA:** [BA_CLAIMS_LEDGER.md](BA_CLAIMS_LEDGER.md).  
@@ -29,6 +30,7 @@ SPDX-License-Identifier: GPL-3.0-only
 - Branch de referência: `main`.
 - Baseline funcional auditada: `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`.
 - Snapshot de documentação/workflows verificado: `161309009e5f8eadf59c457859d83933ec80b75a`.
+- HEAD documental atual de `main`: `f9cd1281a9f4e5c17f9e39b64b7d1015b9172cb7`; CI pós-merge 5/5 workflows `success` nesse SHA.
 - Árvore da baseline funcional: 150 arquivos; 66 arquivos Rust; 9 arquivos Python; 6 scripts shell; 51 documentos em `docs/`.
 - `AGENTS.md`: não encontrado na árvore da baseline; os contratos IA Roadmap foram aplicados externamente e estão registrados nesta reconciliação.
 - Cargo: três crates independentes com manifestos locais; ainda não há workspace raiz nem `Cargo.lock`.
@@ -74,11 +76,13 @@ SPDX-License-Identifier: GPL-3.0-only
 
 ## Conciliação das PRs e branches históricas — 2026-12-06
 
-- **PR #1 — proveniência do fork:** no snapshot da auditoria, estava aberta em draft e altera somente o README. A origem `K410Sh4/BA-Brain-Artificial-by-Kaio` e o commit inicial `a48c38292626304a2587ad3a1e07b7cf6b2a398c` foram confirmados no GitHub. A proveniência e a preservação dos avisos foram incorporadas ao README desta reconciliação; a PR antiga será supersedida após a integração desta substituição.
-- **PR #22 — sincronização documental P3/ambiente/Ledger:** no snapshot consultado em 2026-12-06, estava aberta, mas sua branch estava divergente da main (8 commits à frente e 12 atrás do snapshot `1613090`). O patch modifica somente `BA_IMPLEMENTATION_STATUS.md`, `BA_PERSISTENT_ORGANISM_STATE_V0.1.md` e `BA_ROADMAP.md`, partindo da baseline `6bdba28`. Os fatos úteis já foram superados pelas integrações #25–#31 e pela baseline Stage 0; o patch integral não deve ser mesclado, pois reintroduziria estado documental anterior. A PR antiga deve ser encerrada como supersedida após a integração desta atualização.
-- **PR #8:** foi fechada sem merge; a evolução posterior do mesmo recurso foi integrada pela PR #9. Não há código pendente a resgatar desse primeiro HEAD.
-- As PRs de implementação #2–#21 (exceto a #8 supersedida), #23–#32 estão registradas como merged no GitHub. A permanência de suas branches históricas não significa que a implementação esteja ausente da main; não reimportar commits de branches squash-merged sem comparação semântica.
-
+- **PR #1 — proveniência do fork:** encerrada sem merge em 2026-12-06, após a integração da PR #33. O conteúdo útil (origem `K410Sh4/BA-Brain-Artificial-by-Kaio`, commit inicial `a48c38292626304a2587ad3a1e07b7cf6b2a398c` e preservação dos avisos) foi incorporado ao README pela PR #33.
+- **PR #22 — sincronização documental P3/ambiente/Ledger:** encerrada sem merge em 2026-12-06 como supersedida pela PR #33. Sua branch estava 8 commits à frente e 12 atrás do snapshot `1613090`, partia da baseline `6bdba28` e alterava somente três documentos. O patch integral não deve ser reaplicado: os fatos úteis já estão refletidos nos documentos canônicos e a aplicação completa reintroduziria estados documentais anteriores.
+- **PR #33 — proveniência e Stage 0:** merged em `main`; HEAD da PR `85e3dafaf8652c3f045b9a3f88087ebedcb33625`, merge commit `f9cd1281a9f4e5c17f9e39b64b7d1015b9172cb7`. Alterou somente `README.md`, `docs/BA_IMPLEMENTATION_STATUS.md`, `docs/BA_CLAIMS_LEDGER.md` e `docs/BA_ROADMAP.md`; não alterou crates Rust nem manifestos Cargo. Os cinco workflows pré-merge passaram no HEAD da PR.
+- **PR #8:** encerrada sem merge; a evolução posterior do mesmo recurso foi integrada pela PR #9. Não há código pendente a resgatar desse primeiro HEAD.
+- As PRs de implementação #2–#21 (exceto a #8 supersedida) e #23–#32 estão merged. As PRs #1 e #22 foram fechadas sem merge; a PR #33 foi integrada em `f9cd128`.
+- A consulta que identificou **zero PRs abertas** foi feita imediatamente antes da criação das PRs de acompanhamento #34 e #35. Na consulta de 2026-12-06 mais recente, **PR #34** permanece aberta. O snapshot documental `cea8755c892311ce3431b37142e7bd52815787a5` passou 5/5 workflows. Esse resultado é válido somente para esse SHA; qualquer commit posterior precisa de CI própria. O estado do HEAD atual deve ser lido nos checks da PR, sem transferência de evidências entre commits. **PR #35** permanece aberta no HEAD `cf682f4c41c926248b844bd3b227ff909acbd7ba`, com 3/3 workflows aprovados (K.BA Runtime, License Policy e Bridge). O Bridge inclui 16 testes Gate C e 10 testes de fronteira/execução dos runners; a coleta física no Zyphon não foi executada. Nenhuma delas foi merged. Seus checks estão registrados no Claims Ledger.
+- A triagem de branches confirmou que a existência de refs divergentes não significa código pendente. Os arquivos centrais das branches `feat/ba-45-persistent-lease-admission` (`kba/src/runtime.rs`, `kba/tests/governed_middleware.rs`), `feat/ba-45-crash-injection-archive-journal` (`kba/src/execution_ledger.rs`), `feat/ba-45-development-program-v0.1` (`ba_core/src/development_program.rs`), `feat/ba-45-environmental-series-persistence` (`ba-kba-bridge/src/environmental_archive.rs`, `ba_core/src/environmental_series.rs`), `feat/ba-45-environmental-series-zyphon` (`ba-kba-bridge/examples/environmental_series_capture_probe.rs`) e `fix/continuity-35-banner-printf` (`scripts/ba_continuity_35_validation.sh`) têm blobs idênticos aos da `main`. `phase/execution-ledger-v0.1`, `phase/gate-c-runner-v0.1`, `integration/ba-kba-resource-bridge-v0.1`, `integration/kba-runtime-foundation-v0.5` e `feat/kba-execution-ledger-host-api-v0.2` estão totalmente atrás da `main`. Não reimportar commits desses branches sem diff semântico novo.
 
 ## CI — Stage 0 no snapshot `161309009e5f8eadf59c457859d83933ec80b75a`
 
@@ -92,11 +96,23 @@ Os cinco workflows abaixo concluíram `completed / success` no mesmo commit exat
 
 **Gate 1 / CI Stage 0:** PASS no SHA `161309009e5f8eadf59c457859d83933ec80b75a`.
 
-**Gate 2 / auditoria documental independente:** houve um `FAIL` histórico no commit `da386e3280e7764750df4f344e334535e7260a34` (1 major e 2 minor). O commit `161309009e5f8eadf59c457859d83933ec80b75a` contém as correções de baseline, README↔matriz, links e contador lexical. Entretanto, não há review ou thread de revisão independente registrada para o HEAD corrigido; portanto, o resultado do Gate 2 no novo SHA é **INCONCLUSIVE / aguardando verificador independente**, não PASS.
+**Gate 2 / auditoria documental independente:** houve um `FAIL` histórico no commit `da386e3280e7764750df4f344e334535e7260a34` (1 major e 2 minor). O commit `161309009e5f8eadf59c457859d83933ec80b75a` contém as correções de baseline, README↔matriz, links e contador lexical. Não há review ou thread de revisão independente registrada para o snapshot corrigido `1613090`; tampouco há auditoria independente registrada para o HEAD documental atual `f9cd1281a9f4e5c17f9e39b64b7d1015b9172cb7`. Portanto, o Gate 2 da `main` atual permanece **INCONCLUSIVE**, não PASS.
 
 **Gate 3 — overhead e RSS:** NOT RUN.  
-**Gate 4 — validação física no Zyphon:** NOT RUN no snapshot `1613090`; a CI não coleta sensores nem executa o probe físico.
+**Gate 4 — validação física no Zyphon:** NOT RUN para a captura sequencial EnvironmentalSeries no snapshot `1613090` e no HEAD documental atual `f9cd128`. A CI não coleta sensores nem executa o probe físico.
 
+
+## CI pós-merge — HEAD atual de `main` `f9cd1281a9f4e5c17f9e39b64b7d1015b9172cb7`
+
+Os cinco workflows de `push` concluíram `completed / success` no merge commit da PR #33:
+
+- **K.BA Runtime:** PASS — [run 47685696433](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47685696433).
+- **BA Core:** PASS — [run 47685696498](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47685696498).
+- **BA Core ↔ K.BA Resource Bridge:** PASS — [run 47685696437](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47685696437).
+- **BA RAPL Collector Tests:** PASS — [run 47685696488](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47685696488).
+- **License Policy:** PASS — [run 47685696365](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47685696365).
+
+**Gate 1 / CI da `main` atual:** PASS para os cinco workflows acima. Isso comprova apenas os jobs executados no SHA indicado; não fecha Gate 2, Gate 3 ou Gate 4.
 
 ## Evidência física e Gate 4
 
