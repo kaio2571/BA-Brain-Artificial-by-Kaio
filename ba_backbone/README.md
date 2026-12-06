@@ -1,4 +1,4 @@
-> **Integração no fork (2026-12-06):** port seletivo da upstream [PR #63](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/63) e integração da PR #43 em `main` no squash `e55407fd2b1ef33acc8aa05285784c9a783667d3`. Proveniência adicional: arquitetura H/S/N da upstream PR #73, HCIS #104 e Hosted inventory #105. A PR #43 passou 7/7 workflows de PR e 14/14 check-runs no HEAD `e6b166fb29b3ec7457d3b09cadee5d9a59932e3ff`; revisão independente foi dispensada pelo mantenedor. A PR #44 (Draft) desenvolve H0.3 fora da `main`.
+> **Integração no fork (2026-12-06):** port seletivo da upstream [PR #63](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/63) e integração da PR #43 em `main` no squash `e55407fd2b1ef33acc8aa05285784c9a783667d3`. Proveniência adicional: arquitetura H/S/N da upstream PR #73, HCIS #104 e Hosted inventory #105. A PR #43 passou 7/7 workflows de PR e 14/14 check-runs no HEAD `e6b166fb29b3ec7457d3b09cadee5d9a59932e3f`; revisão independente foi dispensada pelo mantenedor. A PR #44 (Draft) desenvolve H0.3 fora da `main`.
 
 # BA BACKBONE — UEFI Foundation
 
