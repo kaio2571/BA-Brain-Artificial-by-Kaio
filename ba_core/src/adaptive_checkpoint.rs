@@ -482,11 +482,7 @@ impl AdaptiveCheckpoint {
 
     /// Internal stage hook used to inject deterministic failures at persistence
     /// boundaries. Production callers use save_atomic with a no-op hook.
-    fn save_atomic_with_hook<F>(
-        &self,
-        path: &Path,
-        after_stage: F,
-    ) -> Result<(), CheckpointError>
+    fn save_atomic_with_hook<F>(&self, path: &Path, after_stage: F) -> Result<(), CheckpointError>
     where
         F: FnMut(CheckpointSaveStage) -> Result<(), CheckpointError>,
     {
@@ -1347,9 +1343,7 @@ mod tests {
         let path = temporary_path("directory-sync-failure");
         let source_homeostasis = homeostasis();
         let source_world = world();
-        let previous =
-            AdaptiveCheckpoint::capture(&allostasis(), &source_homeostasis, &source_world)
-                .unwrap();
+        let previous = AdaptiveCheckpoint::capture(&allostasis(), &source_homeostasis, &source_world).unwrap();
         previous.save_atomic(&path).unwrap();
 
         let mut replacement_allostasis = allostasis();
