@@ -73,15 +73,15 @@ SPDX-License-Identifier: GPL-3.0-only
 | Replanejamento com feedback recuperado após restart | **Implemented** | PR #42 integrada; `test_kba_evidence_driven_memory_cycle.py::test_validated_feedback_survives_host_restart_and_changes_next_plan` | Usa fixtures sintéticas; não demonstra benefício ambiental real |
 
  
-## Ciclo adaptativo v1 — candidato fora da main
+## Ciclo adaptativo v1 — integrado à main pela PR #42
 
 | Capacidade | Estado | Evidência | Limite |
 |---|---|---|---|
-| AdaptiveCheckpoint com restauração transacional | **Only-in-another-branch** | `adaptive_checkpoint.rs`, probe cross-process | Não é memória arbitrária nem power-loss recovery |
-| Checkpoint fault injection/process crash/concurrency | **Only-in-another-branch** | Testes PR #82–#84 portados e classificação pós-rename #95 | Sem teste de falha de hardware/energia |
-| AdaptiveRemediation Shadow | **Only-in-another-branch** | `adaptive_remediation.rs` + Linux cgroup evidence modules | Sem atuador; owner/delegation são caller declarations |
-| Primeiro ciclo vertical BA Core | **Only-in-another-branch** | `adaptive_vertical_cycle_probe.rs` | Fixture sintética e `action_applied=false` |
-| Durable K.BA feedback/replanning | **Only-in-another-branch** | PR #41 incorporada na branch consolidada | Regressão sintética; feedback Shadow não é automaticamente ingerido |
+| AdaptiveCheckpoint com restauração transacional | **Implemented** | `adaptive_checkpoint.rs`, probe cross-process | Não é memória arbitrária nem power-loss recovery |
+| Checkpoint fault injection/process crash/concurrency | **Implemented** | Testes PR #82–#84 portados e classificação pós-rename #95 | Sem teste de falha de hardware/energia |
+| AdaptiveRemediation Shadow | **Implemented** | `adaptive_remediation.rs` + Linux cgroup evidence modules | Sem atuador; owner/delegation são caller declarations |
+| Primeiro ciclo vertical BA Core | **Implemented** | `adaptive_vertical_cycle_probe.rs` | Fixture sintética e `action_applied=false` |
+| Durable K.BA feedback/replanning | **Implemented** | PR #42 integrada na main | Regressão sintética; feedback Shadow não é automaticamente ingerido |
 
 
 ## Adaptive Cycle v1 — integrated into main

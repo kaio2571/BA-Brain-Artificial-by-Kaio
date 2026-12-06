@@ -5,7 +5,7 @@ SPDX-License-Identifier: GPL-3.0-only
 
 **Snapshot funcional de código:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`  
 **Snapshot Stage 0 de documentação/workflows e CI:** `161309009e5f8eadf59c457859d83933ec80b75a`  
-**Último incremento funcional:** PR #39, merge commit `ae3be53cf94fdc208b3db313ee5b62c91e5b0bd6`; HEAD corrente de `main` é dinâmico e deve ser obtido do Git.  
+**Último incremento funcional integrado:** PR #42, squash merge `3f1b129a90e81ad4c0426c22c6325e4ebe294056`; a PR #39 (`ae3be53cf94fdc208b3db313ee5b62c91e5b0bd6`) é marco de continuidade anterior. O HEAD corrente de `main` é dinâmico e deve ser obtido do Git.  
 **Branch:** `main`  
 **Data desta reconciliação:** 2026-12-06
 

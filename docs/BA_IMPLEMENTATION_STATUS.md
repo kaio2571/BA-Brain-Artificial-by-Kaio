@@ -30,7 +30,7 @@ SPDX-License-Identifier: GPL-3.0-only
 - Branch de referência: `main`.
 - Baseline funcional auditada: `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`.
 - Snapshot de documentação/workflows verificado: `161309009e5f8eadf59c457859d83933ec80b75a`.
-- Último incremento funcional (#39): `ae3be53cf94fdc208b3db313ee5b62c91e5b0bd6`; CI pós-merge 3/3 nos workflows acionados (K.BA, Bridge, License). PR #36: CI pós-merge 5/5; PR #37: 5/5; PR #38: 5/5 pré-merge. O HEAD atual é dinâmico e não é fixado neste inventário.
+- Último incremento funcional após a baseline histórica Stage 0: PR #39 (`ae3be53cf94fdc208b3db313ee5b62c91e5b0bd6`). A integração funcional mais recente é PR #42 (`3f1b129a90e81ad4c0426c22c6325e4ebe294056`), que consolidou o ciclo adaptativo v1; 16/16 checks passaram no HEAD exato da PR. O HEAD atual é dinâmico e deve ser lido do Git.
 - Árvore da baseline funcional: 150 arquivos; 66 arquivos Rust; 9 arquivos Python; 6 scripts shell; 51 documentos em `docs/`.
 - `AGENTS.md`: não encontrado na árvore da baseline; os contratos IA Roadmap foram aplicados externamente e estão registrados nesta reconciliação.
 - Cargo na `main` antes do port BACKBONE: três crates independentes com manifestos locais; ainda não há workspace raiz. Esta branch acrescenta `ba_backbone/` como pacote independente, com `Cargo.lock` próprio e Rust 1.91, sem alterar o MSRV Rust 1.75 do BA Core/K.BA.
