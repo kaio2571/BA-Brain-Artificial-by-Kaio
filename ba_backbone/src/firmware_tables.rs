@@ -682,6 +682,7 @@ mod tests {
     fn rejects_invalid_root_width_zero_addresses_and_bad_checksum() {
         let mut malformed = make_acpi_root(b"XSDT", &[0x1000]);
         malformed.pop();
+        malformed[4..8].copy_from_slice(&(malformed.len() as u32).to_le_bytes());
         let malformed_len = malformed.len();
         set_checksum(&mut malformed, 9, 0..malformed_len);
         assert_eq!(
