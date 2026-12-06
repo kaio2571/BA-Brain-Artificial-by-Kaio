@@ -450,6 +450,11 @@ class KbaRuntimeClient:
                 {"after_sequence": after_sequence, "limit": limit},
             )
 
+    def ledger_startup_lease_recovery(self) -> dict[str, Any]:
+        """Retorna o relatório durável de leases interrompidas na inicialização atual."""
+        with self._lock:
+            return self._request("ledger_startup_lease_recovery")
+
     def ledger_verify_integrity(self) -> dict[str, Any]:
         """Verifica SQLite, hashes de intenção/receipt e cadeia de eventos."""
         with self._lock:

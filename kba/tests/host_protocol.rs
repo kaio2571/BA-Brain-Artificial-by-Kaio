@@ -3,7 +3,8 @@
 
 use kba_cognitive_runtime::{
     AdaptiveCognitiveNetwork, CognitiveCapability, CognitiveConnection, ComponentId,
-    ConnectionKind, ExecutionIntent, ExecutionLedger, ExecutionTarget, HostState, NetworkNode,
+    ConnectionKind, DecisionJournal, ExecutionIntent, ExecutionLedger, ExecutionTarget,
+    HostState, JournalEventKind, LeaseLifecycleJournal, NetworkNode,
     NeuralComponent, NeuralComponentKind, ResourceBudget, ResourceSnapshot, ResourceVector,
 };
 use serde_json::json;
@@ -532,6 +533,19 @@ fn host_owns_configured_ledger_recovers_interrupted_work_and_exposes_read_only_p
             })
             .unwrap();
         ledger.start("host-interrupted").unwrap();
+        LeaseLifecycleJournal
+            .record_granted(
+                &mut ledger,
+                "host-lease-interrupted",
+                Some("host-interrupted"),
+                ResourceVector {
+                    cpu_millis: 25,
+                    ram_bytes: 4096,
+                    ..ResourceVector::default()
+                },
+                Some(5_000),
+            )
+            .unwrap();
     }
 
     let mut child = Command::new(env!("CARGO_BIN_EXE_kba-runtime-host"))
@@ -556,7 +570,24 @@ fn host_owns_configured_ledger_recovers_interrupted_work_and_exposes_read_only_p
     assert_eq!(health["ok"], true);
     assert_eq!(health["result"]["execution_ledger_configured"], true);
     assert_eq!(health["result"]["recovered_interrupted_on_startup"], 1);
+    assert_eq!(health["result"]["recovered_interrupted_leases_on_startup"], 1);
     assert!(health["result"].get("execution_ledger_path").is_none());
+
+    send(
+        &mut input,
+        json!({
+            "protocol_version": 2,
+            "request_id": "ledger-lease-recovery",
+            "command": {"type": "ledger_startup_lease_recovery"}
+        }),
+    );
+    let lease_recovery = read(&mut output);
+    assert_eq!(lease_recovery["ok"], true);
+    assert_eq!(lease_recovery["result"]["interrupted_count"], 1);
+    assert_eq!(
+        lease_recovery["result"]["records"][0]["state"],
+        "interrupted_after_restart"
+    );
 
     send(
         &mut input,
@@ -706,8 +737,29 @@ fn host_owns_configured_ledger_recovers_interrupted_work_and_exposes_read_only_p
             .status,
         kba_cognitive_runtime::LedgerStatus::ReconciliationRequired
     );
+    let lease_events = DecisionJournal.list_page(&ledger, 0, 100).unwrap();
+    assert_eq!(
+        lease_events.events.iter()
+            .filter(|event| event.payload.kind == JournalEventKind::LeaseInterrupted)
+            .count(),
+        1
+    );
     ledger.verify_integrity().unwrap();
     drop(ledger);
+    let mut second_ledger = ExecutionLedger::open(&database).unwrap();
+    let second_reconciliation = LeaseLifecycleJournal
+        .reconcile_after_restart(&mut second_ledger)
+        .unwrap();
+    assert_eq!(second_reconciliation.interrupted_count, 0);
+    assert_eq!(
+        DecisionJournal.list_page(&second_ledger, 0, 100).unwrap().events
+            .iter()
+            .filter(|event| event.payload.kind == JournalEventKind::LeaseInterrupted)
+            .count(),
+        1
+    );
+    second_ledger.verify_integrity().unwrap();
+    drop(second_ledger);
     fs::remove_dir_all(&directory).unwrap();
 }
 

@@ -3,7 +3,8 @@
 
 use crate::{
     plan_with_executor_ids, AdaptiveCognitiveNetwork, CognitiveFeedback, CognitiveRequest,
-    ComponentId, ExecutionLedger, ExecutionLedgerError, RecoveryQueueCursor, ResourceBudget,
+    ComponentId, DurableLeaseRecoveryReport, ExecutionLedger, ExecutionLedgerError,
+    LeaseLifecycleJournal, RecoveryQueueCursor, ResourceBudget,
     ResourceSnapshot, CONTRACT_SCHEMA_VERSION, MAX_LEDGER_PAGE_SIZE,
 };
 use serde::{Deserialize, Serialize};
@@ -88,6 +89,7 @@ pub enum HostCommand {
         after: Option<RecoveryQueueCursor>,
         limit: Option<u16>,
     },
+    LedgerStartupLeaseRecovery,
     LedgerListEvents {
         after_sequence: Option<i64>,
         limit: Option<u16>,
@@ -170,6 +172,7 @@ pub struct RuntimeHost {
     restored_learning: Option<AdaptiveCognitiveNetwork>,
     execution_ledger: Option<ExecutionLedger>,
     recovered_interrupted_on_startup: usize,
+    recovered_lease_report: DurableLeaseRecoveryReport,
 }
 
 impl RuntimeHost {
@@ -188,10 +191,14 @@ impl RuntimeHost {
         let recovered_interrupted_on_startup = ledger
             .recover_interrupted()
             .map_err(|error| HostError::new("ledger_recovery_failed", error.to_string()))?;
+        let recovered_lease_report = LeaseLifecycleJournal
+            .reconcile_after_restart(&mut ledger)
+            .map_err(|error| HostError::new("lease_recovery_failed", error.to_string()))?;
 
         Ok(Self {
             execution_ledger: Some(ledger),
             recovered_interrupted_on_startup,
+            recovered_lease_report,
             ..Self::default()
         })
     }
@@ -264,7 +271,8 @@ impl RuntimeHost {
                         "protocol_version": HOST_PROTOCOL_VERSION,
                         "contract_schema_version": CONTRACT_SCHEMA_VERSION,
                         "execution_ledger_configured": self.execution_ledger.is_some(),
-                        "recovered_interrupted_on_startup": self.recovered_interrupted_on_startup
+                        "recovered_interrupted_on_startup": self.recovered_interrupted_on_startup,
+                        "recovered_interrupted_leases_on_startup": self.recovered_lease_report.interrupted_count
                     }),
                 ),
                 false,
@@ -594,6 +602,33 @@ impl RuntimeHost {
                     },
                     Err(error) => (
                         HostResponse::failure(request_id, HostError::from_ledger(error)),
+                        false,
+                    ),
+                }
+            }
+            HostCommand::LedgerStartupLeaseRecovery => {
+                if self.execution_ledger.is_none() {
+                    return (
+                        HostResponse::failure(
+                            request_id,
+                            HostError::new(
+                                "ledger_not_configured",
+                                "Configure KBA_EXECUTION_LEDGER_PATH para consultar a reconciliação de leases.",
+                            ),
+                        ),
+                        false,
+                    );
+                }
+                match serde_json::to_value(&self.recovered_lease_report) {
+                    Ok(report) => (
+                        HostResponse::success(request_id, report),
+                        false,
+                    ),
+                    Err(error) => (
+                        HostResponse::failure(
+                            request_id,
+                            HostError::new("ledger_serialization_failed", error.to_string()),
+                        ),
                         false,
                     ),
                 }

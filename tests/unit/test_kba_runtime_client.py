@@ -35,6 +35,8 @@ for line in sys.stdin:
         result = {"operation": {"intent": {"operation_id": request["command"]["payload"]["operation_id"]}}}
     elif kind == "ledger_recovery_queue":
         result = {"operations": [], "next_cursor": None}
+    elif kind == "ledger_startup_lease_recovery":
+        result = {"records": [], "interrupted_count": 0}
     elif kind == "ledger_list_events":
         result = {"events": [], "next_after_sequence": None}
     elif kind == "ledger_verify_integrity":
@@ -142,6 +144,8 @@ def test_client_ledger_queries_and_explicit_path_configuration(tmp_path: Path) -
         assert queue == {"operations": [], "next_cursor": None}
         events = client.ledger_list_events(after_sequence=10, limit=20)
         assert events == {"events": [], "next_after_sequence": None}
+        lease_recovery = client.ledger_startup_lease_recovery()
+        assert lease_recovery == {"records": [], "interrupted_count": 0}
         assert client.ledger_verify_integrity() == {"integrity": "verified"}
 
 
