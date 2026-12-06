@@ -117,6 +117,31 @@ class EnvironmentalSeriesRunnerTests(unittest.TestCase):
         self.assertNotIn("attacker", output)
         self.assertNotIn("TEST_FETCH_BLOCKED", output)
 
+    def test_continuity_runner_rejects_substring_spoof_without_leaking_remote(self):
+        self.add_origin(
+            "https://github.com/attacker/kaio2571/BA-Brain-Artificial-by-Kaio.git"
+        )
+        environment = os.environ.copy()
+        environment["HOME"] = str(self.home)
+        environment["BA_TEST_REAL_GIT"] = self.real_git
+        environment["PATH"] = (
+            str(self.bin_directory) + os.pathsep + environment.get("PATH", "")
+        )
+        runner = ROOT / "scripts" / "ba_continuity_35_validation.sh"
+        result = subprocess.run(
+            ["bash", str(runner)],
+            cwd=self.repository,
+            env=environment,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        output = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 2, output)
+        self.assertIn("ERROR [BA-CONTINUITY/remote]", output)
+        self.assertNotIn("attacker", output)
+        self.assertNotIn("TEST_FETCH_BLOCKED", output)
+
     def test_invalid_parameters_are_rejected_before_remote_fetch(self):
         self.add_origin(CANONICAL_HTTPS)
         cases = (
