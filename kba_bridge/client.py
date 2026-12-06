@@ -13,7 +13,9 @@ import subprocess
 import threading
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
+
+from .memory import SQLITE_INTEGER_MAX
 
 HOST_PROTOCOL_VERSION = 2
 MAX_REQUEST_BYTES = 4 * 1024 * 1024
@@ -70,6 +72,11 @@ class KbaRuntimeClient:
 
     O cliente é síncrono e thread-safe: apenas uma solicitação fica em voo por vez.
     O stdout do processo é reservado ao protocolo; stderr permanece ligado ao host.
+
+    Quando ``memory_store`` é configurado, a sessão mantém um lock escritor
+    exclusivo por namespace. Feedback é preparado como intenção SQLite durável
+    antes do dispatch; pendências são reconciliadas após a restauração da rede
+    persistida em ``replace_state``, com validação de versão e fingerprints.
     """
 
     def __init__(
@@ -90,17 +97,21 @@ class KbaRuntimeClient:
         self.timeout_seconds = float(timeout_seconds)
         self._memory_store = memory_store
         self._memory_restored = False
-        self._pending_feedback_identity: tuple[Any, Any, Any] | None = None
+        self._state_replaced = False
+        self._writer_lock_acquired = False
         self._pending_state_sync_digest: str | None = None
         self._lock = threading.Lock()
         self._responses: queue.Queue[str | None] = queue.Queue()
         self._sequence = 0
         self._closed = False
-        executable = _resolve_command(command)
-        process_env = os.environ.copy()
-        if ledger_path is not None:
-            process_env["KBA_EXECUTION_LEDGER_PATH"] = str(ledger_path)
         try:
+            if self._memory_store is not None:
+                self._memory_store.acquire_writer_lock()
+                self._writer_lock_acquired = True
+            executable = _resolve_command(command)
+            process_env = os.environ.copy()
+            if ledger_path is not None:
+                process_env["KBA_EXECUTION_LEDGER_PATH"] = str(ledger_path)
             self._process = subprocess.Popen(
                 executable,
                 stdin=subprocess.PIPE,
@@ -113,9 +124,17 @@ class KbaRuntimeClient:
                 close_fds=True,
                 env=process_env,
             )
-        except (OSError, ValueError) as exc:
-            raise KbaRuntimeUnavailable(
-                f"Não foi possível iniciar kba-runtime-host: {exc}"
+        except Exception as exc:
+            self._release_writer_lock()
+            if isinstance(exc, KbaRuntimeError):
+                raise
+            if isinstance(exc, (OSError, ValueError)):
+                raise KbaRuntimeUnavailable(
+                    f"Não foi possível iniciar kba-runtime-host: {exc}"
+                ) from exc
+            raise KbaRuntimeError(
+                f"Não foi possível adquirir a memória exclusiva da K.BA: {exc}",
+                code="memory_writer_lock_failed",
             ) from exc
 
         assert self._process.stdout is not None
@@ -255,13 +274,203 @@ class KbaRuntimeClient:
             exported = self._request("export_network")
             network = exported.get("network")
             if not isinstance(network, dict):
-                raise ValueError("export_network não retornou uma rede.")
+                raise TypeError("export_network não retornou uma rede.")
             self._memory_store.save_network(network, event_type=event_type)
         except Exception as exc:
             raise KbaRuntimeError(
                 f"Não foi possível persistir a memória cognitiva: {exc}",
                 code="memory_persistence_failed",
             ) from exc
+
+
+    def _release_writer_lock(self) -> None:
+        if self._writer_lock_acquired and self._memory_store is not None:
+            self._writer_lock_acquired = False
+            self._memory_store.release_writer_lock()
+
+    def _export_network(self) -> dict[str, Any]:
+        exported = self._request("export_network")
+        network = exported.get("network")
+        if not isinstance(network, dict):
+            raise KbaRuntimeError(
+                "export_network não retornou uma rede válida.",
+                code="invalid_host_result",
+            )
+        return network
+
+    @staticmethod
+    def _feedback_in_network(
+        network: dict[str, Any],
+        operation: dict[str, Any],
+    ) -> dict[str, Any] | None:
+        feedback_payload = operation["request"]["feedback"]
+        identity = (
+            feedback_payload["validation_ref"],
+            feedback_payload["capability_id"],
+            feedback_payload["component_id"],
+        )
+        for existing in network.get("feedback_history", []):
+            if not isinstance(existing, dict):
+                continue
+            existing_identity = (
+                existing.get("validation_ref"),
+                existing.get("capability_id"),
+                existing.get("component_id"),
+            )
+            if existing_identity == identity:
+                if existing.get("outcome") != feedback_payload["outcome"]:
+                    raise KbaRuntimeError(
+                        "A identidade de feedback já existe com outcome conflitante.",
+                        code="feedback_identity_conflict",
+                    )
+                return existing
+        return None
+
+    @staticmethod
+    def _already_applied_result(
+        network: dict[str, Any],
+        operation: dict[str, Any],
+    ) -> dict[str, Any]:
+        capability_id = operation["capability_id"]
+        component_id = operation["component_id"]
+        connections = network.get("connections", [])
+        weight = 0.5
+        observations = 0
+        for connection in connections:
+            if not isinstance(connection, dict):
+                continue
+            source = connection.get("from")
+            target = connection.get("to")
+            if (
+                isinstance(source, dict)
+                and isinstance(target, dict)
+                and source.get("node_type") == "capability"
+                and target.get("node_type") == "component"
+                and source.get("id") == capability_id
+                and target.get("id") == component_id
+                and connection.get("kind") == "supports"
+            ):
+                weight = float(connection.get("weight", 0.5))
+                observations = int(connection.get("observations", 0))
+                break
+        return {
+            "previous_weight": weight,
+            "updated_weight": weight,
+            "observations": observations,
+            "already_applied": True,
+            "network_version": int(network.get("version", 0)),
+        }
+
+    def _apply_feedback_operation(
+        self,
+        operation: dict[str, Any],
+        *,
+        network: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        if self._memory_store is None:
+            raise KbaRuntimeError(
+                "Ledger durável não está configurado.",
+                code="memory_unavailable",
+            )
+        if network is None:
+            network = self._export_network()
+        try:
+            version, capability_digest, component_digest = (
+                self._memory_store._feedback_precondition(
+                    network,
+                    capability_id=operation["capability_id"],
+                    component_id=operation["component_id"],
+                )
+            )
+        except Exception as exc:
+            raise KbaRuntimeError(
+                f"Não foi possível validar a precondição de replay: {exc}",
+                code="recovery_conflict",
+            ) from exc
+        if (
+            capability_digest != operation["capability_sha256"]
+            or component_digest != operation["component_sha256"]
+        ):
+            raise KbaRuntimeError(
+                "A definição de capacidade/componente mudou desde a avaliação; "
+                "a intenção permanece pendente para reconciliação explícita.",
+                code="recovery_conflict",
+            )
+
+        already_recorded = self._feedback_in_network(network, operation)
+        expected_version = int(operation["expected_network_version"])
+        expected_successor = (
+            expected_version + 1
+            if expected_version < SQLITE_INTEGER_MAX
+            else None
+        )
+        if already_recorded is not None:
+            if expected_successor is None or version != expected_successor:
+                raise KbaRuntimeError(
+                    "A versão da rede não corresponde ao sucessor exato da mutação pendente.",
+                    code="recovery_conflict",
+                )
+            result = self._already_applied_result(network, operation)
+        else:
+            if version != expected_version:
+                raise KbaRuntimeError(
+                    "A versão da rede mudou desde a preparação do feedback; replay bloqueado.",
+                    code="recovery_conflict",
+                )
+            payload = operation["request"]
+            try:
+                result = self._request(
+                    "record_feedback",
+                    {
+                        "feedback": payload["feedback"],
+                        "learning_rate": payload["learning_rate"],
+                    },
+                )
+            except KbaRuntimeError as exc:
+                if exc.code == "feedback_rejected":
+                    try:
+                        self._memory_store.reject_feedback_operation(
+                            operation["operation_id"],
+                            exc.code,
+                        )
+                    except Exception as ledger_error:
+                        raise KbaRuntimeError(
+                            f"Feedback rejeitado, mas não foi possível persistir a rejeição: {ledger_error}",
+                            code="memory_persistence_failed",
+                        ) from ledger_error
+                raise
+            network = self._export_network()
+
+        try:
+            return self._memory_store.commit_feedback_operation(
+                operation["operation_id"],
+                network,
+                result,
+            )
+        except Exception as exc:
+            raise KbaRuntimeError(
+                f"Feedback aplicado, mas a conclusão durável ainda está pendente: {exc}",
+                code="memory_persistence_failed",
+            ) from exc
+
+    @staticmethod
+    def _require_single_pending_feedback_operation(
+        pending: list[dict[str, Any]],
+    ) -> None:
+        if len(pending) > 1:
+            raise KbaRuntimeError(
+                "O ledger contém mais de uma intenção pendente no mesmo namespace; "
+                "recuperação bloqueada para reconciliação explícita.",
+                code="memory_ledger_invariant_violation",
+            )
+
+    def _recover_pending_feedback_operations(self) -> None:
+        if self._memory_store is None:
+            return
+        pending = self._memory_store.list_pending_feedback_operations()
+        self._require_single_pending_feedback_operation(pending)
+        if pending:
+            self._apply_feedback_operation(pending[0])
 
     def replace_state(self, state: dict[str, Any]) -> dict[str, Any]:
         """Restaura plasticidade persistida e sincroniza o estado atual de hardware."""
@@ -281,10 +490,13 @@ class KbaRuntimeClient:
         state_digest = hashlib.sha256(state_json.encode("utf-8")).hexdigest()
 
         with self._lock:
-            if self._pending_feedback_identity is not None:
+            if (
+                self._memory_store is not None
+                and self._state_replaced
+                and self._memory_store.list_pending_feedback_operations()
+            ):
                 raise KbaRuntimeError(
-                    "Há um feedback aplicado que ainda não foi persistido. "
-                    "Repita o mesmo feedback para reconciliar a memória antes de sincronizar outro estado.",
+                    "Há feedback durável pendente; a sincronização de estado está bloqueada.",
                     code="memory_recovery_required",
                 )
             if (
@@ -311,17 +523,30 @@ class KbaRuntimeClient:
                     ) from exc
                 self._memory_restored = True
             result = self._request("replace_state", {"state": state})
+            self._state_replaced = True
             if self._memory_store is not None:
-                event_type = (
-                    "network_reconciled"
-                    if self._pending_state_sync_digest is not None
-                    else "network_synced"
-                )
                 try:
-                    self._persist_network(event_type)
+                    pending = self._memory_store.list_pending_feedback_operations()
+                    if pending:
+                        self._recover_pending_feedback_operations()
+                    else:
+                        event_type = (
+                            "network_reconciled"
+                            if self._pending_state_sync_digest is not None
+                            else "network_synced"
+                        )
+                        try:
+                            self._persist_network(event_type)
+                        except KbaRuntimeError:
+                            self._pending_state_sync_digest = state_digest
+                            raise
                 except KbaRuntimeError:
-                    self._pending_state_sync_digest = state_digest
                     raise
+                except Exception as exc:
+                    raise KbaRuntimeError(
+                        f"Falha ao reconciliar o ledger de feedback: {exc}",
+                        code="memory_recovery_required",
+                    ) from exc
                 self._pending_state_sync_digest = None
             return result
 
@@ -336,11 +561,6 @@ class KbaRuntimeClient:
         *,
         learning_rate: float = 0.1,
     ) -> dict[str, Any]:
-        identity = (
-            feedback.get("validation_ref"),
-            feedback.get("capability_id"),
-            feedback.get("component_id"),
-        ) if isinstance(feedback, dict) else None
         with self._lock:
             if self._pending_state_sync_digest is not None:
                 raise KbaRuntimeError(
@@ -348,31 +568,67 @@ class KbaRuntimeClient:
                     "Repita o mesmo estado antes de registrar feedback.",
                     code="memory_recovery_required",
                 )
-            if (
-                self._pending_feedback_identity is not None
-                and identity != self._pending_feedback_identity
-            ):
+            if self._memory_store is None:
+                return self._request(
+                    "record_feedback",
+                    {"feedback": feedback, "learning_rate": learning_rate},
+                )
+            try:
+                pending = self._memory_store.list_pending_feedback_operations()
+            except Exception as exc:
                 raise KbaRuntimeError(
-                    "A memória precisa reconciliar o feedback anterior antes de aceitar outro.",
-                    code="memory_recovery_required",
+                    f"Não foi possível consultar o ledger de feedback: {exc}",
+                    code="memory_ledger_unavailable",
+                ) from exc
+            self._require_single_pending_feedback_operation(pending)
+            if pending:
+                candidate_identity = (
+                    feedback.get("validation_ref"),
+                    feedback.get("capability_id"),
+                    feedback.get("component_id"),
+                ) if isinstance(feedback, dict) else None
+                current_identity = (
+                    pending[0]["validation_ref"],
+                    pending[0]["capability_id"],
+                    pending[0]["component_id"],
                 )
-            result = self._request(
-                "record_feedback",
-                {"feedback": feedback, "learning_rate": learning_rate},
-            )
-            if self._memory_store is not None:
-                event_type = (
-                    "feedback_reconciled"
-                    if result.get("already_applied") is True
-                    else "feedback_applied"
+                if candidate_identity != current_identity:
+                    raise KbaRuntimeError(
+                        "Há uma intenção de feedback durável pendente; reconcilie a operação anterior antes de aceitar outra.",
+                        code="memory_recovery_required",
+                    )
+            try:
+                network = self._export_network()
+                operation = self._memory_store.prepare_feedback_operation(
+                    feedback,
+                    learning_rate,
+                    network=network,
                 )
-                try:
-                    self._persist_network(event_type)
-                except KbaRuntimeError:
-                    self._pending_feedback_identity = identity
-                    raise
-                self._pending_feedback_identity = None
-            return result
+            except Exception as exc:
+                error_code = (
+                    "feedback_rejected"
+                    if getattr(exc, "code", None) == "feedback_rejected"
+                    else "memory_prepare_failed"
+                )
+                raise KbaRuntimeError(
+                    f"Não foi possível preparar a intenção durável de feedback: {exc}",
+                    code=error_code,
+                ) from exc
+            if operation["status"] == "committed":
+                result = dict(operation.get("result") or {})
+                result["already_applied"] = True
+                return result
+            if operation["status"] == "rejected":
+                raise KbaRuntimeError(
+                    "Esta identidade de feedback foi anteriormente rejeitada.",
+                    code=str(operation.get("error_code") or "feedback_rejected"),
+                )
+            if operation["status"] != "pending":
+                raise KbaRuntimeError(
+                    "O ledger retornou um estado de feedback desconhecido.",
+                    code="memory_ledger_corrupt",
+                )
+            return self._apply_feedback_operation(operation, network=network)
 
     @staticmethod
     def _validate_ledger_operation_id(operation_id: str) -> None:
@@ -467,24 +723,27 @@ class KbaRuntimeClient:
     def _terminate(self) -> None:
         self._closed = True
         process = getattr(self, "_process", None)
-        if process is None:
-            return
-        if process.poll() is None:
-            process.terminate()
-            try:
-                process.wait(timeout=2.0)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait(timeout=2.0)
-        for stream in (process.stdin, process.stdout):
-            if stream is not None:
+        try:
+            if process is None:
+                return
+            if process.poll() is None:
+                process.terminate()
                 try:
-                    stream.close()
-                except OSError:
-                    pass
-        reader = getattr(self, "_reader", None)
-        if reader is not None and reader.is_alive():
-            reader.join(timeout=1.0)
+                    process.wait(timeout=2.0)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=2.0)
+            for stream in (process.stdin, process.stdout):
+                if stream is not None:
+                    try:
+                        stream.close()
+                    except OSError:
+                        pass
+            reader = getattr(self, "_reader", None)
+            if reader is not None and reader.is_alive():
+                reader.join(timeout=1.0)
+        finally:
+            self._release_writer_lock()
 
     def close(self) -> None:
         if self._closed:
@@ -522,8 +781,9 @@ class KbaRuntimeClient:
                     except OSError:
                         pass
             self._reader.join(timeout=1.0)
+            self._release_writer_lock()
 
-    def __enter__(self) -> KbaRuntimeClient:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *_: object) -> None:

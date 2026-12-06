@@ -387,3 +387,53 @@ A próxima fatia conecta o Archive ao domínio real da BA sem dependência BA Co
 
 
 **Fronteira de segurança:** o adaptador P2 é interno à persistência BA Core ↔ K.BA. O Browser–Repository Bridge Protocol v0 permanece read-only (ADR-0003); não há escrita/execução externa. AIVP independente e runner confiável ainda não estão integrados.
+
+ 
+## Incremento em validação — feedback durável e replanejamento após restart
+
+A PR #41 (`feature/kba-durable-feedback-ledger-v0.1`) porta seletivamente upstream #135/#137/#126. Ela fecha uma etapa da continuidade de memória operacional que a PR #39 do fork não cobria: a identidade de feedback pendente deixa de depender apenas da memória de processo do cliente.
+
+**Critérios de saída desta fatia:**
+1. DB v1→v2 preserva snapshots/eventos v1 e namespaces existentes.
+2. Intenção é commitada antes da mutação e reaberta de forma idempotente.
+3. Crash injection cobre as fronteiras entre prepare, host mutation, export e commit SQLite.
+4. Conflito de versão/fingerprint, payload corrompido e múltiplas pendências falham fechados.
+5. Replanejamento após reinicialização é testado com o host real JSONL, declarando que as fixtures de avaliação são sintéticas.
+6. CI e revisão são ligados ao HEAD exato; resultados upstream não substituem a CI do fork.
+
+**Estado:** Draft, não merged. Esta fatia não fecha o ciclo adaptativo completo. A próxima integração, depois de revisão e aceitação, será ligar feedback comprovado de uma execução governada ao mesmo fluxo de avaliação/estratégia do BA Core, mantendo Shadow Mode e baseline congelada.
+
+ 
+## Ciclo adaptativo v1 — consolidação antes de novas verticais
+
+Branch de integração: `integration/ba-adaptive-cycle-v1` (baseada na PR #41). Esta fatia combina a cadeia Phase 5.4 → 5.5 → primeiro vertical probe com a persistência K.BA, preservando os limites Shadow.
+
+### Critérios de saída do ciclo v1
+1. Temporal/provider evidence e budgets qualificados alimentam o mesmo ciclo alostático; o gate cgroup permanece separado e fail-closed.
+2. Allostasis, Homeostasis e phenotype/plasticity do World são persistidos/restaurados atomicamente, sem restaurar relógios ou ambiente antigo.
+3. Falhas antes do rename preservam o checkpoint anterior; falha pós-rename informa `CommittedButDurabilityUnconfirmed`; child-process e concorrência observam apenas snapshots completos.
+4. Engine Shadow produz candidatos tipados apenas para perfis declarados e se abstém para Unknown/stale/mismatch; `action_applied=false`.
+5. K.BA mantém intenção de feedback durável, replay idempotente condicionado a versão/fingerprint e replanejamento após restart.
+6. CI Rust 1.75/stable, crash/restart e license passam no mesmo HEAD e o diff recebe revisão independente.
+
+### Limites do ciclo v1
+A integração é completa em **Shadow Mode** e em persistência/replanejamento K.BA, não em atuação autônoma. A decisão Shadow ainda não é conectada automaticamente ao ledger K.BA: é necessário um contrato explícito de evento/validação para evitar registrar proposta como sucesso. Não existe Guardian/Actuation Helper, lease de intervenção, rollback externo ou escrita em cgroup.
+
+### Próximas dependências — sem saltar gates
+- Especificar e testar o adapter BA Core Decision → evidence-backed K.BA feedback, com distinção entre proposal, execution receipt e independently validated outcome.
+- Fechar Phase 5.6: Guardian separado, journal durável de intervenção, leases BOOTTIME-qualified e compare-before-restore.
+- Repetir provider/Shadow probes no Zyphon com cgroup delegado finito e instrumentação real do workload, em modo read-only.
+- Medir overhead CPU/RSS/I/O/wakeups e comportamento sustentado.
+- Somente após esses gates, especificar Phase 5.7: um único controller file allowlisted (memory.high) em cgroup descartável, com rollback independente validado.
+- Depois expandir CPU/I/O e, mais tarde, térmico/energia/GPU.
+
+Não abrir nova vertical enquanto a revisão/CI deste incremento e o contrato de ponte acima permanecerem pendentes.
+
+
+## Adaptive Cycle v1 — exact-HEAD software evidence
+
+Fork PR #42 passed all applicable workflows on code/test HEAD `0f3dd0eae4629d1c72f917a6717524fd3c674423`: BA Core Rust 1.75/stable, deterministic vertical cycle, checkpoint cross-process capture/restore, K.BA durable feedback/crash recovery, restart/re-planning, Bridge, RAPL tests and GPL policy.
+
+Evidence register: [BA_ADAPTIVE_CYCLE_VALIDATION_RECORD_2026-12-06.md](BA_ADAPTIVE_CYCLE_VALIDATION_RECORD_2026-12-06.md).
+
+**Remaining acceptance gates:** independent source review; repeated read-only live-provider validation on Zyphon with a finite delegated cgroup and real workload instrumentation; measured overhead; explicit BA Core outcome → K.BA evidence-backed feedback contract. Phase 5.6 Guardian/journal/leases and Phase 5.7 limited actuation remain future phases. The v1 candidate remains Shadow-only and unmerged.

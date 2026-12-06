@@ -30,6 +30,56 @@ def sample_network(version: int = 3) -> dict:
     }
 
 
+
+
+
+def feedback_network(version: int = 7) -> dict:
+    return {
+        "capabilities": {
+            "reasoning": {
+                "id": "reasoning",
+                "name": "Reasoning",
+                "domain": "cognition",
+                "intent_tags": ["answer"],
+                "context_tags": ["text"],
+                "enabled": True,
+            }
+        },
+        "components": {
+            "local-model": {
+                "id": "local-model",
+                "name": "Local Model",
+                "kind": "language_model",
+                "supported_capabilities": ["reasoning"],
+                "context_tags": ["text"],
+                "execution_target": "cpu",
+                "estimated_cost": {
+                    "cpu_millis": 100,
+                    "ram_bytes": 64,
+                    "gpu_millis": 0,
+                    "vram_bytes": 0,
+                    "npu_units": 0,
+                },
+                "resource_estimate_available": True,
+                "baseline_quality": 0.5,
+                "enabled": True,
+                "metadata": {},
+            }
+        },
+        "connections": [
+            {
+                "from": {"node_type": "capability", "id": "reasoning"},
+                "to": {"node_type": "component", "id": "local-model"},
+                "kind": "supports",
+                "weight": 0.5,
+                "observations": 0,
+                "successes": 0,
+            }
+        ],
+        "feedback_history": [],
+        "version": version,
+    }
+
 def fake_host(path: Path, log_path: Path) -> list[str]:
     path.write_text(
         """#!/usr/bin/env python3
@@ -67,7 +117,34 @@ for line in sys.stdin:
     elif kind == "export_network":
         result = {"network": state["network"]}
     elif kind == "record_feedback":
-        result = {"updated_weight": 0.9, "observations": 1}
+        payload = command["payload"]
+        feedback = payload["feedback"]
+        network = state["network"]
+        for connection in network["connections"]:
+            if (
+                connection["from"] == {"node_type": "capability", "id": feedback["capability_id"]}
+                and connection["to"] == {"node_type": "component", "id": feedback["component_id"]}
+                and connection["kind"] == "supports"
+            ):
+                previous_weight = connection["weight"]
+                target = {"success": 1.0, "partial": 0.5, "failure": 0.0}[feedback["outcome"]]
+                connection["weight"] = max(0.0, min(
+                    1.0,
+                    previous_weight + payload["learning_rate"] * (target - previous_weight)
+                ))
+                connection["observations"] += 1
+                if feedback["outcome"] == "success":
+                    connection["successes"] += 1
+                break
+        network["feedback_history"].append({**feedback, "notes": None})
+        network["version"] += 1
+        result = {
+            "previous_weight": previous_weight,
+            "updated_weight": connection["weight"],
+            "observations": connection["observations"],
+            "already_applied": False,
+            "network_version": network["version"]
+        }
     elif kind == "shutdown":
         result = {"shutdown": True}
     else:
@@ -95,6 +172,7 @@ def test_memory_store_round_trips_snapshots_and_appends_metadata_only_events(
     network = sample_network()
 
     with KbaMemoryStore(database) as store:
+        store.acquire_writer_lock()
         assert store.load_network() is None
         store.save_network(network, event_type="network_synced")
         store.save_network(network, event_type="feedback_applied")
@@ -118,6 +196,7 @@ def test_memory_store_round_trips_snapshots_and_appends_metadata_only_events(
 def test_memory_store_rejects_corrupted_snapshot_hash(tmp_path: Path) -> None:
     database = tmp_path / "memory.sqlite3"
     with KbaMemoryStore(database) as store:
+        store.acquire_writer_lock()
         store.save_network(sample_network())
 
     connection = sqlite3.connect(database)
@@ -128,14 +207,17 @@ def test_memory_store_rejects_corrupted_snapshot_hash(tmp_path: Path) -> None:
     connection.commit()
     connection.close()
 
-    with KbaMemoryStore(database) as store:
-        with pytest.raises(KbaMemoryError, match="Hash do snapshot"):
-            store.load_network()
+    with (
+        KbaMemoryStore(database) as store,
+        pytest.raises(KbaMemoryError, match="Hash do snapshot"),
+    ):
+        store.load_network()
 
 
 def test_memory_store_rejects_corrupted_event_hash(tmp_path: Path) -> None:
     database = tmp_path / "memory.sqlite3"
     with KbaMemoryStore(database) as store:
+        store.acquire_writer_lock()
         store.save_network(sample_network())
 
     connection = sqlite3.connect(database)
@@ -146,15 +228,19 @@ def test_memory_store_rejects_corrupted_event_hash(tmp_path: Path) -> None:
     connection.commit()
     connection.close()
 
-    with KbaMemoryStore(database) as store:
-        with pytest.raises(KbaMemoryError, match="Hash de evento cognitivo"):
-            store.list_events()
+    with (
+        KbaMemoryStore(database) as store,
+        pytest.raises(KbaMemoryError, match="Hash de evento cognitivo"),
+    ):
+        store.list_events()
 
 
 def test_memory_store_rejects_invalid_network_contract(tmp_path: Path) -> None:
-    with KbaMemoryStore(tmp_path / "memory.sqlite3") as store:
-        with pytest.raises(KbaMemoryError, match="Snapshot não contém"):
-            store.save_network({"version": 1})
+    with (
+        KbaMemoryStore(tmp_path / "memory.sqlite3") as store,
+        pytest.raises(KbaMemoryError, match="Snapshot não contém"),
+    ):
+        store.save_network({"version": 1})
 
 
 def test_runtime_client_persists_network_and_feedback_events(tmp_path: Path) -> None:
@@ -162,7 +248,7 @@ def test_runtime_client_persists_network_and_feedback_events(tmp_path: Path) -> 
     store = KbaMemoryStore(database)
     log = tmp_path / "host.log"
     command = fake_host(tmp_path / "fake-host.py", log)
-    network = sample_network(version=7)
+    network = feedback_network(version=7)
 
     with KbaRuntimeClient(command, timeout_seconds=2.0, memory_store=store) as client:
         client.replace_state({"network": network, "available_executors": []})
@@ -181,11 +267,16 @@ def test_runtime_client_persists_network_and_feedback_events(tmp_path: Path) -> 
         "health",
         "replace_state",
         "export_network",
+        "export_network",
         "record_feedback",
         "export_network",
         "shutdown",
     ]
-    assert store.load_network() == network
+    persisted = store.load_network()
+    assert persisted is not None
+    assert persisted["version"] == network["version"] + 1
+    assert len(persisted["feedback_history"]) == 1
+    assert persisted["connections"][0]["weight"] == pytest.approx(0.55)
     assert store.list_events(limit=10)[0]["event_type"] == "feedback_applied"
     store.close()
 
@@ -274,7 +365,9 @@ def test_runtime_client_restores_persisted_network_before_fresh_state(tmp_path: 
             "notes": None,
         }
     ]
+    store.acquire_writer_lock()
     store.save_network(persisted)
+    store.release_writer_lock()
 
     log = tmp_path / "second-host.log"
     command = fake_host(tmp_path / "second-host.py", log)
@@ -307,6 +400,7 @@ def test_memory_database_rejects_chat_and_document_payload_fields(tmp_path: Path
         }
     }
     with KbaMemoryStore(database) as store:
+        store.acquire_writer_lock()
         with pytest.raises(KbaMemoryError, match="conteúdo conversacional"):
             store.save_network(unsafe)
         store.save_network(sample_network())
@@ -335,6 +429,7 @@ def test_memory_store_strips_free_text_feedback_notes(tmp_path: Path) -> None:
     ]
 
     with KbaMemoryStore(tmp_path / "memory.sqlite3") as store:
+        store.acquire_writer_lock()
         store.save_network(network)
         persisted = store.load_network()
 
@@ -357,6 +452,7 @@ def test_default_memory_path_migrates_legacy_kia_database(tmp_path, monkeypatch)
     legacy_path = xdg / "ailocal-universal" / "kia" / "cognitive-memory.sqlite3"
     legacy_network = sample_network(version=7)
     with KbaMemoryStore(legacy_path) as legacy_store:
+        legacy_store.acquire_writer_lock()
         legacy_store.save_network(legacy_network)
 
     monkeypatch.setenv("XDG_DATA_HOME", str(xdg))

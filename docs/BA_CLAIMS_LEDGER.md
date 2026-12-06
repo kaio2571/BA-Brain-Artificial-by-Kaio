@@ -139,3 +139,41 @@ Cada novo commit que introduza capacidade ou evidência deve acrescentar uma lin
 4. link do run/artefato;
 5. resultado `PASS`, `FAIL` ou `NOT RUN`;
 6. limites não cobertos.
+
+ 
+## Candidato de continuidade — PR #41 (não integrado)
+
+| Alegação | SHA / referência | Evidência | Resultado / limite |
+|---|---|---|---|
+| Port de intenção durável de feedback | PR #41, branch `feature/kba-durable-feedback-ledger-v0.1`; upstream #137 HEAD `35149c9caabffe8d98544bd0d60fd2fda6337648` | `kba_bridge/memory.py::prepare_feedback_operation`; `kba_bridge/client.py::_apply_feedback_operation`; DB v1→v2 | **DRAFT / CI do fork pendente de conclusão no HEAD final**; a main não contém este incremento |
+| Recuperação após crash sem reaplicar plasticidade duas vezes | PR #41; upstream #137 | `tests/unit/test_kba_durable_feedback_ledger.py` cobre crash antes do dispatch, após mutação, após export, durante e depois do commit | **PENDING** até o workflow de crash recovery no SHA final; garantia local at-least-once + idempotência, não exactly-once distribuído |
+| Replanejamento após restart usando feedback persistido | PR #41; upstream #126 HEAD `eecffb2c5d8e86b86df7073838d4a172e51f46cf` | `tests/unit/test_kba_evidence_driven_memory_cycle.py::test_validated_feedback_survives_host_restart_and_changes_next_plan` | **DRAFT / candidate**; fixtures sintéticas, não evidência de benefício ambiental real |
+| Privacidade/minimização do Ledger | PR #41; upstream #135/#137 | Payload mínimo tipado, notas livres removidas, eventos metadata-only, arquivo SQLite 0600 e pragmas documentados | **CONFIGURAÇÃO IMPLEMENTADA NO CANDIDATO**; não há criptografia em repouso nem garantia de apagamento físico |
+
+ 
+## Candidato — ciclo adaptativo v1 (não integrado)
+
+| Alegação | Artefato | Evidência prevista/existente | Estado e limite |
+|---|---|---|---|
+| Checkpoint preserva estado adaptativo sem restaurar ambiente/clock antigo | `ba_core/src/adaptive_checkpoint.rs`, probe capture/verify | Rust tests, child-process termination, concorrência, dois processos Linux | **PR candidate**; FNV não autentica/cifra; sem power-loss |
+| Falha pós-rename é distinguida de falha pré-commit | `CheckpointError::CommittedButDurabilityUnconfirmed` | Teste com falha injetada de sync do diretório | **PR candidate**; não garante durabilidade do dispositivo |
+| Shadow decision é caller-owned e read-only | `adaptive_remediation.rs`, Linux cgroup modules | Unit tests e probe vertical sintético | **PR candidate**; owner/delegation ainda são declarações, não kernel attestation |
+| Ciclo BA Core liga evidência→Allostasis→Homeostasis/World→checkpoint→Shadow | `adaptive_vertical_cycle_probe.rs` | Probe determinístico sintético; exige `action_applied=false` | **PR candidate**; sem dados de workload real ou benefício causal |
+| Feedback K.BA sobrevive a crash/restart e muda o próximo plano | `kba_bridge/client.py`, `memory.py` e testes | PR #41, 42 testes crash/memory e regressão feedback→restart→replan no HEAD #41 | **PR candidate**; nova rodada no HEAD unificado necessária |
+| Decisão Shadow alimenta feedback K.BA apenas após resultado validado | Ainda sem adapter | Contrato de eventos ainda não implementado | **NOT IMPLEMENTED**; não tratar Shadow eligibility como resultado |
+| Closed-loop físico no host | Guardian/leases/Actuation Helper/Phase 5.7 | Sem teste físico de atuação neste incremento | **NOT RUN / NOT AUTHORIZED** |
+
+
+## Adaptive Cycle v1 — software acceptance record
+
+| Claim | Exact evidence | State | Limitation |
+|---|---|---|---|
+| BA Core vertical cycle compiles and executes on Rust 1.75/stable | PR #42 code/test HEAD `0f3dd0eae4629d1c72f917a6717524fd3c674423`; workflow 47705494612 and 47705499519 | **PASS — software** | Deterministic synthetic fixture; candidate remains Shadow |
+| Adaptive checkpoint capture/restore works across processes | Same HEAD; workflow 47705494612 / 47705499519 | **PASS — software/process integration** | No power-loss/kernel/storage-controller claim |
+| Checkpoint persistence fault, process interruption and concurrency tests pass | Same HEAD; BA Core workflows 47705499409 and adaptive workflow | **PASS — software** | Last successful rename wins; no logical cross-process version arbitration |
+| K.BA durable feedback/crash recovery passes | Same HEAD; workflow 47705499459; 42 Python tests | **PASS — software/process integration** | Local durable intent + at-least-once dispatch + idempotent application; not distributed exactly-once |
+| Feedback persists and changes next plan after restart | Same HEAD; workflow 47705499444 | **PASS — synthetic re-planning regression** | Does not prove real-world adaptive benefit |
+| BA Core ↔ K.BA Bridge and host safety contracts pass | Same HEAD; workflow 47705499376 | **PASS — software** | No actuation enabled |
+| Independent source review | No reviewer submission on PR #42 | **PENDING** | Must be assessed independently of implementation author |
+| Consolidated physical Zyphon validation | No run on exact consolidated HEAD | **NOT RUN** | Prior upstream host evidence is not fork evidence |
+| Causal workload benefit / market readiness | No real-workload campaign or product acceptance | **NOT RUN** | No claim made |

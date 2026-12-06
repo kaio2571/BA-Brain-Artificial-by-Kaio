@@ -1,0 +1,53 @@
+# Copyright (C) 2026 K410Sh4
+# SPDX-License-Identifier: GPL-3.0-only
+name: BA Evidence-Driven K.BA Memory Cycle
+
+on:
+  push:
+    branches:
+      - integration/ba-adaptive-cycle-v1
+    paths:
+      - "kba/**"
+      - "kba_bridge/**"
+      - "tests/unit/test_kba_evidence_driven_memory_cycle.py"
+      - ".github/workflows/ba-evidence-driven-memory-cycle.yml"
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+    branches:
+      - main
+    paths:
+      - "kba/**"
+      - "kba_bridge/**"
+      - "tests/unit/test_kba_evidence_driven_memory_cycle.py"
+      - ".github/workflows/ba-evidence-driven-memory-cycle.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  persistent-learning-cycle:
+    name: K.BA feedback → SQLite → restart → replanning
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Rust 1.75.0
+        uses: dtolnay/rust-toolchain@1.75.0
+      - name: Build the real K.BA JSONL host
+        run: cargo build --manifest-path kba/Cargo.toml --bin kba-runtime-host
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install focused test tools
+        run: >-
+          python -m pip install --disable-pip-version-check
+          "pytest>=8,<10" "ruff>=0.5"
+      - name: Ruff
+        run: ruff check tests/unit/test_kba_evidence_driven_memory_cycle.py
+      - name: Test validated feedback persistence and post-restart replanning
+        run: >-
+          python -m pytest -q
+          tests/unit/test_kba_memory.py
+          tests/unit/test_kba_evidence_driven_memory_cycle.py

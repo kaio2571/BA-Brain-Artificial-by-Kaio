@@ -62,3 +62,38 @@ SPDX-License-Identifier: GPL-3.0-only
 2. A presença de um tipo, contrato, simulador ou referência não prova uma capacidade operacional.
 3. As evidências de teste acima identificam testes presentes no código. A execução e seu resultado precisam ser vinculados a um run de CI e SHA no [Claims Ledger](BA_CLAIMS_LEDGER.md).
 4. Nenhum dado nulo de schema é inferido ou preenchido por esta matriz.
+
+ 
+## Candidatos fora da main — não contar como capacidade integrada
+
+| Capacidade | Estado fora da main | Evidência candidata | Limite |
+|---|---|---|---|
+| Feedback durável após crash e replay idempotente | **Only-in-another-branch** | PR #41: `kba_bridge/memory.py`, `kba_bridge/client.py`, testes `test_kba_durable_feedback_ledger.py` | Draft; precisa CI no HEAD final e revisão independente; single-writer POSIX; não é exactly-once distribuído |
+| Replanejamento com feedback recuperado após restart | **Only-in-another-branch** | PR #41: `test_kba_evidence_driven_memory_cycle.py::test_validated_feedback_survives_host_restart_and_changes_next_plan` | Usa fixtures sintéticas; não demonstra benefício ambiental real |
+
+ 
+## Ciclo adaptativo v1 — candidato fora da main
+
+| Capacidade | Estado | Evidência | Limite |
+|---|---|---|---|
+| AdaptiveCheckpoint com restauração transacional | **Only-in-another-branch** | `adaptive_checkpoint.rs`, probe cross-process | Não é memória arbitrária nem power-loss recovery |
+| Checkpoint fault injection/process crash/concurrency | **Only-in-another-branch** | Testes PR #82–#84 portados e classificação pós-rename #95 | Sem teste de falha de hardware/energia |
+| AdaptiveRemediation Shadow | **Only-in-another-branch** | `adaptive_remediation.rs` + Linux cgroup evidence modules | Sem atuador; owner/delegation são caller declarations |
+| Primeiro ciclo vertical BA Core | **Only-in-another-branch** | `adaptive_vertical_cycle_probe.rs` | Fixture sintética e `action_applied=false` |
+| Durable K.BA feedback/replanning | **Only-in-another-branch** | PR #41 incorporada na branch consolidada | Regressão sintética; feedback Shadow não é automaticamente ingerido |
+
+
+## Adaptive Cycle v1 — consolidated candidate
+
+| Capability | Code state | Evidence | Acceptance boundary |
+|---|---|---|---|
+| Phase 5.3 provider temporal evidence → Allostasis | Present and reused in fork | Existing fork sources plus PR #42 BA Core tests | No new clock/controller was introduced |
+| Phase 5.4 AdaptiveCheckpoint | Implemented in PR #42 branch | Rust 1.75/stable tests and separate-process probe | Checksum is corruption detection, not authenticity; no power-loss claim |
+| Phase 5.5 AdaptiveRemediation | Implemented in PR #42 branch | Shadow engine and cgroup evidence tests | `action_applied=false`; no host actuator |
+| First BA vertical cycle | Executed in PR #42 branch | Deterministic vertical probe on Rust 1.75/stable | Synthetic fixtures; no causal benefit claim |
+| K.BA durable feedback and restart/re-planning | Implemented in PR #42 branch | 42 crash/memory tests and post-restart re-planning workflow | Synthetic task feedback; exact-once distributed semantics not claimed |
+| Independent source review | Not completed | No reviewer approval on PR #42 | Required before promotion |
+| Zyphon validation of consolidated HEAD | Not executed | No exact-HEAD physical run | Required before claims of live physical adaptation |
+| Production / market readiness | Not established | No operational/customer acceptance campaign | Do not infer from CI |
+
+Full run IDs, exact SHA and limits: [BA_ADAPTIVE_CYCLE_VALIDATION_RECORD_2026-12-06.md](BA_ADAPTIVE_CYCLE_VALIDATION_RECORD_2026-12-06.md).

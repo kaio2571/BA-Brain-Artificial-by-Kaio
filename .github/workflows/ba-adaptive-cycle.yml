@@ -1,0 +1,100 @@
+# Copyright (C) 2026 K410Sh4
+# SPDX-License-Identifier: GPL-3.0-only
+name: BA Adaptive Cycle v1
+
+on:
+  push:
+    branches:
+      - integration/ba-adaptive-cycle-v1
+    paths:
+      - "ba_core/**"
+      - "docs/BA_ADAPTIVE_CHECKPOINT.md"
+      - "docs/BA_ADAPTIVE_CHECKPOINT_FAULT_INJECTION_PLAN.md"
+      - "docs/BA_PHASE_5_5_ADAPTIVE_REMEDIATION_RUNTIME_DESIGN.md"
+      - "docs/BA_FIRST_VERTICAL_CYCLE.md"
+      - "docs/BA_ADAPTIVE_CYCLE_CONSOLIDATION_V1.md"
+      - ".github/workflows/ba-adaptive-cycle.yml"
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+    branches:
+      - main
+    paths:
+      - "ba_core/**"
+      - "kba/**"
+      - "kba_bridge/**"
+      - "tests/unit/test_kba_memory.py"
+      - "tests/unit/test_kba_durable_feedback_ledger.py"
+      - "tests/unit/test_kba_evidence_driven_memory_cycle.py"
+      - "docs/BA_ADAPTIVE_CHECKPOINT.md"
+      - "docs/BA_ADAPTIVE_CHECKPOINT_FAULT_INJECTION_PLAN.md"
+      - "docs/BA_PHASE_5_5_ADAPTIVE_REMEDIATION_RUNTIME_DESIGN.md"
+      - "docs/BA_FIRST_VERTICAL_CYCLE.md"
+      - "docs/BA_ADAPTIVE_CYCLE_CONSOLIDATION_V1.md"
+      - ".github/workflows/ba-adaptive-cycle.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ba-core-msrv:
+    name: BA Adaptive Cycle / Rust 1.75.0
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ba_core
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Rust 1.75.0
+        uses: dtolnay/rust-toolchain@1.75.0
+        with:
+          components: rustfmt, clippy
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        run: cargo clippy --all-targets --all-features -- -D warnings
+      - name: Test all BA Core targets
+        run: cargo test --all-targets
+      - name: Execute deterministic adaptive vertical cycle
+        run: cargo run --release --example adaptive_vertical_cycle_probe
+      - name: Execute checkpoint capture and restore in separate processes
+        run: |
+          checkpoint_path="${RUNNER_TEMP}/ba-adaptive-checkpoint-msrv.bin"
+          cargo run --release --example adaptive_checkpoint_probe -- capture "${checkpoint_path}"
+          cargo run --release --example adaptive_checkpoint_probe -- verify "${checkpoint_path}"
+          test ! -e "${checkpoint_path}"
+      - name: Verify GPL-3.0-only policy
+        working-directory: .
+        run: bash scripts/check-license-policy.sh
+
+  ba-core-stable:
+    name: BA Adaptive Cycle / Rust stable
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ba_core
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        run: cargo clippy --all-targets --all-features -- -D warnings
+      - name: Test all BA Core targets
+        run: cargo test --all-targets
+      - name: Execute deterministic adaptive vertical cycle
+        run: cargo run --release --example adaptive_vertical_cycle_probe
+      - name: Execute checkpoint capture and restore in separate processes
+        run: |
+          checkpoint_path="${RUNNER_TEMP}/ba-adaptive-checkpoint-stable.bin"
+          cargo run --release --example adaptive_checkpoint_probe -- capture "${checkpoint_path}"
+          cargo run --release --example adaptive_checkpoint_probe -- verify "${checkpoint_path}"
+          test ! -e "${checkpoint_path}"
+      - name: Verify GPL-3.0-only policy
+        working-directory: .
+        run: bash scripts/check-license-policy.sh
