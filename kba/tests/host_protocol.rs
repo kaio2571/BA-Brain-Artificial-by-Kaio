@@ -3,9 +3,9 @@
 
 use kba_cognitive_runtime::{
     AdaptiveCognitiveNetwork, CognitiveCapability, CognitiveConnection, ComponentId,
-    ConnectionKind, DecisionJournal, ExecutionIntent, ExecutionLedger, ExecutionTarget,
-    HostState, JournalEventKind, LeaseLifecycleJournal, NetworkNode,
-    NeuralComponent, NeuralComponentKind, ResourceBudget, ResourceSnapshot, ResourceVector,
+    ConnectionKind, DecisionJournal, ExecutionIntent, ExecutionLedger, ExecutionTarget, HostState,
+    JournalEventKind, LeaseLifecycleJournal, NetworkNode, NeuralComponent, NeuralComponentKind,
+    ResourceBudget, ResourceSnapshot, ResourceVector,
 };
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
@@ -570,7 +570,10 @@ fn host_owns_configured_ledger_recovers_interrupted_work_and_exposes_read_only_p
     assert_eq!(health["ok"], true);
     assert_eq!(health["result"]["execution_ledger_configured"], true);
     assert_eq!(health["result"]["recovered_interrupted_on_startup"], 1);
-    assert_eq!(health["result"]["recovered_interrupted_leases_on_startup"], 1);
+    assert_eq!(
+        health["result"]["recovered_interrupted_leases_on_startup"],
+        1
+    );
     assert!(health["result"].get("execution_ledger_path").is_none());
 
     send(
@@ -739,7 +742,9 @@ fn host_owns_configured_ledger_recovers_interrupted_work_and_exposes_read_only_p
     );
     let lease_events = DecisionJournal.list_page(&ledger, 0, 100).unwrap();
     assert_eq!(
-        lease_events.events.iter()
+        lease_events
+            .events
+            .iter()
             .filter(|event| event.payload.kind == JournalEventKind::LeaseInterrupted)
             .count(),
         1
@@ -752,7 +757,10 @@ fn host_owns_configured_ledger_recovers_interrupted_work_and_exposes_read_only_p
         .unwrap();
     assert_eq!(second_reconciliation.interrupted_count, 0);
     assert_eq!(
-        DecisionJournal.list_page(&second_ledger, 0, 100).unwrap().events
+        DecisionJournal
+        .list_page(&second_ledger, 0, 100)
+        .unwrap()
+        .events
             .iter()
             .filter(|event| event.payload.kind == JournalEventKind::LeaseInterrupted)
             .count(),

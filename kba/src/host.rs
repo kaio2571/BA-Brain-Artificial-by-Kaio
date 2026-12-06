@@ -4,8 +4,8 @@
 use crate::{
     plan_with_executor_ids, AdaptiveCognitiveNetwork, CognitiveFeedback, CognitiveRequest,
     ComponentId, DurableLeaseRecoveryReport, ExecutionLedger, ExecutionLedgerError,
-    LeaseLifecycleJournal, RecoveryQueueCursor, ResourceBudget,
-    ResourceSnapshot, CONTRACT_SCHEMA_VERSION, MAX_LEDGER_PAGE_SIZE,
+    LeaseLifecycleJournal, RecoveryQueueCursor, ResourceBudget, ResourceSnapshot,
+    CONTRACT_SCHEMA_VERSION, MAX_LEDGER_PAGE_SIZE,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -620,10 +620,7 @@ impl RuntimeHost {
                     );
                 }
                 match serde_json::to_value(&self.recovered_lease_report) {
-                    Ok(report) => (
-                        HostResponse::success(request_id, report),
-                        false,
-                    ),
+                    Ok(report) => (HostResponse::success(request_id, report), false),
                     Err(error) => (
                         HostResponse::failure(
                             request_id,
