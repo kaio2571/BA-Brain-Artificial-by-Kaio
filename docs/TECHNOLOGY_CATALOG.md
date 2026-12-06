@@ -17,6 +17,10 @@ Este catálogo explica o propósito, o mecanismo inicial, os limites e o estado 
 | **RAG** | Recuperação de evidências | Ingestão, chunking, índice lexical/vetorial e fusão híbrida | Base descrita na integração; evidência citável não prova verdade factual |
 | **Cognitive Core** | Processamento de tarefas | Entrada, análise, decomposição, ferramentas, planejamento e traces | Componentes na integração; não presentes na main atual |
 
+### BACKBONE — implementação de plataforma em branch
+
+O pacote `ba_backbone/` é independente e usa Rust 1.91 / target `x86_64-unknown-uefi`, preservando Rust 1.75 do BA Core/K.BA. A aplicação inicial é `no_std` e faz discovery read-only de firmware, mapa de memória, Block I/O e identidade GPT. O adapter Linux H0.1 coleta PCI/USB por sysfs allowlisted. Nenhum deles instala driver, grava disco, controla firmware ou cria autoridade sobre hardware. A branch ainda não implementa instalação, Bootstrap/kernel handoff, `ExitBootServices()`, Boot Manager, Recovery, supervisor/hypervisor ou validação física no Zyphon.
+
 ## 2. Recursos, modelos e execução
 
 | Tecnologia | Para que serve | Funcionamento inicial | Estado / limite |

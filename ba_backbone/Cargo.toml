@@ -1,0 +1,35 @@
+# Copyright (C) 2026 K410Sh4
+# SPDX-License-Identifier: GPL-3.0-only
+
+[package]
+name = "ba-backbone-uefi"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.91"
+description = "Initial UEFI application foundation for BA BACKBONE"
+license = "GPL-3.0-only"
+publish = false
+
+[[bin]]
+name = "ba_setup"
+path = "src/bin/ba_setup.rs"
+
+[features]
+default = []
+qemu-smoke = []
+gpt-probe = []
+
+[target.'cfg(target_os = "uefi")'.dependencies]
+uefi = { version = "=0.41.0", default-features = false, features = ["panic_handler"] }
+
+[target.'cfg(not(target_os = "uefi"))'.dependencies]
+uefi = { version = "=0.41.0", default-features = false }
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"
+lto = true
+codegen-units = 1
+opt-level = "s"

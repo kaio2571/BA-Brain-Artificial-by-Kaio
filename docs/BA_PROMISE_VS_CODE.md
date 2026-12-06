@@ -92,7 +92,7 @@ SPDX-License-Identifier: GPL-3.0-only
 | Phase 5.5 AdaptiveRemediation | Implemented in PR #42 branch | Shadow engine and cgroup evidence tests | `action_applied=false`; no host actuator |
 | First BA vertical cycle | Executed in PR #42 branch | Deterministic vertical probe on Rust 1.75/stable | Synthetic fixtures; no causal benefit claim |
 | K.BA durable feedback and restart/re-planning | Implemented in PR #42 branch | 42 crash/memory tests and post-restart re-planning workflow | Synthetic task feedback; exact-once distributed semantics not claimed |
-| Independent source review | Not completed | No reviewer approval on PR #42 | Required before promotion |
+| Independent source review | Explicitly waived by maintainer for PR #42 | PR #42 conversation/merge record | Not an independent technical approval |
 | Zyphon validation of consolidated HEAD | Not executed | No exact-HEAD physical run | Required before claims of live physical adaptation |
 | Production / market readiness | Not established | No operational/customer acceptance campaign | Do not infer from CI |
 

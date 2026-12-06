@@ -141,25 +141,25 @@ Cada novo commit que introduza capacidade ou evidência deve acrescentar uma lin
 6. limites não cobertos.
 
  
-## Candidato de continuidade — PR #41 (não integrado)
+## Continuidade — PR #41 incorporada pela PR #42
 
 | Alegação | SHA / referência | Evidência | Resultado / limite |
 |---|---|---|---|
-| Port de intenção durável de feedback | PR #41, branch `feature/kba-durable-feedback-ledger-v0.1`; upstream #137 HEAD `35149c9caabffe8d98544bd0d60fd2fda6337648` | `kba_bridge/memory.py::prepare_feedback_operation`; `kba_bridge/client.py::_apply_feedback_operation`; DB v1→v2 | **DRAFT / CI do fork pendente de conclusão no HEAD final**; a main não contém este incremento |
-| Recuperação após crash sem reaplicar plasticidade duas vezes | PR #41; upstream #137 | `tests/unit/test_kba_durable_feedback_ledger.py` cobre crash antes do dispatch, após mutação, após export, durante e depois do commit | **PENDING** até o workflow de crash recovery no SHA final; garantia local at-least-once + idempotência, não exactly-once distribuído |
-| Replanejamento após restart usando feedback persistido | PR #41; upstream #126 HEAD `eecffb2c5d8e86b86df7073838d4a172e51f46cf` | `tests/unit/test_kba_evidence_driven_memory_cycle.py::test_validated_feedback_survives_host_restart_and_changes_next_plan` | **DRAFT / candidate**; fixtures sintéticas, não evidência de benefício ambiental real |
-| Privacidade/minimização do Ledger | PR #41; upstream #135/#137 | Payload mínimo tipado, notas livres removidas, eventos metadata-only, arquivo SQLite 0600 e pragmas documentados | **CONFIGURAÇÃO IMPLEMENTADA NO CANDIDATO**; não há criptografia em repouso nem garantia de apagamento físico |
+| Port de intenção durável de feedback | PR #41, branch `feature/kba-durable-feedback-ledger-v0.1`; upstream #137 HEAD `35149c9caabffe8d98544bd0d60fd2fda6337648` | `kba_bridge/memory.py::prepare_feedback_operation`; `kba_bridge/client.py::_apply_feedback_operation`; DB v1→v2 | **MERGED via PR #42**; CI aprovada no HEAD unificado #42 |
+| Recuperação após crash sem reaplicar plasticidade duas vezes | PR #41; upstream #137 | `tests/unit/test_kba_durable_feedback_ledger.py` cobre crash antes do dispatch, após mutação, após export, durante e depois do commit | **PASS — software/process integration** no pacote #42; garantia local at-least-once + idempotência, não exactly-once distribuído |
+| Replanejamento após restart usando feedback persistido | PR #41; upstream #126 HEAD `eecffb2c5d8e86b86df7073838d4a172e51f46cf` | `tests/unit/test_kba_evidence_driven_memory_cycle.py::test_validated_feedback_survives_host_restart_and_changes_next_plan` | **MERGED via PR #42**; fixtures sintéticas, não evidência de benefício ambiental real |
+| Privacidade/minimização do Ledger | PR #41; upstream #135/#137 | Payload mínimo tipado, notas livres removidas, eventos metadata-only, arquivo SQLite 0600 e pragmas documentados | **INTEGRADA VIA PR #42**; não há criptografia em repouso nem garantia de apagamento físico |
 
  
-## Candidato — ciclo adaptativo v1 (não integrado)
+## Ciclo adaptativo v1 — integrado à main pela PR #42
 
 | Alegação | Artefato | Evidência prevista/existente | Estado e limite |
 |---|---|---|---|
-| Checkpoint preserva estado adaptativo sem restaurar ambiente/clock antigo | `ba_core/src/adaptive_checkpoint.rs`, probe capture/verify | Rust tests, child-process termination, concorrência, dois processos Linux | **PR candidate**; FNV não autentica/cifra; sem power-loss |
-| Falha pós-rename é distinguida de falha pré-commit | `CheckpointError::CommittedButDurabilityUnconfirmed` | Teste com falha injetada de sync do diretório | **PR candidate**; não garante durabilidade do dispositivo |
-| Shadow decision é caller-owned e read-only | `adaptive_remediation.rs`, Linux cgroup modules | Unit tests e probe vertical sintético | **PR candidate**; owner/delegation ainda são declarações, não kernel attestation |
-| Ciclo BA Core liga evidência→Allostasis→Homeostasis/World→checkpoint→Shadow | `adaptive_vertical_cycle_probe.rs` | Probe determinístico sintético; exige `action_applied=false` | **PR candidate**; sem dados de workload real ou benefício causal |
-| Feedback K.BA sobrevive a crash/restart e muda o próximo plano | `kba_bridge/client.py`, `memory.py` e testes | PR #41, 42 testes crash/memory e regressão feedback→restart→replan no HEAD #41 | **PR candidate**; nova rodada no HEAD unificado necessária |
+| Checkpoint preserva estado adaptativo sem restaurar ambiente/clock antigo | `ba_core/src/adaptive_checkpoint.rs`, probe capture/verify | Rust tests, child-process termination, concorrência, dois processos Linux | **Merged via PR #42**; FNV não autentica/cifra; sem power-loss |
+| Falha pós-rename é distinguida de falha pré-commit | `CheckpointError::CommittedButDurabilityUnconfirmed` | Teste com falha injetada de sync do diretório | **Merged via PR #42**; não garante durabilidade do dispositivo |
+| Shadow decision é caller-owned e read-only | `adaptive_remediation.rs`, Linux cgroup modules | Unit tests e probe vertical sintético | **Merged via PR #42**; owner/delegation ainda são declarações, não kernel attestation |
+| Ciclo BA Core liga evidência→Allostasis→Homeostasis/World→checkpoint→Shadow | `adaptive_vertical_cycle_probe.rs` | Probe determinístico sintético; exige `action_applied=false` | **Merged via PR #42**; sem dados de workload real ou benefício causal |
+| Feedback K.BA sobrevive a crash/restart e muda o próximo plano | `kba_bridge/client.py`, `memory.py` e testes | PR #41, 42 testes crash/memory e regressão feedback→restart→replan no HEAD #41 | **Merged via PR #42**; nova rodada no HEAD unificado necessária |
 | Decisão Shadow alimenta feedback K.BA apenas após resultado validado | Ainda sem adapter | Contrato de eventos ainda não implementado | **NOT IMPLEMENTED**; não tratar Shadow eligibility como resultado |
 | Closed-loop físico no host | Guardian/leases/Actuation Helper/Phase 5.7 | Sem teste físico de atuação neste incremento | **NOT RUN / NOT AUTHORIZED** |
 
@@ -174,6 +174,20 @@ Cada novo commit que introduza capacidade ou evidência deve acrescentar uma lin
 | K.BA durable feedback/crash recovery passes | Same HEAD; workflow 47705499459; 42 Python tests | **PASS — software/process integration** | Local durable intent + at-least-once dispatch + idempotent application; not distributed exactly-once |
 | Feedback persists and changes next plan after restart | Same HEAD; workflow 47705499444 | **PASS — synthetic re-planning regression** | Does not prove real-world adaptive benefit |
 | BA Core ↔ K.BA Bridge and host safety contracts pass | Same HEAD; workflow 47705499376 | **PASS — software** | No actuation enabled |
-| Independent source review | No reviewer submission on PR #42 | **PENDING** | Must be assessed independently of implementation author |
+| Independent source review | Explicitly waived by maintainer for PR #42 | **WAIVED — no independent review** | The waiver is not an independent technical approval |
 | Consolidated physical Zyphon validation | No run on exact consolidated HEAD | **NOT RUN** | Prior upstream host evidence is not fork evidence |
 | Causal workload benefit / market readiness | No real-workload campaign or product acceptance | **NOT RUN** | No claim made |
+
+
+## BA BACKBONE / HCIS — candidate integration branch (2026-12-06)
+
+| Alegação | Referência | Evidência | Estado / limite |
+|---|---|---|---|
+| UEFI Foundation source is available in the fork candidate | `integration/ba-backbone-uefi-v0.1`, based on fork main `3f1b129a90e81ad4c0426c22c6325e4ebe294056`; source upstream PR #63 HEAD `c94a25dad4027a298aac04a05b1180a41ad851ae` | Package `ba_backbone/`, `no_std` UEFI Setup, Device Path, Block I/O, PMBR/GPT parser and opt-in `ReadBlocks` probe | **CANDIDATE BRANCH**; fork CI has not yet run on the new exact HEAD; upstream CI is provenance only |
+| BACKBONE H/S/N platform architecture | Upstream PR #73 HEAD `1e3778c74d15c38ac16056dfbfad6b5ac1bfda66` | Imported document `docs/BA_BACKBONE_PLATFORM_ARCHITECTURE.md` | **SPECIFICATION**; no Sovereign supervisor, hypervisor, Native kernel or Operating Environment Manager |
+| HCIS architecture and capability audit | Upstream PR #104 HEAD `be3548b471a03c955ed1c95224da4e03551e4e25` | `docs/BA_HARDWARE_COMPATIBILITY_AND_INITIALIZATION.md`; dated historical audit | **SPECIFICATION**; no driver resolver, package coordinator, installer or offline recovery |
+| Linux PCI/USB Hosted inventory | Upstream PR #105 exact HEAD `4be81bd1efa69c7a16f7784576a90101b780b4fa` | `ba_core/src/linux_hardware_inventory.rs`, probe and 8 fixture tests; source workflow 45443292851 and historical Zyphon inventory result | **CANDIDATE BRANCH**; upstream validation is not fork CI or current-HEAD Zyphon proof |
+| Physical Zyphon validation of fork BACKBONE | No fork execution log for the candidate SHA | No UEFI cold boot / installer / handoff log | **NOT RUN** |
+| Installer, Bootstrap, `ExitBootServices()`, Boot Manager and Recovery | No implementation artifact in the candidate scope | Gates C–F of `BA_BACKBONE_UEFI_FOUNDATION.md` | **NOT IMPLEMENTED** |
+
+The H0.1 source module is read-only and separate from BA Core telemetry. The QEMU/OVMF smoke validates only the firmware application path and the disposable virtual GPT fixtures; it does not prove installation or physical hardware boot. No upstream run or host result is promoted to a fork claim without a matching fork SHA.

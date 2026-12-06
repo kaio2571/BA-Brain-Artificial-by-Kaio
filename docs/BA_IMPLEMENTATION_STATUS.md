@@ -185,9 +185,9 @@ A PR #37 atualizou README, estado de implementação, Claims Ledger e Roadmap ap
 Não iniciar a etapa seguinte se a condição de saída da etapa atual falhar.
 
  
-## Incremento candidato — Durable Feedback Ledger v0.1 / PR #41
+## Durable Feedback Ledger v0.1 — incorporado pela PR #42
 
-**Estado:** Draft / em validação; não integrado em `main`. Branch `feature/kba-durable-feedback-ledger-v0.1`. Proveniência upstream: especificação #135 (`3d82cbf4da6e367e73f4eb4a4b2b843e8fabf616`), implementação #137 (`35149c9caabffe8d98544bd0d60fd2fda6337648`) e regressão de replanejamento #126 (`eecffb2c5d8e86b86df7073838d4a172e51f46cf`).
+**Estado:** incorporado à `main` pela PR #42 (merge `3f1b129a90e81ad4c0426c22c6325e4ebe294056`); a antiga PR #41 foi encerrada como supersedida. Proveniência upstream: especificação #135 (`3d82cbf4da6e367e73f4eb4a4b2b843e8fabf616`), implementação #137 (`35149c9caabffe8d98544bd0d60fd2fda6337648`) e regressão de replanejamento #126 (`eecffb2c5d8e86b86df7073838d4a172e51f46cf`).
 
 - `KbaMemoryStore` acrescenta DB schema v2 mantendo o schema do snapshot cognitivo v1 e migração de DB v1→v2.
 - A intenção de feedback é persistida antes da mutação do host; single-writer POSIX por namespace; no máximo uma operação pendente por namespace.
@@ -220,7 +220,7 @@ Não iniciar a etapa seguinte se a condição de saída da etapa atual falhar.
 **Não provado:** benefício causal em workload real, atuação física, Guardian/leases/rollback, power-loss durability, overhead sustentado ou prontidão comercial.
 
 
-## Exact-HEAD software validation — Adaptive Cycle v1
+## Exact-HEAD software validation — Adaptive Cycle v1 (merged)
 
 The consolidated candidate in [PR #42](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/42) passed its complete fork CI on code/test HEAD `0f3dd0eae4629d1c72f917a6717524fd3c674423`. This includes BA Core Rust 1.75/stable, the vertical and checkpoint probes, K.BA crash recovery (42 Python tests), post-restart re-planning, Bridge, RAPL collector tests and GPL policy.
 
