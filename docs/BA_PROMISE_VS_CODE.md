@@ -3,7 +3,7 @@
 Copyright (C) 2026 K410Sh4  
 SPDX-License-Identifier: GPL-3.0-only
 
-**Snapshot-base desta matriz:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` (baseline anterior à PR #32). As classificações originais abaixo descrevem esse snapshot. **Incremento posterior confirmado:** PR #39, merge commit `ae3be53cf94fdc208b3db313ee5b62c91e5b0bd6`, acrescentou os mecanismos de continuidade registrados no adendo ao final. Uma branch não integrada não conta como capacidade da `main`.
+**Snapshot-base desta matriz:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` (baseline anterior à PR #32). As classificações originais abaixo descrevem esse snapshot. **Incremento posterior confirmado:** PR #42, merge commit `3f1b129a90e81ad4c0426c22c6325e4ebe294056`, integrou o ciclo adaptativo v1. O port BACKBONE abaixo permanece candidato em branch, não parte da `main`. Uma branch não integrada não conta como capacidade da `main`.
 
 ## Critério de classificação
 
@@ -34,7 +34,8 @@ SPDX-License-Identifier: GPL-3.0-only
 | Archive ambiental e round-trip | **Implemented** | `ba-kba-bridge/src/environmental_archive.rs`; teste `environmental_series_archive_round_trip_preserves_qualified_history` e `environmental_series_archive_retry_is_idempotent` | PR #39 permite ligar referência validada do snapshot ao manifesto v2; não atualiza `environment_state` nem alimenta o controlador |
 | DevelopmentProgram | **Implemented** | `ba_core/src/development_program.rs`; teste `staged_prerequisites_require_independent_approval`, `worst_region_regression_rejects_candidate_despite_high_mean` e `rollback_discards_candidate_without_changing_active_identity` | Programa de estágios e gates; não implementa genoma, hereditariedade ou promoção automática |
 | Persistência e restore desenvolvimental P1/P2/P3 | **Implemented** | `ba-kba-bridge/src/developmental_snapshot.rs`, `developmental_restore.rs`; teste `restore_round_trip_rebuilds_validated_domains_without_mutating_active_candidate` | Restore detached/read-only; não ativa estado nem preenche campos ausentes |
-| NeuralDNA, NeuralStem e BACKBONE | **SpecificationOnly** | São referências/versionamentos persistidos pelo Bridge; `developmental_snapshot.rs::persists_identity_memory_connectome_phenotype_and_manifest_as_linked_snapshots`; estado de maturidade documentado como `SpecificationOnly` | Não há genoma executável, hereditariedade, diferenciação nem evolução de linhagem demonstrados |
+| NeuralDNA / NeuralStem | **SpecificationOnly** | Referências/versionamentos persistidos pelo Bridge; `developmental_snapshot.rs::persists_identity_memory_connectome_phenotype_and_manifest_as_linked_snapshots` | Não há genoma executável, hereditariedade ou diferenciação funcional demonstrados |
+| BA BACKBONE | **Only-in-another-branch** | Arquitetura H/S/N em `docs/BA_BACKBONE_PLATFORM_ARCHITECTURE.md`; aplicação EFI em `ba_backbone/`; inventory Hosted em `ba_core/src/linux_hardware_inventory.rs` | Port seletivo na branch `integration/ba-backbone-uefi-v0.1`; sem installer, Bootstrap/kernel handoff, Boot Manager/Recovery, supervisor/hypervisor ou validação física do fork |
 | NeuralPlugin | **Missing** | Nenhum gerenciador de plugins ou teste de instalação/isolamento identificado na árvore auditada | Contrato/nome em documentação não é runtime |
 | NeuralInjector / `.neuralinjector` | **Missing** | Nenhum parser, empacotador, validador ou teste NIP identificado na árvore auditada | Não há pacote portátil executável integrado |
 | NeuralMap | **Missing** | Nenhum editor/runtime de grafo ou teste de UI identificado na árvore auditada | Tipos Connectome/topologia não são NeuralMap |
@@ -68,8 +69,8 @@ SPDX-License-Identifier: GPL-3.0-only
 
 | Capacidade | Estado fora da main | Evidência candidata | Limite |
 |---|---|---|---|
-| Feedback durável após crash e replay idempotente | **Only-in-another-branch** | PR #41: `kba_bridge/memory.py`, `kba_bridge/client.py`, testes `test_kba_durable_feedback_ledger.py` | Draft; precisa CI no HEAD final e revisão independente; single-writer POSIX; não é exactly-once distribuído |
-| Replanejamento com feedback recuperado após restart | **Only-in-another-branch** | PR #41: `test_kba_evidence_driven_memory_cycle.py::test_validated_feedback_survives_host_restart_and_changes_next_plan` | Usa fixtures sintéticas; não demonstra benefício ambiental real |
+| Feedback durável após crash e replay idempotente | **Implemented** | PR #42 integrada; `kba_bridge/memory.py`, `kba_bridge/client.py`, testes `test_kba_durable_feedback_ledger.py` | Single-writer POSIX; garantia local at-least-once + idempotência, não exactly-once distribuído |
+| Replanejamento com feedback recuperado após restart | **Implemented** | PR #42 integrada; `test_kba_evidence_driven_memory_cycle.py::test_validated_feedback_survives_host_restart_and_changes_next_plan` | Usa fixtures sintéticas; não demonstra benefício ambiental real |
 
  
 ## Ciclo adaptativo v1 — candidato fora da main
@@ -83,17 +84,27 @@ SPDX-License-Identifier: GPL-3.0-only
 | Durable K.BA feedback/replanning | **Only-in-another-branch** | PR #41 incorporada na branch consolidada | Regressão sintética; feedback Shadow não é automaticamente ingerido |
 
 
-## Adaptive Cycle v1 — consolidated candidate
+## Adaptive Cycle v1 — integrated into main
 
 | Capability | Code state | Evidence | Acceptance boundary |
 |---|---|---|---|
 | Phase 5.3 provider temporal evidence → Allostasis | Present and reused in fork | Existing fork sources plus PR #42 BA Core tests | No new clock/controller was introduced |
-| Phase 5.4 AdaptiveCheckpoint | Implemented in PR #42 branch | Rust 1.75/stable tests and separate-process probe | Checksum is corruption detection, not authenticity; no power-loss claim |
-| Phase 5.5 AdaptiveRemediation | Implemented in PR #42 branch | Shadow engine and cgroup evidence tests | `action_applied=false`; no host actuator |
-| First BA vertical cycle | Executed in PR #42 branch | Deterministic vertical probe on Rust 1.75/stable | Synthetic fixtures; no causal benefit claim |
-| K.BA durable feedback and restart/re-planning | Implemented in PR #42 branch | 42 crash/memory tests and post-restart re-planning workflow | Synthetic task feedback; exact-once distributed semantics not claimed |
+| Phase 5.4 AdaptiveCheckpoint | Integrated by PR #42 | Rust 1.75/stable tests and separate-process probe | Checksum is corruption detection, not authenticity; no power-loss claim |
+| Phase 5.5 AdaptiveRemediation | Integrated by PR #42 | Shadow engine and cgroup evidence tests | `action_applied=false`; no host actuator |
+| First BA vertical cycle | Integrated by PR #42 | Deterministic vertical probe on Rust 1.75/stable | Synthetic fixtures; no causal benefit claim |
+| K.BA durable feedback and restart/re-planning | Integrated by PR #42 | 42 crash/memory tests and post-restart re-planning workflow | Synthetic task feedback; exact-once distributed semantics not claimed |
 | Independent source review | Explicitly waived by maintainer for PR #42 | PR #42 conversation/merge record | Not an independent technical approval |
 | Zyphon validation of consolidated HEAD | Not executed | No exact-HEAD physical run | Required before claims of live physical adaptation |
 | Production / market readiness | Not established | No operational/customer acceptance campaign | Do not infer from CI |
 
 Full run IDs, exact SHA and limits: [BA_ADAPTIVE_CYCLE_VALIDATION_RECORD_2026-12-06.md](BA_ADAPTIVE_CYCLE_VALIDATION_RECORD_2026-12-06.md).
+
+
+## BACKBONE / HCIS — port seletivo em branch (não integrado à main)
+
+| Capacidade | Estado | Evidência candidata | Limite |
+|---|---|---|---|
+| BA BACKBONE Platform Architecture (H/S/N) | **SpecificationOnly** | `docs/BA_BACKBONE_PLATFORM_ARCHITECTURE.md`, importado seletivamente da upstream PR #73 | Define autoridade e modos; não implementa supervisor, kernel, hypervisor ou Operating Environment Manager |
+| UEFI Foundation A/B | **Only-in-another-branch** | `ba_backbone/`, BA Setup `no_std`, Device Path, Block I/O, PMBR/GPT parser e probe GPT read-only | Aguardando CI do fork no HEAD exato; sem instalação, Bootstrap, kernel handoff ou Boot Manager |
+| Linux PCI/USB Hosted inventory H0.1 | **Only-in-another-branch** | `ba_core/src/linux_hardware_inventory.rs`, probe e fixtures portados da upstream PR #105 | Read-only; topologia atual não é identidade permanente; não instala drivers nem prova compatibilidade |
+| HCIS v0.1 | **SpecificationOnly** | `docs/BA_HARDWARE_COMPATIBILITY_AND_INITIALIZATION.md` e auditoria histórica #104 | Sem resolver/instalar drivers, package transaction, offline recovery ou rollback |

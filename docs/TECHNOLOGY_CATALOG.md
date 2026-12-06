@@ -9,7 +9,9 @@ Este catálogo explica o propósito, o mecanismo inicial, os limites e o estado 
 
 | Tecnologia | Para que serve | Funcionamento inicial | Estado / limite |
 |---|---|---|---|
-| **BA Core** | Substrato desenvolvimental e corpo computacional | Representa regiões, unidades, conexões, sinais, topologia e observações do ambiente | Desenvolvimento em PRs; não integrado à main |
+| **BA Core** | Substrato desenvolvimental e corpo computacional | Representa regiões, unidades, conexões, sinais, topologia e observações do ambiente | Integrado; ciclo adaptativo v1 e providers atuais têm limites documentados |
+| **BA BACKBONE** | Sustentação, autoridade e continuidade da plataforma | Modos Hosted/Sovereign/Native; boot, discovery, domínios de hardware e recuperação | Arquitetura especificada; UEFI Foundation e inventário Hosted em branch candidata, sem installer/supervisor/kernel próprio |
+| **HCIS** | Coordenação de inventário e compatibilidade de hardware | Discovery por adapters, matriz OS/kernel/ABI/driver/firmware, proveniência e validação | SpecificationOnly; H0.1 PCI/USB read-only em branch; sem resolver ou instalador |
 | **K.BA** | Runtime operacional | Rust: contratos, grafo de capacidades, planner, executores, leases, persistência e host JSONL | 0.1–0.5 descritos na integração; integração pendente |
 | **ACCA** | Seleção adaptativa de estratégia | Modela relevância, orçamento, dependências, evidência e término | Especificação e integração inicial; calibração e benchmark pendentes |
 | **NAPA** | Registro de áreas/capacidades | Classificação multilabel explicável usando análise semântica e vetores de capacidade | NAPA 1.0 implementada em branch de integração; não é executor |

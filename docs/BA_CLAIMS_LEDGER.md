@@ -159,7 +159,7 @@ Cada novo commit que introduza capacidade ou evidência deve acrescentar uma lin
 | Falha pós-rename é distinguida de falha pré-commit | `CheckpointError::CommittedButDurabilityUnconfirmed` | Teste com falha injetada de sync do diretório | **Merged via PR #42**; não garante durabilidade do dispositivo |
 | Shadow decision é caller-owned e read-only | `adaptive_remediation.rs`, Linux cgroup modules | Unit tests e probe vertical sintético | **Merged via PR #42**; owner/delegation ainda são declarações, não kernel attestation |
 | Ciclo BA Core liga evidência→Allostasis→Homeostasis/World→checkpoint→Shadow | `adaptive_vertical_cycle_probe.rs` | Probe determinístico sintético; exige `action_applied=false` | **Merged via PR #42**; sem dados de workload real ou benefício causal |
-| Feedback K.BA sobrevive a crash/restart e muda o próximo plano | `kba_bridge/client.py`, `memory.py` e testes | PR #41, 42 testes crash/memory e regressão feedback→restart→replan no HEAD #41 | **Merged via PR #42**; nova rodada no HEAD unificado necessária |
+| Feedback K.BA sobrevive a crash/restart e muda o próximo plano | `kba_bridge/client.py`, `memory.py` e testes | PR #42 final HEAD `9fe86a782a4321fd3785503430e643038e6f8f89`; crash/memory suite 42 testes e regressão feedback→restart→replan | **PASS — software/process integration**; fixtures sintéticas, não benefício ambiental real |
 | Decisão Shadow alimenta feedback K.BA apenas após resultado validado | Ainda sem adapter | Contrato de eventos ainda não implementado | **NOT IMPLEMENTED**; não tratar Shadow eligibility como resultado |
 | Closed-loop físico no host | Guardian/leases/Actuation Helper/Phase 5.7 | Sem teste físico de atuação neste incremento | **NOT RUN / NOT AUTHORIZED** |
 
@@ -168,12 +168,12 @@ Cada novo commit que introduza capacidade ou evidência deve acrescentar uma lin
 
 | Claim | Exact evidence | State | Limitation |
 |---|---|---|---|
-| BA Core vertical cycle compiles and executes on Rust 1.75/stable | PR #42 code/test HEAD `0f3dd0eae4629d1c72f917a6717524fd3c674423`; workflow 47705494612 and 47705499519 | **PASS — software** | Deterministic synthetic fixture; candidate remains Shadow |
-| Adaptive checkpoint capture/restore works across processes | Same HEAD; workflow 47705494612 / 47705499519 | **PASS — software/process integration** | No power-loss/kernel/storage-controller claim |
-| Checkpoint persistence fault, process interruption and concurrency tests pass | Same HEAD; BA Core workflows 47705499409 and adaptive workflow | **PASS — software** | Last successful rename wins; no logical cross-process version arbitration |
-| K.BA durable feedback/crash recovery passes | Same HEAD; workflow 47705499459; 42 Python tests | **PASS — software/process integration** | Local durable intent + at-least-once dispatch + idempotent application; not distributed exactly-once |
-| Feedback persists and changes next plan after restart | Same HEAD; workflow 47705499444 | **PASS — synthetic re-planning regression** | Does not prove real-world adaptive benefit |
-| BA Core ↔ K.BA Bridge and host safety contracts pass | Same HEAD; workflow 47705499376 | **PASS — software** | No actuation enabled |
+| BA Core vertical cycle compiles and executes on Rust 1.75/stable | PR #42 exact final HEAD `9fe86a782a4321fd3785503430e643038e6f8f89`; 16 applicable check-runs successful | **PASS — software** | Deterministic synthetic fixture; candidate remains Shadow |
+| Adaptive checkpoint capture/restore works across processes | Same exact PR #42 HEAD; BA Core and adaptive-cycle workflows | **PASS — software/process integration** | No power-loss/kernel/storage-controller claim |
+| Checkpoint persistence fault, process interruption and concurrency tests pass | Same exact PR #42 HEAD; BA Core and adaptive-cycle workflows | **PASS — software** | Last successful rename wins; no logical cross-process version arbitration |
+| K.BA durable feedback/crash recovery passes | Same exact PR #42 HEAD; K.BA crash-recovery workflow; 42 Python tests | **PASS — software/process integration** | Local durable intent + at-least-once dispatch + idempotent application; not distributed exactly-once |
+| Feedback persists and changes next plan after restart | Same exact PR #42 HEAD; K.BA feedback/replanning workflow | **PASS — synthetic re-planning regression** | Does not prove real-world adaptive benefit |
+| BA Core ↔ K.BA Bridge and host safety contracts pass | Same exact PR #42 HEAD; Bridge workflow | **PASS — software** | No actuation enabled |
 | Independent source review | Explicitly waived by maintainer for PR #42 | **WAIVED — no independent review** | The waiver is not an independent technical approval |
 | Consolidated physical Zyphon validation | No run on exact consolidated HEAD | **NOT RUN** | Prior upstream host evidence is not fork evidence |
 | Causal workload benefit / market readiness | No real-workload campaign or product acceptance | **NOT RUN** | No claim made |
