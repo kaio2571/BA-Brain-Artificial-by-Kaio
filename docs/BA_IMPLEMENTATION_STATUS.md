@@ -199,3 +199,22 @@ Não iniciar a etapa seguinte se a condição de saída da etapa atual falhar.
 **Evidência do fork:** PR #41, [workflow de feedback durável](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47703029377), [workflow de replanejamento](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47703029412), [License Policy](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47703029445). Os resultados finais devem ser relidos no HEAD atual da PR; os checks em execução ou de predecessor não são considerados PASS para um SHA posterior.
 
 **Limites:** garantia local de intenção durável + dispatch at-least-once + aplicação idempotente + commit atômico, não exactly-once distribuído. `validation_ref` não autentica a qualidade da avaliação. SQLite não está criptografado em repouso. `flock` é POSIX. A regressão de replanejamento usa fixtures sintéticas e não demonstra benefício adaptativo ambiental real. Não inclui adapter Ollama, atuação no host ou promoção autônoma.
+
+ 
+## Candidato de integração — ciclo adaptativo v1
+
+**Branch:** `integration/ba-adaptive-cycle-v1`  
+**Baseline da cadeia K.BA:** PR #41, HEAD `7dadbe39d407b9b3aea42bd950bd89b4d968f49c`  
+**Estado:** implementação consolidada na branch; não integrada à `main`; CI consolidada e revisão independente pendentes.
+
+- A Phase 5.3 temporal/provider convergence já existente foi reutilizada; não foram criados outro relógio, Self-Model ou controlador.
+- Phase 5.4: `AdaptiveCheckpoint` versionado, restauração transacional e testes de falha no save, encerramento abrupto de processo e concorrência.
+- Phase 5.5: `AdaptiveRemediationDecisionEngine`, identidade cgroup read-only, telemetria e Shadow records; nenhum atuador foi adicionado.
+- PR #74: probe vertical que encadeia evidência temporal, orçamento CPU/RAM, gate cgroup, Allostasis, Homeostasis, World, checkpoint e decisão Shadow.
+- K.BA: ledger de feedback durável, recuperação após crash e replanejamento depois de restart, vindos da PR #41.
+
+**Limite de integração:** o probe BA Core e a regressão K.BA são validados no mesmo pacote, mas ainda não existe um adapter que transforme uma decisão Shadow em feedback validado do K.BA. Elegibilidade Shadow não é sucesso de execução e não pode alimentar o ledger como se fosse resultado real.
+
+**Validação:** workflow `.github/workflows/ba-adaptive-cycle.yml` executa Rust 1.75.0 e stable, Clippy, todos os testes, o probe vertical e checkpoint capture/verify em processos separados. Os workflows K.BA executam crash recovery e feedback → SQLite → restart → replanning. Só os resultados no mesmo HEAD final contam como aceitação.
+
+**Não provado:** benefício causal em workload real, atuação física, Guardian/leases/rollback, power-loss durability, overhead sustentado ou prontidão comercial.
