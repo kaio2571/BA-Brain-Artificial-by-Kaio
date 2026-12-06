@@ -7,9 +7,11 @@
 
 Priorizar fundamentos integrados, observáveis e reversíveis. Cada fase precisa de contratos, testes determinísticos, evidências, documentação e critérios de saída. Fases podem se sobrepor quando isso não comprometer a integridade dos contratos.
 
-## Estado do roadmap e próximas entregas (2026-12-03)
+## Estado do roadmap e próximas entregas (2026-12-06)
 
 **Fonte única do estado atual:** [BA_IMPLEMENTATION_STATUS.md](BA_IMPLEMENTATION_STATUS.md). **Baseline de código auditada:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`. O gate histórico de continuidade foi aprovado exclusivamente no Zyphon/SHA `392b425307ce0591e53f4d6d63792597405ebec6`; nenhuma evidência física é transferida para o baseline atual.
+
+**Verificação Stage 0:** o snapshot documental/workflow `161309009e5f8eadf59c457859d83933ec80b75a` passou nos cinco workflows (K.BA Runtime, BA Core, Bridge, RAPL collectors e License Policy). O Gate 2 histórico foi corrigido nesse commit, mas a revisão independente do HEAD corrigido ainda não está registrada; o gate permanece INCONCLUSIVE. Overhead/RSS e nova execução física no Zyphon continuam NOT RUN. Não iniciar a etapa 1 antes do encerramento independente do Gate 2.
 
 ### Entregas integradas depois da base P3
 
