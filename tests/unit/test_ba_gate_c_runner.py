@@ -159,17 +159,17 @@ class GateCProbeContractTests(unittest.TestCase):
 
             fake_python = bin_directory / "python"
             fake_python.write_text(
-                "#!/usr/bin/env bash\\n"
-                "exit 0\\n",
+                "#!/usr/bin/env bash\n"
+                "exit 0\n",
                 encoding="utf-8",
             )
             fake_python.chmod(0o755)
 
             fake_rustup = bin_directory / "rustup"
             fake_rustup.write_text(
-                "#!/usr/bin/env bash\\n"
-                'printf "TEST_RUSTUP_FAIL %s\\n" "${BA_TEST_RUN_ID}" >&2\\n'
-                "exit 23\\n",
+                "#!/usr/bin/env bash\n"
+                'printf "TEST_RUSTUP_FAIL %s\n" "${BA_TEST_RUN_ID}" >&2\n'
+                "exit 23\n",
                 encoding="utf-8",
             )
             fake_rustup.chmod(0o755)
