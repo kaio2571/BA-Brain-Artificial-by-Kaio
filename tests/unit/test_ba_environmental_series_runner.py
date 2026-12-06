@@ -52,6 +52,11 @@ class EnvironmentalSeriesRunnerTests(unittest.TestCase):
             '    echo "TEST_FETCH_BLOCKED" >&2\n'
             "    exit 99\n"
             "fi\n"
+            'if [[ "${1:-}" == "fetch" ]]; then\n'
+            '    printf "FETCH_URL=%s\\n" "${3:-missing}" >&2\n'
+            '    echo "TEST_FETCH_BLOCKED" >&2\n'
+            "    exit 99\n"
+            "fi\n"
             'exec "$BA_TEST_REAL_GIT" "$@"\n',
             encoding="utf-8",
         )
@@ -116,6 +121,34 @@ class EnvironmentalSeriesRunnerTests(unittest.TestCase):
         self.assertIn("ERROR [BA-ENV-SERIES/remote]", output)
         self.assertNotIn("attacker", output)
         self.assertNotIn("TEST_FETCH_BLOCKED", output)
+
+    def test_continuity_runner_fetches_from_the_exact_verified_https_url(self):
+        self.add_origin(CANONICAL_HTTPS)
+        environment = os.environ.copy()
+        environment["HOME"] = str(self.home)
+        environment["BA_TEST_REAL_GIT"] = self.real_git
+        environment["PATH"] = (
+            str(self.bin_directory) + os.pathsep + environment.get("PATH", "")
+        )
+        runner = ROOT / "scripts" / "ba_continuity_35_validation.sh"
+        result = subprocess.run(
+            ["bash", str(runner)],
+            cwd=self.repository,
+            env=environment,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        output = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 2, output)
+        log_match = re.search(r"^LOG: (.+)$", output, re.MULTILINE)
+        self.assertIsNotNone(log_match, output)
+        log_path = Path(log_match.group(1).strip())
+        self.assertTrue(log_path.is_file(), output)
+        log = log_path.read_text(encoding="utf-8")
+        self.assertIn("remote_identity=verified", log)
+        self.assertIn("FETCH_URL=" + CANONICAL_HTTPS, log)
+        self.assertIn("TEST_FETCH_BLOCKED", log)
 
     def test_continuity_runner_rejects_substring_spoof_without_leaking_remote(self):
         self.add_origin(
