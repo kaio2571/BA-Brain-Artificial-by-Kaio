@@ -15,8 +15,6 @@ on:
     types: [opened, synchronize, reopened, edited]
     branches:
       - main
-      - main
-      - feature/kba-durable-feedback-ledger-v0.1
     paths:
       - "kba/**"
       - "kba_bridge/**"
