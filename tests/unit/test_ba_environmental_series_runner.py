@@ -47,8 +47,8 @@ class EnvironmentalSeriesRunnerTests(unittest.TestCase):
         wrapper = self.bin_directory / "git"
         wrapper.write_text(
             "#!/usr/bin/env bash\n"
-            'if [[ "${1:-}" == "-C" && "${3:-}" == "fetch" ]]; then\n'
-            '    printf "FETCH_URL=%s\n" "${5:-missing}" >&2\n'
+            'if [[ "${1:-}" == "-C" && "${5:-}" == "fetch" ]]; then\n'
+            '    printf "FETCH_URL=%s\n" "${7:-missing}" >&2\n'
             '    if [[ -n "${BA_TEST_FETCH_SHA:-}" ]]; then\n'
             '        "$BA_TEST_REAL_GIT" -C "$2" update-ref refs/remotes/origin/main "$BA_TEST_FETCH_SHA" || exit $?\n'
             '        echo "TEST_FETCH_STUBBED" >&2\n'
@@ -57,8 +57,8 @@ class EnvironmentalSeriesRunnerTests(unittest.TestCase):
             '    echo "TEST_FETCH_BLOCKED" >&2\n'
             "    exit 99\n"
             "fi\n"
-            'if [[ "${1:-}" == "fetch" ]]; then\n'
-            '    printf "FETCH_URL=%s\\n" "${3:-missing}" >&2\n'
+            'if [[ "${1:-}" == "-c" && "${3:-}" == "fetch" ]]; then\n'
+            '    printf "FETCH_URL=%s\\n" "${5:-missing}" >&2\n'
             '    echo "TEST_FETCH_BLOCKED" >&2\n'
             "    exit 99\n"
             "fi\n"
@@ -160,6 +160,14 @@ class EnvironmentalSeriesRunnerTests(unittest.TestCase):
             [self.real_git, "-C", str(self.repository), "rev-parse", "HEAD"],
             text=True,
         ).strip()
+        hook_marker = self.root / "post-checkout-hook-ran"
+        post_checkout = self.repository / ".git" / "hooks" / "post-checkout"
+        post_checkout.write_text(
+            "#!/usr/bin/env bash\\n"
+            'printf "hook-ran" > "$BA_TEST_HOOK_MARKER"\\n',
+            encoding="utf-8",
+        )
+        post_checkout.chmod(0o755)
         cargo_stub = self.bin_directory / "cargo"
         cargo_stub.write_text(
             "#!/usr/bin/env bash\n"
@@ -171,7 +179,10 @@ class EnvironmentalSeriesRunnerTests(unittest.TestCase):
 
         result = self.run_runner(
             ("2", "250", "3000", "64"),
-            extra_environment={"BA_TEST_FETCH_SHA": fetch_sha},
+            extra_environment={
+                "BA_TEST_FETCH_SHA": fetch_sha,
+                "BA_TEST_HOOK_MARKER": str(hook_marker),
+            },
         )
         output = result.stdout + result.stderr
         self.assertEqual(result.returncode, 42, output)
@@ -181,6 +192,27 @@ class EnvironmentalSeriesRunnerTests(unittest.TestCase):
         self.assertIn("RESULT_CODE=42", output)
         self.assertNotIn("RESULT_CODE=0", output)
         self.assertNotIn("RESULT: PASS", output)
+        self.assertFalse(
+            hook_marker.exists(),
+            "git worktree add executed the local post-checkout hook",
+        )
+
+    def test_continuity_runner_disables_local_git_hooks_for_remote_operations(self):
+        source = (
+            ROOT / "scripts" / "ba_continuity_35_validation.sh"
+        ).read_text(encoding="utf-8")
+        self.assertIn(
+            'git -c core.hooksPath=/dev/null fetch --no-tags "$REMOTE_URL"',
+            source,
+        )
+        self.assertIn(
+            'git -c core.hooksPath=/dev/null worktree add --detach',
+            source,
+        )
+        self.assertIn(
+            'git -C "$ROOT" -c core.hooksPath=/dev/null worktree remove',
+            source,
+        )
 
     def test_rejects_lookalike_remote_without_disclosing_url_or_fetching(self):
         self.add_origin(
