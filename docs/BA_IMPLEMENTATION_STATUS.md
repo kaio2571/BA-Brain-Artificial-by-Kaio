@@ -183,3 +183,19 @@ A PR #37 atualizou README, estado de implementação, Claims Ledger e Roadmap ap
 | 4 — Zyphon | Probe humano com comandos e sinais esperados | NOT RUN até o operador fornecer logs do SHA exato |
 
 Não iniciar a etapa seguinte se a condição de saída da etapa atual falhar.
+
+ 
+## Incremento candidato — Durable Feedback Ledger v0.1 / PR #41
+
+**Estado:** Draft / em validação; não integrado em `main`. Branch `feature/kba-durable-feedback-ledger-v0.1`. Proveniência upstream: especificação #135 (`3d82cbf4da6e367e73f4eb4a4b2b843e8fabf616`), implementação #137 (`35149c9caabffe8d98544bd0d60fd2fda6337648`) e regressão de replanejamento #126 (`eecffb2c5d8e86b86df7073838d4a172e51f46cf`).
+
+- `KbaMemoryStore` acrescenta DB schema v2 mantendo o schema do snapshot cognitivo v1 e migração de DB v1→v2.
+- A intenção de feedback é persistida antes da mutação do host; single-writer POSIX por namespace; no máximo uma operação pendente por namespace.
+- O replay valida digest, versão de rede e fingerprints de capability/component. Inconsistência permanece pending e bloqueia replay.
+- Snapshot, evento metadata-only e estado terminal são gravados na mesma transação SQLite.
+- `KbaRuntimeClient` conserva `execution_ledger_path` e APIs read-only do Execution Ledger do fork; o port não substitui essa superfície.
+- Testes adicionados cobrem falhas antes do dispatch, depois da mutação, após export, durante/depois do commit e replanejamento após restart.
+
+**Evidência do fork:** PR #41, [workflow de feedback durável](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47703029377), [workflow de replanejamento](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47703029412), [License Policy](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47703029445). Os resultados finais devem ser relidos no HEAD atual da PR; os checks em execução ou de predecessor não são considerados PASS para um SHA posterior.
+
+**Limites:** garantia local de intenção durável + dispatch at-least-once + aplicação idempotente + commit atômico, não exactly-once distribuído. `validation_ref` não autentica a qualidade da avaliação. SQLite não está criptografado em repouso. `flock` é POSIX. A regressão de replanejamento usa fixtures sintéticas e não demonstra benefício adaptativo ambiental real. Não inclui adapter Ollama, atuação no host ou promoção autônoma.
