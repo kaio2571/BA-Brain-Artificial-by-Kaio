@@ -382,7 +382,7 @@ mod tests {
             0,
             0,
         );
-        let extended1 = registers(0, 0, (1 << 2), (1 << 20) | (1 << 29));
+        let extended1 = registers(0, 0, 1 << 2, (1 << 20) | (1 << 29));
         let inventory = decode_cpuid_snapshot(
             registers(7, 0, 0, 0),
             Some(leaf1),
