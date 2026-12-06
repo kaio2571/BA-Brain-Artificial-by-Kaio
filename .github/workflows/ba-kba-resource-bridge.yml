@@ -44,6 +44,7 @@ on:
       - "scripts/ba_gate_c_runner.sh"
       - "scripts/ba_gate_c_memory_probe.py"
       - "tests/unit/test_ba_gate_c_runner.py"
+      - "tests/unit/test_ba_environmental_series_runner.py"
       - "README.md"
       - "docs/ARCHITECTURE.md"
       - "docs/BA_AUTOMATED_VALIDATION.md"
