@@ -16,10 +16,25 @@ main() {
     }
 
     umask 077
-    mkdir -p "$HOME/Downloads"
+    if ! mkdir -p "$HOME/Downloads"; then
+        echo "ERROR [BA-ENV-SERIES/logging]: não foi possível preparar ~/Downloads." >&2
+        return 2
+    fi
     STAMP="$(date +%Y%m%d-%H%M%S)"
     LOG="$HOME/Downloads/ba-environmental-series-zyphon-$STAMP.log"
+    if ! : >"$LOG"; then
+        echo "ERROR [BA-ENV-SERIES/logging]: não foi possível criar o log em ~/Downloads." >&2
+        return 2
+    fi
     STATE_PARENT="$HOME/.local/state/ba"
+
+    report_error() {
+        local stage="$1"
+        local message="$2"
+        printf 'ERROR [BA-ENV-SERIES/%s]: %s\\n' "$stage" "$message" >&2
+        printf 'ERROR [BA-ENV-SERIES/%s]: %s\\n' "$stage" "$message" >>"$LOG"
+        printf 'LOG=%s\\n' "$LOG" >&2
+    }
 
     SAMPLES="${1:-6}"
     INTERVAL_MS="${2:-250}"
@@ -27,30 +42,30 @@ main() {
     MAX_SAMPLES="${4:-64}"
 
     if [[ $# -gt 4 ]]; then
-        echo "ERROR [BA-ENV-SERIES/arguments]: esperado no máximo quatro parâmetros." >&2
+        report_error "arguments" "esperado no máximo quatro parâmetros."
         echo "usage: bash scripts/ba_environmental_series_zyphon.sh [sample-count] [interval-ms] [freshness-ms] [max-samples-per-stream]" >&2
         return 2
     fi
 
     # Validate the complete CLI envelope before fetching or compiling remote code.
     if [[ ! "$SAMPLES" =~ ^[1-9][0-9]{0,2}$ ]] || (( SAMPLES < 2 || SAMPLES > 128 )); then
-        echo "ERROR [BA-ENV-SERIES/arguments]: sample-count deve estar entre 2 e 128." >&2
+        report_error "arguments" "sample-count deve estar entre 2 e 128."
         return 2
     fi
     if [[ ! "$INTERVAL_MS" =~ ^[1-9][0-9]{0,4}$ ]] || (( INTERVAL_MS > 60000 )); then
-        echo "ERROR [BA-ENV-SERIES/arguments]: interval-ms deve estar entre 1 e 60000." >&2
+        report_error "arguments" "interval-ms deve estar entre 1 e 60000."
         return 2
     fi
     if [[ ! "$FRESHNESS_MS" =~ ^[1-9][0-9]{0,5}$ ]] || (( FRESHNESS_MS > 300000 )); then
-        echo "ERROR [BA-ENV-SERIES/arguments]: freshness-ms deve estar entre 1 e 300000." >&2
+        report_error "arguments" "freshness-ms deve estar entre 1 e 300000."
         return 2
     fi
     if [[ ! "$MAX_SAMPLES" =~ ^[1-9][0-9]{0,3}$ ]] || (( MAX_SAMPLES < 2 || MAX_SAMPLES > 4096 )); then
-        echo "ERROR [BA-ENV-SERIES/arguments]: max-samples-per-stream deve estar entre 2 e 4096." >&2
+        report_error "arguments" "max-samples-per-stream deve estar entre 2 e 4096."
         return 2
     fi
     if (( SAMPLES * INTERVAL_MS > 600000 )); then
-        echo "ERROR [BA-ENV-SERIES/arguments]: janela total de amostragem limitada a 600000 ms." >&2
+        report_error "arguments" "janela total de amostragem limitada a 600000 ms."
         return 2
     fi
 
