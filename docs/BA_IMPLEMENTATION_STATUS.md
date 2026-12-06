@@ -30,7 +30,7 @@ SPDX-License-Identifier: GPL-3.0-only
 - Branch de referência: `main`.
 - Baseline funcional auditada: `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`.
 - Snapshot de documentação/workflows verificado: `161309009e5f8eadf59c457859d83933ec80b75a`.
-- Último incremento funcional após a baseline histórica Stage 0: PR #43 (`e55407fd2b1ef33acc8aa05285784c9a783667d3`), que integrou o BACKBONE UEFI Foundation, Linux Hosted inventory H0.1 e Platform Discovery H0.2. A PR #43 passou 7/7 workflows de PR e 14/14 check-runs no HEAD exato `e6b166fb29b3ec7457d3b09cadee5d9a59932e3e`; revisão independente dispensada pelo mantenedor, sem parecer independente. PR #42 (`3f1b129a90e81ad4c0426c22c6325e4ebe294056`) continua sendo a integração do ciclo adaptativo v1. O HEAD atual é dinâmico e deve ser lido do Git.
+- Último incremento funcional após a baseline histórica Stage 0: PR #43 (`e55407fd2b1ef33acc8aa05285784c9a783667d3`), que integrou o BACKBONE UEFI Foundation, Linux Hosted inventory H0.1 e Platform Discovery H0.2. A PR #43 passou 7/7 workflows de PR e 14/14 check-runs no HEAD exato `e6b166fb29b3ec7457d3b09cadee5d9a59932e3fe`; revisão independente dispensada pelo mantenedor, sem parecer independente. PR #42 (`3f1b129a90e81ad4c0426c22c6325e4ebe294056`) continua sendo a integração do ciclo adaptativo v1. O HEAD atual é dinâmico e deve ser lido do Git.
 - Árvore da baseline funcional: 150 arquivos; 66 arquivos Rust; 9 arquivos Python; 6 scripts shell; 51 documentos em `docs/`.
 - `AGENTS.md`: não encontrado na árvore da baseline; os contratos IA Roadmap foram aplicados externamente e estão registrados nesta reconciliação.
 - Cargo na `main` antes do port BACKBONE: três crates independentes com manifestos locais; ainda não há workspace raiz. Esta branch acrescenta `ba_backbone/` como pacote independente, com `Cargo.lock` próprio e Rust 1.91, sem alterar o MSRV Rust 1.75 do BA Core/K.BA.
@@ -231,7 +231,7 @@ Detailed workflow/run provenance and limits: [BA_ADAPTIVE_CYCLE_VALIDATION_RECOR
 
 ## BA BACKBONE — fundação integrada e evolução H0.3 em revisão (2026-12-06)
 
-**Estado integrado:** PR #43 merged em `main` no commit `e55407fd2b1ef33acc8aa05285784c9a783667d3`, a partir do HEAD `e6b166fb29b3ec7457d3b09cadee5d9a59932e3e`; base `3f1b129a90e81ad4c0426c22c6325e4ebe294056`.  
+**Estado integrado:** PR #43 merged em `main` no commit `e55407fd2b1ef33acc8aa05285784c9a783667d3`, a partir do HEAD `e6b166fb29b3ec7457d3b09cadee5d9a59932e3fe`; base `3f1b129a90e81ad4c0426c22c6325e4ebe294056`.  
 **Validação PR #43:** 7/7 workflows de PR e 14/14 check-runs passaram no HEAD exato. A revisão independente foi dispensada pelo mantenedor; não houve parecer independente.
 
 - `ba_backbone/`: crate isolado `no_std`, target `x86_64-unknown-uefi`, Rust 1.91; BA Setup, firmware/memory-map discovery, Block I/O, Device Path, geometria e validação PMBR/GPT primária/backup. H0.2 acrescenta CPUID do processador corrente e presença de GUIDs ACPI/SMBIOS, sem parser de payloads.
