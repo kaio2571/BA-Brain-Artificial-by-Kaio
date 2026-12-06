@@ -149,3 +149,16 @@ Cada novo commit que introduza capacidade ou evidência deve acrescentar uma lin
 | Recuperação após crash sem reaplicar plasticidade duas vezes | PR #41; upstream #137 | `tests/unit/test_kba_durable_feedback_ledger.py` cobre crash antes do dispatch, após mutação, após export, durante e depois do commit | **PENDING** até o workflow de crash recovery no SHA final; garantia local at-least-once + idempotência, não exactly-once distribuído |
 | Replanejamento após restart usando feedback persistido | PR #41; upstream #126 HEAD `eecffb2c5d8e86b86df7073838d4a172e51f46cf` | `tests/unit/test_kba_evidence_driven_memory_cycle.py::test_validated_feedback_survives_host_restart_and_changes_next_plan` | **DRAFT / candidate**; fixtures sintéticas, não evidência de benefício ambiental real |
 | Privacidade/minimização do Ledger | PR #41; upstream #135/#137 | Payload mínimo tipado, notas livres removidas, eventos metadata-only, arquivo SQLite 0600 e pragmas documentados | **CONFIGURAÇÃO IMPLEMENTADA NO CANDIDATO**; não há criptografia em repouso nem garantia de apagamento físico |
+
+ 
+## Candidato — ciclo adaptativo v1 (não integrado)
+
+| Alegação | Artefato | Evidência prevista/existente | Estado e limite |
+|---|---|---|---|
+| Checkpoint preserva estado adaptativo sem restaurar ambiente/clock antigo | `ba_core/src/adaptive_checkpoint.rs`, probe capture/verify | Rust tests, child-process termination, concorrência, dois processos Linux | **PR candidate**; FNV não autentica/cifra; sem power-loss |
+| Falha pós-rename é distinguida de falha pré-commit | `CheckpointError::CommittedButDurabilityUnconfirmed` | Teste com falha injetada de sync do diretório | **PR candidate**; não garante durabilidade do dispositivo |
+| Shadow decision é caller-owned e read-only | `adaptive_remediation.rs`, Linux cgroup modules | Unit tests e probe vertical sintético | **PR candidate**; owner/delegation ainda são declarações, não kernel attestation |
+| Ciclo BA Core liga evidência→Allostasis→Homeostasis/World→checkpoint→Shadow | `adaptive_vertical_cycle_probe.rs` | Probe determinístico sintético; exige `action_applied=false` | **PR candidate**; sem dados de workload real ou benefício causal |
+| Feedback K.BA sobrevive a crash/restart e muda o próximo plano | `kba_bridge/client.py`, `memory.py` e testes | PR #41, 42 testes crash/memory e regressão feedback→restart→replan no HEAD #41 | **PR candidate**; nova rodada no HEAD unificado necessária |
+| Decisão Shadow alimenta feedback K.BA apenas após resultado validado | Ainda sem adapter | Contrato de eventos ainda não implementado | **NOT IMPLEMENTED**; não tratar Shadow eligibility como resultado |
+| Closed-loop físico no host | Guardian/leases/Actuation Helper/Phase 5.7 | Sem teste físico de atuação neste incremento | **NOT RUN / NOT AUTHORIZED** |
