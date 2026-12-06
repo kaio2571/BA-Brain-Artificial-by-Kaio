@@ -257,18 +257,28 @@ pub fn decode_cpuid_snapshot(
 #[cfg(target_arch = "x86_64")]
 #[must_use]
 pub fn discover_current_processor() -> X86ProcessorInventory {
-    use core::arch::x86_64::__cpuid;
-
-    let basic_0 = cpuid_registers(__cpuid(0));
-    let extended_0 = cpuid_registers(__cpuid(0x8000_0000));
-    let basic_1 = (basic_0.eax >= 1).then(|| cpuid_registers(__cpuid(1)));
-    let basic_7 = (basic_0.eax >= 7).then(|| cpuid_registers(__cpuid(7)));
-    let extended_1 = (extended_0.eax >= 0x8000_0001).then(|| cpuid_registers(__cpuid(0x8000_0001)));
-    let extended_8 = (extended_0.eax >= 0x8000_0008).then(|| cpuid_registers(__cpuid(0x8000_0008)));
+    let basic_0 = read_cpuid_leaf(0);
+    let extended_0 = read_cpuid_leaf(0x8000_0000);
+    let basic_1 = (basic_0.eax >= 1).then(|| read_cpuid_leaf(1));
+    let basic_7 = (basic_0.eax >= 7).then(|| read_cpuid_leaf(7));
+    let extended_1 =
+        (extended_0.eax >= 0x8000_0001).then(|| read_cpuid_leaf(0x8000_0001));
+    let extended_8 =
+        (extended_0.eax >= 0x8000_0008).then(|| read_cpuid_leaf(0x8000_0008));
 
     decode_cpuid_snapshot(
         basic_0, basic_1, basic_7, extended_0, extended_1, extended_8,
     )
+}
+
+#[cfg(target_arch = "x86_64")]
+fn read_cpuid_leaf(leaf: u32) -> CpuidRegisters {
+    use core::arch::x86_64::__cpuid;
+
+    // SAFETY: CPUID is part of the x86_64 ISA. This helper is compiled only
+    // for x86_64; callers query leaf 0 first and check the reported maximum
+    // before requesting any optional basic or extended leaf. CPUID is read-only.
+    cpuid_registers(unsafe { __cpuid(leaf) })
 }
 
 #[cfg(target_arch = "x86_64")]
