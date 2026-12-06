@@ -72,6 +72,11 @@ class KbaRuntimeClient:
 
     O cliente é síncrono e thread-safe: apenas uma solicitação fica em voo por vez.
     O stdout do processo é reservado ao protocolo; stderr permanece ligado ao host.
+
+    Quando ``memory_store`` é configurado, a sessão mantém um lock escritor
+    exclusivo por namespace. Feedback é preparado como intenção SQLite durável
+    antes do dispatch; pendências são reconciliadas após a restauração da rede
+    persistida em ``replace_state``, com validação de versão e fingerprints.
     """
 
     def __init__(
