@@ -5,7 +5,7 @@ name: BA Evidence-Driven K.BA Memory Cycle
 on:
   push:
     branches:
-      - feature/kba-durable-feedback-ledger-v0.1
+      - integration/ba-adaptive-cycle-v1
     paths:
       - "kba/**"
       - "kba_bridge/**"
