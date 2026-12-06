@@ -139,3 +139,13 @@ Cada novo commit que introduza capacidade ou evidência deve acrescentar uma lin
 4. link do run/artefato;
 5. resultado `PASS`, `FAIL` ou `NOT RUN`;
 6. limites não cobertos.
+
+ 
+## Candidato de continuidade — PR #41 (não integrado)
+
+| Alegação | SHA / referência | Evidência | Resultado / limite |
+|---|---|---|---|
+| Port de intenção durável de feedback | PR #41, branch `feature/kba-durable-feedback-ledger-v0.1`; upstream #137 HEAD `35149c9caabffe8d98544bd0d60fd2fda6337648` | `kba_bridge/memory.py::prepare_feedback_operation`; `kba_bridge/client.py::_apply_feedback_operation`; DB v1→v2 | **DRAFT / CI do fork pendente de conclusão no HEAD final**; a main não contém este incremento |
+| Recuperação após crash sem reaplicar plasticidade duas vezes | PR #41; upstream #137 | `tests/unit/test_kba_durable_feedback_ledger.py` cobre crash antes do dispatch, após mutação, após export, durante e depois do commit | **PENDING** até o workflow de crash recovery no SHA final; garantia local at-least-once + idempotência, não exactly-once distribuído |
+| Replanejamento após restart usando feedback persistido | PR #41; upstream #126 HEAD `eecffb2c5d8e86b86df7073838d4a172e51f46cf` | `tests/unit/test_kba_evidence_driven_memory_cycle.py::test_validated_feedback_survives_host_restart_and_changes_next_plan` | **DRAFT / candidate**; fixtures sintéticas, não evidência de benefício ambiental real |
+| Privacidade/minimização do Ledger | PR #41; upstream #135/#137 | Payload mínimo tipado, notas livres removidas, eventos metadata-only, arquivo SQLite 0600 e pragmas documentados | **CONFIGURAÇÃO IMPLEMENTADA NO CANDIDATO**; não há criptografia em repouso nem garantia de apagamento físico |
