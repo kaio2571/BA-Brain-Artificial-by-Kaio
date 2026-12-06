@@ -154,3 +154,33 @@ O inventário Linux H0.1 é uma capacidade complementar do modo Hosted, não sub
 7. Somente então executar ensaio físico controlado no Zyphon, com logs ligados ao SHA exato, target explícito e confirmação humana.
 
 **Conclusão:** este incremento estabelece uma primeira base de execução pré-boot e uma fonte read-only de inventário Hosted. Ainda não entrega um BACKBONE instalado, um sistema operacional próprio, um hypervisor ou um ambiente nativo autônomo. O caminho foi aberto sem conceder autoridade de hardware antes dos gates necessários.
+
+## 8. Reconciliação pós-merge — PR #43 e continuidade H0.3
+
+Esta seção atualiza o estado do fork após a auditoria pré-merge acima, preservando os snapshots históricos das seções anteriores.
+
+### PR #43 — integração confirmada
+
+- **Estado:** merged em main; squash commit e55407fd2b1ef33acc8aa05285784c9a783667d3.
+- **HEAD final da PR:** e6b166fb29b3ec7457d3b09cadee5d9a59932e3f; base anterior: 3f1b129a90e81ad4c0426c22c6325e4ebe294056.
+- **Escopo integrado:** UEFI Foundation, BA Setup, read-only memory/firmware/Block I/O/Device Path/GPT, H0.2 CPUID do logical processor atual, resumo de presença dos GUIDs UEFI ACPI/SMBIOS, Hosted PCI/USB inventory H0.1, arquitetura H/S/N e documentação HCIS.
+- **CI pré-merge no HEAD exato:** 7/7 workflows de PR e 14/14 check-runs concluídos em success. UEFI workflow 47712452422: 63 testes da crate, cargo fmt --check, Clippy default e features qemu-smoke,gpt-probe, build x86_64-unknown-uefi, validação PE/COFF e QEMU/OVMF smoke. O Hosted inventory foi validado junto à suíte BA Core e Rust 1.75/stable.
+- **Revisão independente:** não ocorreu; foi dispensada pelo mantenedor antes do merge. O resultado da CI não substitui esse parecer.
+- **Validação física:** BACKBONE/UEFI cold boot no Zyphon continua NOT RUN. O smoke virtual não prova instalação ou handoff.
+
+### H0.3 — Draft PR #44
+
+- Branch: integration/ba-backbone-firmware-tables-h0.3; PR https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/44; base main em e55407fd2b1ef33acc8aa05285784c9a783667d3.
+- Implementa ba_backbone/src/firmware_tables.rs: validação pura/bounded de ACPI RSDP, SDT header e RSDT/XSDT; SMBIOS 2.x/3.x entry points e percurso bounded de estruturas/strings/handles/end marker.
+- O módulo não usa unsafe, não aloca, não acessa Configuration Table diretamente e não dereferencia endereço físico. Recebe slices de bytes fornecidos pelo chamador; os endereços ACPI/SMBIOS permanecem metadados.
+- Limites explícitos: 1 MiB por SDT, 256 entradas de root table, 4 MiB para SMBIOS e 1.024 estruturas. A implementação é uma etapa de validação estrutural, não topologia completa ou descoberta física.
+- **Estado:** candidata; CI e revisão independentes devem ser avaliadas no HEAD final. Não integrada à main nesta revisão da documentação.
+
+### Próxima ordem técnica
+
+1. Fechar H0.3 com CI exata, casos adversariais e revisão de especificação.
+2. H0.4: contrato de aquisição/mapeamento com intervalo físico completo, overflow, limites, checagem de cobertura no mapa de memória UEFI e lifecycle de mapeamento; somente então considerar dereferência.
+3. H0.5: parsers ACPI específicos MADT/SRAT/SLIT/MCFG e reconciliação de topologia com CPUID/SMBIOS, sem transformar observação em autoridade.
+4. Depois de evidência suficiente: desenho separado de Bootstrap, boot-information ABI e ExitBootServices; por último Boot Manager, Recovery e instalação descartável.
+
+O Hosted, Sovereign e Native continuam sendo modos com fronteiras de autoridade distintas. O Hosted está em descoberta read-only; Sovereign e Native continuam especificações, não runtimes instalados.
