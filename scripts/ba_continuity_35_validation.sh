@@ -50,7 +50,7 @@ cleanup() {
         rm -rf -- "$TMP_OUTPUT"
     fi
     if [[ -n "$WORKTREE" && -d "$WORKTREE" && -n "$ROOT" && -n "$LOG" ]]; then
-        git -C "$ROOT" worktree remove --force "$WORKTREE" >>"$LOG" 2>&1 || true
+        git -C "$ROOT" -c core.hooksPath=/dev/null worktree remove --force "$WORKTREE" >>"$LOG" 2>&1 || true
     fi
     if [[ -n "$JOURNAL" && -d "$JOURNAL" && -n "$LOG" ]]; then
         printf 'journal_preserved=%s\n' "$JOURNAL" >>"$LOG"
@@ -116,7 +116,7 @@ printf 'current_cgroup=%s\n' "$(awk -F: '$1 == "0" && $2 == "" {print $3; exit}'
 printf 'boot_id=%s\n' "$(cat /proc/sys/kernel/random/boot_id)"
 
 printf '\n=== FETCH AND PIN MAIN ===\n'
-git fetch --no-tags "$REMOTE_URL" "+refs/heads/$BRANCH:refs/remotes/$REMOTE/$BRANCH" ||
+git -c core.hooksPath=/dev/null fetch --no-tags "$REMOTE_URL" "+refs/heads/$BRANCH:refs/remotes/$REMOTE/$BRANCH" ||
     fail "git-fetch" "Não foi possível buscar $REMOTE/$BRANCH." 2
 REMOTE_MAIN="$(git rev-parse "refs/remotes/$REMOTE/$BRANCH^{commit}")" ||
     fail "git-ref" "Não foi possível resolver origin/main."
@@ -137,7 +137,7 @@ printf 'ledger_reconciliation_lease_journal_merge=verified\n'
 WORKTREE="/tmp/ba-continuity-35-$STAMP"
 [[ ! -e "$WORKTREE" ]] ||
     fail "worktree" "Caminho temporário já existe: $WORKTREE" 2
-git worktree add --detach "$WORKTREE" "$REMOTE_MAIN" ||
+git -c core.hooksPath=/dev/null worktree add --detach "$WORKTREE" "$REMOTE_MAIN" ||
     fail "worktree" "Não foi possível preparar worktree isolada." 2
 [[ "$(git -C "$WORKTREE" rev-parse HEAD)" == "$REMOTE_MAIN" ]] ||
     fail "worktree" "SHA da worktree não corresponde a origin/main."
