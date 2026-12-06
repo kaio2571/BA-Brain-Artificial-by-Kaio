@@ -63,7 +63,7 @@ The initial EFI target is `x86_64-unknown-uefi`. Architecture-neutral interfaces
 | UEFI target selection | SPECIFIED | CI cross-build |
 | `no_std` UEFI entry point | IMPLEMENTED IN BRANCH | `ba_backbone/src/bin/ba_setup.rs` |
 | Firmware console identity output | IMPLEMENTED IN SOURCE; application execution demonstrated by QEMU debugcon marker | QEMU + OVMF smoke run `45071986709` |
-| Hardware Discovery | PARTIAL IMPLEMENTATION; DEVICE INVENTORY + TOPOLOGY CI-DEMONSTRATED | Firmware identity and memory map; Device Path byte inventory/fingerprint; Block I/O metadata and checked capacity; host-side contracts; QEMU application boot. Stable identity and numeric runtime inventory assertions remain pending |
+| Hardware Discovery | PARTIAL IMPLEMENTATION; READ-ONLY H0.2 ADDED IN CANDIDATE BRANCH | Firmware identity/memory map, Block I/O and Device Path; current-processor CPUID snapshot; ACPI/SMBIOS configuration-table GUID presence only. Exact-HEAD validation for H0.2 is pending; table payloads and platform topology are not parsed |
 | Disk selection and partitioning | PROPOSAL | GPT/FAT32 test-disk implementation |
 | Installation manifest and hashes | PROPOSAL | Versioned schema and corruption tests |
 | BA Bootstrap | PROPOSAL | Separate EFI executable |
@@ -146,13 +146,18 @@ Integrity rules:
 - [x] QEMU + OVMF launches BA Setup and captures the application debugcon marker.
 
 ### Gate B — Setup and discovery
-- [ ] Runtime architecture detection (the binary is currently built for x86_64; it does not yet query a processor-identification protocol).
+- [x] CPUID snapshot for the current logical processor: vendor, maximum basic/extended leaves, family/model/stepping, selected hardware flags and reported physical-address width (H0.2 candidate; exact-HEAD CI pending).
+- [ ] Enumerate every logical processor and derive package/core/cache topology; current code reads only the processor executing BA Setup.
 - [x] Firmware vendor, firmware revision and UEFI specification revision.
 - [x] Memory-map summary with descriptor categories, page counts and conventional-memory bytes.
 - [x] Block I/O protocol handle enumeration.
 - [x] Block I/O media metadata and checked capacity calculation; CI passed in run `45075527419`.
 - [x] Device Path byte inventory, node count and diagnostic fingerprint; CI passed in run `45075527419`.
 - [x] Device Path node parsing and current-session parent/partition relationship matching; CI passed in run `45077003561`.
+- [x] Presence inventory of ACPI 1.x/2.0+ and SMBIOS legacy/3.x GUIDs in the UEFI Configuration Table; pointer nullness only, without dereferencing or validating payloads (H0.2 candidate; exact-HEAD CI pending).
+- [ ] Validate and parse RSDP/RSDT/XSDT and SMBIOS entry points/structures with bounded physical-memory range checks and checksums.
+- [ ] Parse MADT/SRAT/SLIT for APIC and NUMA topology; no topology data is claimed by H0.2.
+- [ ] Enumerate PCI root bridges and PCIe topology without writing configuration registers.
 - [ ] Stable physical-device identity across boots; current handle ordinals and Device Path fingerprints are not persistent identities.
 - [x] No disk mutation during discovery.
 
@@ -211,7 +216,7 @@ The Rust UEFI target supports `no_std` cross-compilation and emits PE32+ images.
 
 ## 11. Next implementation action
 
-Gate A, Device Inventory and the first Device Path topology increment are demonstrated by CI and synthetic contracts. The current Gate B implementation validates Device Path nodes, extracts Hard Drive Media metadata and correlates a logical-partition path with exactly one current non-partition Block I/O parent path; absent and duplicate candidates fail closed. The successful code acceptance run is `45077003561`. This is not persistent physical identity: Device Path fingerprints and current handle ordinals are diagnostic/topological only. The QEMU smoke still does not exercise a partitioned virtual disk. Keep Setup read-only until on-media identity evidence, duplicate detection, target revalidation and confirmation are implemented. Disk-writing code remains out of scope.
+Gate A, Device Inventory and the first Device Path topology increment are demonstrated by CI and synthetic contracts. H0.2 adds source code for current-processor CPUID and UEFI configuration-table presence, with exact-HEAD validation pending. The current Gate B implementation validates Device Path nodes, extracts Hard Drive Media metadata and correlates a logical-partition path with exactly one current non-partition Block I/O parent path; absent and duplicate candidates fail closed. The successful code acceptance run is `45077003561`. This is not persistent physical identity: Device Path fingerprints and current handle ordinals are diagnostic/topological only. The QEMU smoke still does not exercise a partitioned virtual disk. Keep Setup read-only. H0.2 does not read ACPI/SMBIOS payloads or claim full CPU/NUMA/PCIe topology. Add bounded parsers and independent validation before using table contents for resource or boot decisions. Disk-writing code remains out of scope.
 
 
 ## 12. Device Inventory implementation contract

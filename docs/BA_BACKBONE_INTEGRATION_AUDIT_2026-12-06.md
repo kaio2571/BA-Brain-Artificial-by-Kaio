@@ -94,6 +94,17 @@ Foram adicionados documentos separados para:
 
 HCIS não passa a carregar drivers. No modo Hosted, o SO mantém a autoridade. No modo Sovereign, o supervisor e Hardware Service Domains determinariam autoridade/isolamento. No modo Native, o kernel/ambiente selecionado precisa fornecer ABI e stack compatíveis. Nenhum desses dois últimos runtimes existe ainda.
 
+### 3.4 Gate B H0.2 — CPU e presença de tabelas de firmware
+
+O incremento H0.2 adiciona ao pacote UEFI, ainda na branch candidata:
+
+- snapshot CPUID do logical processor que executa BA Setup: vendor, máximos de folhas básica/estendida, family/model/stepping, largura física reportada e bits de recursos selecionados;
+- resumo das entradas UEFI Configuration Table para ACPI 1.x/2.0+ e SMBIOS legado/3.x, incluindo contagem de ponteiros não nulos;
+- decodificação pura dos registradores CPUID e resumo de GUIDs com fixtures sintéticas, sem alocação e sem I/O.
+
+**Limite semântico:** o CPUID é do processador corrente, não de todos os núcleos. AVX/OSXSAVE são bits reportados pelo hardware; XCR0 não é consultado e prontidão para executar AVX não é afirmada. A presença de GUID e de ponteiro não nulo não valida checksum, endereço, versão ou conteúdo ACPI/SMBIOS. Nenhuma tabela física é desreferenciada. NUMA/SRAT/SLIT, MADT/APIC topology e PCIe continuam pendentes.
+
+**Validação deste novo HEAD:** pendente de CI exata, build UEFI/QEMU/OVMF e revisão independente. Resultados anteriores da PR #43 no SHA c0dcfda5888368a53ee8f1903c8ba444410928f9 não são transferidos automaticamente ao novo commit.
 ## 4. Regras de segurança preservadas
 
 1. A aplicação UEFI padrão é de descoberta; não instala, particiona, formata nem escreve em mídia.
@@ -121,7 +132,7 @@ O inventário Linux H0.1 é uma capacidade complementar do modo Hosted, não sub
 
 ## 6. Lacunas que não devem ser escondidas
 
-- CPUID, SMBIOS, ACPI e inventário completo de CPU/cache/NUMA/PCIe não estão concluídos pela atual aplicação UEFI.
+- H0.2 cobre apenas CPUID do processador corrente e presença de GUIDs ACPI/SMBIOS na UEFI Configuration Table; não lê payloads nem valida tabelas. CPU/cache/topologia multiprocessador, parsers ACPI/SMBIOS, NUMA e PCIe completos permanecem pendentes.
 - Não há instalador GPT/FAT32, seleção persistente de destino, escrita, transação ou rollback de instalação.
 - Não há BA Bootstrap independente, loader de kernel, formato/assinatura de imagem, boot-information ABI ou passagem validada de mapa de memória.
 - Não há implementação/retry de `ExitBootServices()` nem prova de memory map key estável.
@@ -136,7 +147,7 @@ O inventário Linux H0.1 é uma capacidade complementar do modo Hosted, não sub
 
 1. Concluir CI de software no fork para o HEAD exato, incluindo Rust 1.75/stable BA Core, Rust 1.91 UEFI, testes fixtures, Clippy, formato, License Policy e QEMU/OVMF smoke.
 2. Fazer revisão independente do parsing GPT/Device Path, limites de alocação UEFI, uso de protocolos e fronteiras de segurança.
-3. Fechar contratos de identificação de plataforma read-only: CPUID/SMBIOS/ACPI, com proveniência e campos desconhecidos explícitos.
+3. Implementar parsers bounded e verificadores de checksum/intervalo para SMBIOS e ACPI, começando pelo RSDP/XSDT e SMBIOS entry point; depois derivar MADT/SRAT/SLIT e inventário NUMA/PCIe.
 4. Desenhar o Bootstrap e o boot-information ABI separadamente, incluindo política de memory map e retry limitado de `ExitBootServices()`.
 5. Criar testes de instalação somente em imagens/discos descartáveis, depois de definir consentimento, revalidação imediatamente antes da escrita, assinatura e rollback.
 6. Implementar Boot Manager/recovery antes de qualquer instalação em mídia física.

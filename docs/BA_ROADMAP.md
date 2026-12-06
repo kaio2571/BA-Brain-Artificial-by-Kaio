@@ -15,12 +15,12 @@ O BACKBONE é a infraestrutura basal de sustentação, autoridade e continuidade
 - **Sovereign (S):** um supervisor BACKBONE controla domínios isolados, condicionado a provas de IOMMU/DMA, interrupt isolation e ownership.
 - **Native (N):** BACKBONE inicia um ambiente operacional nativo ou selecionado, com kernel, ABI e stack de drivers compatíveis.
 
-**Estado no fork:** arquitetura H/S/N especificada; fundação UEFI e inventário Hosted PCI/USB em branch candidata `integration/ba-backbone-uefi-v0.1`. Nenhuma dessas capacidades deve ser contada como instalada ou integrada à `main` até merge próprio e evidência por SHA.
+**Estado no fork:** arquitetura H/S/N especificada; UEFI Foundation + inventário Hosted PCI/USB H0.1 + Platform Discovery H0.2 estão na branch candidata `integration/ba-backbone-uefi-v0.1`, ainda não integrada à `main`. H0.2 observa somente o processador corrente via CPUID e a presença de GUIDs ACPI/SMBIOS; não analisa payloads nem enumera topologia completa. Cada incremento exige CI e evidência vinculadas ao HEAD exato.
 
 | Gate | Objetivo | Condição de saída |
 |---|---|---|
 | A — UEFI Foundation | Build EFI e lançamento BA Setup sob OVMF | artefato PE/COFF correto; CI exata e QEMU/OVMF smoke |
-| B — Platform Discovery | firmware, mapa de memória, Block I/O, Device Path e identidade GPT read-only; inventário Hosted separado | testes de limites/ambiguidades; evidência com origem e campos desconhecidos; CI e smoke no SHA exato |
+| B — Platform Discovery | memória/firmware, Block I/O, Device Path/GPT read-only; CPUID do logical processor corrente; presença de GUIDs ACPI/SMBIOS; inventário Hosted separado | testes puros de decodificação, parsers bounded/checksums, topologia multi-CPU/NUMA/PCIe, evidência com proveniência e CI/smoke no SHA exato |
 | C — Install | instalação somente em mídia descartável após seleção explícita do alvo | revalidação imediatamente antes da escrita, integridade, autorização e rollback demonstrado |
 | D — Bootstrap | loader, kernel image contract, boot-information ABI e handoff | memory map estável, política/retry limitado de `ExitBootServices()`, recuperação após falha |
 | E — Boot Manager & Recovery | entradas versionadas, last-known-good e recuperação | atualização atômica, recuperação offline e retorno testado |
@@ -28,7 +28,7 @@ O BACKBONE é a infraestrutura basal de sustentação, autoridade e continuidade
 
 O H0.1 Linux inventory é um adapter de descoberta do modo Hosted; não é telemetria, não resolve drivers e não concede autoridade de instalação. HCIS coordena evidência e compatibilidade; o SO, guest, service domain ou kernel nativo continua sendo a autoridade de execução do driver.
 
-**Dependências não satisfeitas:** Secure Boot/trust chain própria, CPU/SMBIOS/ACPI discovery completa, Boot Manager, Recovery, installer e rollback, Bootstrap/kernel handoff, supervisor de plataforma, hypervisor e isolamento IOMMU/DMA. Permanecem fora do escopo de atuação.
+**Dependências não satisfeitas:** parsers completos ACPI/SMBIOS, enumeração multiprocessador/cache/NUMA/PCIe, Secure Boot/trust chain própria, Boot Manager, Recovery, installer e rollback, Bootstrap/kernel handoff, supervisor de plataforma, hypervisor e isolamento IOMMU/DMA. Permanecem fora do escopo de atuação.
 
 **Referências:** [BACKBONE Platform Architecture](BA_BACKBONE_PLATFORM_ARCHITECTURE.md), [UEFI Foundation](BA_BACKBONE_UEFI_FOUNDATION.md), [HCIS](BA_HARDWARE_COMPATIBILITY_AND_INITIALIZATION.md), [integration audit](BA_BACKBONE_INTEGRATION_AUDIT_2026-12-06.md).
 

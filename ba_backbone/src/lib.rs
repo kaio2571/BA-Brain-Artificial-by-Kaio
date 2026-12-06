@@ -10,6 +10,7 @@ use uefi::mem::memory_map::MemoryType;
 
 pub mod device_identity;
 pub mod gpt;
+pub mod platform_discovery;
 
 #[cfg(target_os = "uefi")]
 pub mod hardware_discovery;

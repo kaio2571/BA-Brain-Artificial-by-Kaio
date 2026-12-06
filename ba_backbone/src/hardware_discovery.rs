@@ -7,6 +7,9 @@ use crate::device_identity::{
     PartitionGptCorrelation, PartitionIdentityCandidate, PartitionParentEvidence,
     MAX_DISK_CANDIDATES, MAX_PARTITION_CANDIDATES,
 };
+use crate::platform_discovery::summarize_firmware_config_tables;
+#[cfg(target_arch = "x86_64")]
+use crate::platform_discovery::{discover_current_processor, X86ProcessorInventory};
 use crate::{
     parse_device_path, BlockDeviceMetadata, BlockInventorySummary, DevicePathParentResolution,
     DevicePathParentResolver, MediaCapacity, MemoryMapSummary,
@@ -28,6 +31,26 @@ pub fn run() -> Status {
         "UEFI specification revision: {}",
         uefi::system::uefi_revision()
     );
+
+    // CPUID describes the logical processor executing this EFI application.
+    // It is not a topology scan and does not start or inspect other processors.
+    #[cfg(target_arch = "x86_64")]
+    {
+        let processor = discover_current_processor();
+        print_x86_processor_inventory(&processor);
+    }
+
+    // Inspect UEFI Configuration Table GUIDs only; payload pointers are never
+    // dereferenced, parsed, retained, or exposed in diagnostics.
+    let firmware_tables =
+        uefi::system::with_config_table(summarize_firmware_config_tables);
+    uefi::println!("UEFI configuration-table entries: {}", firmware_tables.entry_count);
+    uefi::println!("  ACPI 1.x RSDP entries: {:?}", firmware_tables.acpi_1_0);
+    uefi::println!("  ACPI 2.0+ RSDP entries: {:?}", firmware_tables.acpi_2_0);
+    uefi::println!("  SMBIOS legacy entries: {:?}", firmware_tables.smbios_legacy);
+    uefi::println!("  SMBIOS 3.x entries: {:?}", firmware_tables.smbios_3);
+    uefi::println!("  Unknown GUID entries: {}", firmware_tables.unknown_entry_count);
+    uefi::println!("  Table contents: not read or validated");
 
     let memory_map = match boot::memory_map(MemoryType::LOADER_DATA) {
         Ok(memory_map) => memory_map,
@@ -699,6 +722,36 @@ fn read_block_metadata(handle: Handle) -> Result<BlockDeviceMetadata, Status> {
         media.io_align(),
         media.last_block(),
     ))
+}
+
+#[cfg(target_arch = "x86_64")]
+fn print_x86_processor_inventory(inventory: &X86ProcessorInventory) {
+    let vendor = inventory.vendor_str().unwrap_or("<non-ASCII CPUID vendor>");
+    uefi::println!("");
+    uefi::println!("--- Current x86_64 processor (CPUID) ---");
+    uefi::println!("Vendor: {}", vendor);
+    uefi::println!("Maximum basic CPUID leaf: 0x{:08x}", inventory.max_basic_leaf);
+    uefi::println!("Maximum extended CPUID leaf: 0x{:08x}", inventory.max_extended_leaf);
+    if let Some(signature) = inventory.signature {
+        uefi::println!(
+            "Family/model/stepping: {}/{}/{}",
+            signature.display_family,
+            signature.display_model,
+            signature.stepping
+        );
+    } else {
+        uefi::println!("Processor signature: unavailable");
+    }
+    match inventory.physical_address_bits {
+        Some(bits) => uefi::println!("Reported physical address width: {} bits", bits),
+        None => uefi::println!("Reported physical address width: unavailable"),
+    }
+    uefi::println!(
+        "CPUID feature flags (hardware-advertised, not execution-readiness): {:?}",
+        inventory.features
+    );
+    uefi::println!("Scope: current logical processor only; topology not enumerated");
+    uefi::println!("AVX/OSXSAVE bits are reported only; XCR0 state is not checked");
 }
 
 fn print_block_metadata(metadata: &BlockDeviceMetadata) {
