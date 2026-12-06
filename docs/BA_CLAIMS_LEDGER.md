@@ -20,10 +20,10 @@ Este registro vincula cada afirmação técnica a um SHA e a evidência localiza
 | Bridge / BA Core / K.BA Rust 1.75 passou no HEAD auditado | `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` | [Run 47116829034](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47116829034) | SUCCESS; inclui fmt, Clippy, testes das três crates, probe `--help`, sintaxe do runner e safety contracts |
 | K.BA Runtime Rust stable + Rust 1.75 e testes Python 3.11 passaram no HEAD auditado | `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` | Nenhum run identificado para esse workflow nesse SHA | **NOT RUN neste SHA**; um run anterior em outro SHA não substitui esta evidência |
 | BA Core workflow isolado Rust stable + 1.75 passou no HEAD auditado | `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` | Nenhum run identificado para esse workflow nesse SHA | **NOT RUN neste SHA**; o Bridge run cobre os testes BA Core apenas no job Rust 1.75 |
-| Probe físico EnvironmentalSeries executou no Zyphon | `b9842715c928a8afc50cb4e0cd18a0c7e7fc1` | Nenhum log de execução do probe para este SHA fornecido nesta sessão | **NOT RUN** |
-| Overhead governado p99 ≤ 10 ms, ≥ 200 chamadas | `b9842715c928a8afc50cb4e0cd18a0c7e7fc1` | Nenhum benchmark governado/ungoverned disponível para este SHA | **NOT RUN** |
-| RSS drift ≤ 5% após 1.000 chamadas | `b9842715c928a8afc50cb4e0cd18a0c7e7fc1` | Nenhum ensaio de 1.000 chamadas disponível | **NOT RUN** |
-| Auditoria independente Gate 2 concluída | `b9842715c928a8afc50cb4e0cd18a0c7e7fc1` | Nenhum relatório de auditor separado anexado | **NOT RUN** |
+| Probe físico EnvironmentalSeries executou no Zyphon | `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` | Nenhum log de execução do probe para este SHA fornecido nesta sessão | **NOT RUN** |
+| Overhead governado p99 ≤ 10 ms, ≥ 200 chamadas | `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` | Nenhum benchmark governado/ungoverned disponível para este SHA | **NOT RUN** |
+| RSS drift ≤ 5% após 1.000 chamadas | `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` | Nenhum ensaio de 1.000 chamadas disponível | **NOT RUN** |
+| Auditoria independente Gate 2 no snapshot pré-correção | `da386e3280e7764750df4f344e334535e7260a34` | Relatório independente registrou 1 achado major e 2 minor | **FAIL**; o commit `1613090` contém correções, mas o novo HEAD ainda aguarda verificação independente |
 
 ## Evidência Stage 0 — commit `161309009e5f8eadf59c457859d83933ec80b75a`
 
