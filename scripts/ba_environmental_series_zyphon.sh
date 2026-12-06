@@ -71,8 +71,23 @@ main() {
     if (
         set -Eeuo pipefail
 
-        WORK_PARENT="$(mktemp -d /tmp/ba-env-series-parent.XXXXXX)"
+        WORK_PARENT="$(mktemp -d /tmp/ba-env-series-parent.XXXXXX)" || {
+            echo "ERROR [BA-ENV-SERIES/worktree]: não foi possível criar diretório temporário." >&2
+            exit 1
+        }
         WORKTREE="$WORK_PARENT/worktree"
+        run_required() {
+            local stage="$1"
+            shift
+            local rc
+            if "$@"; then
+                return 0
+            else
+                rc=$?
+                echo "ERROR [BA-ENV-SERIES/$stage]: etapa falhou (status=$rc)." >&2
+                return "$rc"
+            fi
+        }
         cleanup_worktree() {
             if [[ -n "$WORKTREE" && -d "$WORKTREE" ]]; then
                 git -C "$ROOT" worktree remove --force "$WORKTREE" >/dev/null 2>&1 || true
@@ -108,42 +123,59 @@ main() {
         esac
 
         echo "=== FETCH AND PIN ORIGIN/MAIN ==="
-        git -C "$ROOT" fetch --no-tags "$REMOTE_URL" refs/heads/main:refs/remotes/origin/main
-        SHA="$(git -C "$ROOT" rev-parse refs/remotes/origin/main)"
+        run_required "fetch" git -C "$ROOT" fetch --no-tags "$REMOTE_URL" refs/heads/main:refs/remotes/origin/main || exit $?
+        if SHA="$(git -C "$ROOT" rev-parse refs/remotes/origin/main)"; then
+            :
+        else
+            rc=$?
+            echo "ERROR [BA-ENV-SERIES/revision]: não foi possível resolver origin/main (status=$rc)." >&2
+            exit "$rc"
+        fi
         echo "origin_main_sha=$SHA"
-        git -C "$ROOT" cat-file -e "$SHA:ba-kba-bridge/examples/environmental_series_capture_probe.rs"
-        git -C "$ROOT" cat-file -e "$SHA:scripts/ba_environmental_series_zyphon.sh"
+        run_required "revision" git -C "$ROOT" cat-file -e "$SHA:ba-kba-bridge/examples/environmental_series_capture_probe.rs" || exit $?
+        run_required "revision" git -C "$ROOT" cat-file -e "$SHA:scripts/ba_environmental_series_zyphon.sh" || exit $?
 
         echo "=== CREATE ISOLATED DETACHED WORKTREE ==="
-        git -C "$ROOT" worktree add --detach "$WORKTREE" "$SHA"
-        cd "$WORKTREE"
+        run_required "worktree" git -C "$ROOT" worktree add --detach "$WORKTREE" "$SHA" || exit $?
+        run_required "worktree" cd "$WORKTREE" || exit $?
 
         export CARGO_TARGET_DIR="$HOME/.cache/ba-environmental-series-target"
         export CARGO_BUILD_JOBS=2
-        mkdir -p "$CARGO_TARGET_DIR"
+        run_required "cargo-cache" mkdir -p "$CARGO_TARGET_DIR" || exit $?
 
         echo "=== VALIDATE K.BA ==="
-        cargo test --manifest-path kba/Cargo.toml --all-targets
+        run_required "kba-tests" cargo test --manifest-path kba/Cargo.toml --all-targets || exit $?
 
         echo "=== VALIDATE BA CORE ==="
-        cargo test --manifest-path ba_core/Cargo.toml --all-targets
+        run_required "ba-core-tests" cargo test --manifest-path ba_core/Cargo.toml --all-targets || exit $?
 
         echo "=== VALIDATE BRIDGE ==="
-        cargo test --manifest-path ba-kba-bridge/Cargo.toml --all-targets
+        run_required "bridge-tests" cargo test --manifest-path ba-kba-bridge/Cargo.toml --all-targets || exit $?
 
         echo "=== PREPARE PRIVATE JOURNAL ==="
-        mkdir -p "$STATE_PARENT"
-        JOURNAL_DIR="$(mktemp -d "$STATE_PARENT/environmental-series-zyphon-$STAMP.XXXXXX")"
+        run_required "journal" mkdir -p "$STATE_PARENT" || exit $?
+        JOURNAL_DIR="$(mktemp -d "$STATE_PARENT/environmental-series-zyphon-$STAMP.XXXXXX")" || {
+            echo "ERROR [BA-ENV-SERIES/journal]: não foi possível criar o diretório privado." >&2
+            exit 1
+        }
         echo "journal_directory=$JOURNAL_DIR"
-        stat -c 'journal_mode=%a' "$JOURNAL_DIR"
+        JOURNAL_MODE="$(stat -c '%a' "$JOURNAL_DIR")" || {
+            echo "ERROR [BA-ENV-SERIES/journal]: não foi possível verificar as permissões do Journal." >&2
+            exit 1
+        }
+        echo "journal_mode=$JOURNAL_MODE"
+        if [[ "$JOURNAL_MODE" != "700" ]]; then
+            echo "ERROR [BA-ENV-SERIES/journal]: o diretório precisa estar em modo 0700." >&2
+            exit 1
+        fi
 
         SNAPSHOT_ID="environment-series-$STAMP"
         ORGANISM_ID="ba-zyphon"
 
         echo "=== BUILD AND RUN SEQUENTIAL CAPTURE ==="
-        cargo run --manifest-path ba-kba-bridge/Cargo.toml --release --example environmental_series_capture_probe -- \
+        run_required "environmental-probe" cargo run --manifest-path ba-kba-bridge/Cargo.toml --release --example environmental_series_capture_probe -- \
             "$SAMPLES" "$INTERVAL_MS" "$FRESHNESS_MS" "$MAX_SAMPLES" \
-            "$JOURNAL_DIR" "$SNAPSHOT_ID" "$ORGANISM_ID" "$SHA"
+            "$JOURNAL_DIR" "$SNAPSHOT_ID" "$ORGANISM_ID" "$SHA" || exit $?
 
         echo "=== HOST VALIDATION SUMMARY ==="
         echo "validated_sha=$SHA"
