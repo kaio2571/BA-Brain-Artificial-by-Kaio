@@ -102,6 +102,10 @@ class EnvironmentalSeriesRunnerTests(unittest.TestCase):
         self.assertIn("origin_identity=verified", result.stdout)
         self.assertIn("FETCH_URL=" + CANONICAL_HTTPS, result.stdout)
         self.assertIn("TEST_FETCH_BLOCKED", result.stdout)
+        self.assertIn("ERROR [BA-ENV-SERIES/fetch]", result.stdout)
+        self.assertIn("RESULT_CODE=99", result.stdout)
+        self.assertNotIn("RESULT_CODE=0", result.stdout)
+        self.assertNotIn("RESULT: PASS", result.stdout)
 
     def test_accepts_canonical_ssh_remote_before_fetch(self):
         self.add_origin(CANONICAL_SSH)
