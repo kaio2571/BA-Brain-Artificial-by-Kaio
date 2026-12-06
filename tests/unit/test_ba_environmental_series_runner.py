@@ -48,6 +48,7 @@ class EnvironmentalSeriesRunnerTests(unittest.TestCase):
         wrapper.write_text(
             "#!/usr/bin/env bash\n"
             'if [[ "${1:-}" == "-C" && "${3:-}" == "fetch" ]]; then\n'
+            '    printf "FETCH_URL=%s\n" "${5:-missing}" >&2\n'
             '    echo "TEST_FETCH_BLOCKED" >&2\n'
             "    exit 99\n"
             "fi\n"
@@ -94,6 +95,7 @@ class EnvironmentalSeriesRunnerTests(unittest.TestCase):
         result = self.run_runner(("2", "250", "3000", "64"))
         self.assertEqual(result.returncode, 99, result.stdout + result.stderr)
         self.assertIn("origin_identity=verified", result.stdout)
+        self.assertIn("FETCH_URL=" + CANONICAL_HTTPS, result.stdout)
         self.assertIn("TEST_FETCH_BLOCKED", result.stdout)
 
     def test_accepts_canonical_ssh_remote_before_fetch(self):
@@ -101,6 +103,7 @@ class EnvironmentalSeriesRunnerTests(unittest.TestCase):
         result = self.run_runner(("2", "250", "3000", "64"))
         self.assertEqual(result.returncode, 99, result.stdout + result.stderr)
         self.assertIn("origin_identity=verified", result.stdout)
+        self.assertIn("FETCH_URL=" + CANONICAL_SSH, result.stdout)
         self.assertIn("TEST_FETCH_BLOCKED", result.stdout)
 
     def test_rejects_lookalike_remote_without_disclosing_url_or_fetching(self):
