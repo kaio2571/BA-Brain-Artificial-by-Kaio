@@ -261,10 +261,8 @@ pub fn discover_current_processor() -> X86ProcessorInventory {
     let extended_0 = read_cpuid_leaf(0x8000_0000);
     let basic_1 = (basic_0.eax >= 1).then(|| read_cpuid_leaf(1));
     let basic_7 = (basic_0.eax >= 7).then(|| read_cpuid_leaf(7));
-    let extended_1 =
-        (extended_0.eax >= 0x8000_0001).then(|| read_cpuid_leaf(0x8000_0001));
-    let extended_8 =
-        (extended_0.eax >= 0x8000_0008).then(|| read_cpuid_leaf(0x8000_0008));
+    let extended_1 = (extended_0.eax >= 0x8000_0001).then(|| read_cpuid_leaf(0x8000_0001));
+    let extended_8 = (extended_0.eax >= 0x8000_0008).then(|| read_cpuid_leaf(0x8000_0008));
 
     decode_cpuid_snapshot(
         basic_0, basic_1, basic_7, extended_0, extended_1, extended_8,
