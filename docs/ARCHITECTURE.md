@@ -74,7 +74,7 @@ O BACKBONE é a camada de sustentação, autoridade e continuidade da plataforma
 
 HCIS coordena inventário, compatibilidade, proveniência e validação de componentes. Não é driver universal nem instalador. No modo Hosted, o SO continua responsável por carregamento, binding, permissões e lifecycle de drivers. No modo Sovereign, a autoridade dependeria de supervisor e isolamento IOMMU/DMA. No Native, drivers precisam corresponder ao kernel/ABI efetivo.
 
-A fundação UEFI e o inventário Linux PCI/USB estão em uma branch candidata; não são status integrado da `main`. Consulte [BA BACKBONE Platform Architecture](BA_BACKBONE_PLATFORM_ARCHITECTURE.md), [UEFI Foundation](BA_BACKBONE_UEFI_FOUNDATION.md), [HCIS](BA_HARDWARE_COMPATIBILITY_AND_INITIALIZATION.md) e [Integration Audit](BA_BACKBONE_INTEGRATION_AUDIT_2026-12-06.md).
+A fundação UEFI, o inventário Linux PCI/USB Hosted H0.1 e o Platform Discovery H0.2 foram integrados à `main` pela PR #43. A Draft PR #44 desenvolve parsers bounded ACPI/SMBIOS H0.3, ainda sem leitura de ponteiros físicos e ainda fora da `main`. Consulte [BA BACKBONE Platform Architecture](BA_BACKBONE_PLATFORM_ARCHITECTURE.md), [UEFI Foundation](BA_BACKBONE_UEFI_FOUNDATION.md), [HCIS](BA_HARDWARE_COMPATIBILITY_AND_INITIALIZATION.md) e [Integration Audit](BA_BACKBONE_INTEGRATION_AUDIT_2026-12-06.md).
 
 ## 4. K.BA — runtime operacional
 
