@@ -198,8 +198,8 @@ mod tests {
         );
         assert_eq!(
             validate_firmware_memory_range(start + 0x100, 36, FirmwareRangePurpose::AcpiTable, nvs)
-            .unwrap()
-            .memory_type,
+                .unwrap()
+                .memory_type,
             EFI_MEMORY_TYPE_ACPI_NON_VOLATILE
         );
     }
