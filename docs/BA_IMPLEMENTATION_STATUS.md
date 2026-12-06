@@ -231,7 +231,7 @@ Detailed workflow/run provenance and limits: [BA_ADAPTIVE_CYCLE_VALIDATION_RECOR
 
 ## BA BACKBONE — fundação integrada e evolução H0.3 em revisão (2026-12-06)
 
-**Estado integrado:** PR #43 merged em `main` no commit `e55407fd2b1ef33acc8aa05285784c9a783667d3`, a partir do HEAD `e6b166fb29b3ec7457d3b09cadee5d9a59932e3fe`; base `3f1b129a90e81ad4c0426c22c6325e4ebe294056`.  
+**Estado integrado:** PR #43 merged em `main` no commit `e55407fd2b1ef33acc8aa05285784c9a783667d3`, a partir do HEAD `e6b166fb29b3ec7457d3b09cadee5d9a59932e3f`; base `3f1b129a90e81ad4c0426c22c6325e4ebe294056`.  
 **Validação PR #43:** 7/7 workflows de PR e 14/14 check-runs passaram no HEAD exato. A revisão independente foi dispensada pelo mantenedor; não houve parecer independente.
 
 - `ba_backbone/`: crate isolado `no_std`, target `x86_64-unknown-uefi`, Rust 1.91; BA Setup, firmware/memory-map discovery, Block I/O, Device Path, geometria e validação PMBR/GPT primária/backup. H0.2 acrescenta CPUID do processador corrente e presença de GUIDs ACPI/SMBIOS, sem parser de payloads.
