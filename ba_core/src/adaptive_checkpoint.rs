@@ -1343,7 +1343,8 @@ mod tests {
         let path = temporary_path("directory-sync-failure");
         let source_homeostasis = homeostasis();
         let source_world = world();
-        let previous = AdaptiveCheckpoint::capture(&allostasis(), &source_homeostasis, &source_world).unwrap();
+        let previous =
+            AdaptiveCheckpoint::capture(&allostasis(), &source_homeostasis, &source_world).unwrap();
         previous.save_atomic(&path).unwrap();
 
         let mut replacement_allostasis = allostasis();
