@@ -8,11 +8,11 @@ use crate::device_identity::{
     MAX_DISK_CANDIDATES, MAX_PARTITION_CANDIDATES,
 };
 use crate::firmware_memory::{validate_firmware_memory_range, FirmwareMemoryRegion};
+#[cfg(target_arch = "x86_64")]
+use crate::platform_discovery::{discover_current_processor, X86ProcessorInventory};
 use crate::platform_discovery::{
     summarize_firmware_config_table_ranges, summarize_firmware_config_tables,
 };
-#[cfg(target_arch = "x86_64")]
-use crate::platform_discovery::{discover_current_processor, X86ProcessorInventory};
 use crate::{
     parse_device_path, BlockDeviceMetadata, BlockInventorySummary, DevicePathParentResolution,
     DevicePathParentResolver, MediaCapacity, MemoryMapSummary,
@@ -46,12 +46,11 @@ pub fn run() -> Status {
     // Snapshot the UEFI Configuration Table and memory map together.
     // The range validator checks addresses only; it never dereferences them.
     let firmware_snapshot = uefi::system::with_config_table(|entries| {
-        let memory_map = boot::memory_map(MemoryType::LOADER_DATA)
-            .map_err(|error| error.status())?;
+        let memory_map =
+            boot::memory_map(MemoryType::LOADER_DATA).map_err(|error| error.status())?;
         let firmware_tables = summarize_firmware_config_tables(entries);
-        let firmware_ranges = summarize_firmware_config_table_ranges(
-            entries,
-            |address, length, purpose| {
+        let firmware_ranges =
+            summarize_firmware_config_table_ranges(entries, |address, length, purpose| {
                 validate_firmware_memory_range(
                     address,
                     length,
@@ -64,8 +63,7 @@ pub fn run() -> Status {
                         )
                     }),
                 )
-            },
-        );
+            });
         let mut memory_summary = MemoryMapSummary::default();
         for descriptor in memory_map.entries() {
             memory_summary.observe(descriptor.ty, descriptor.page_count);
@@ -120,11 +118,7 @@ pub fn run() -> Status {
         firmware_ranges.smbios_3.entries,
         firmware_ranges.smbios_3.rejected_ranges
     );
-    uefi::println!(
-        "  Table payloads: not dereferenced or read; coverage is not parse validation"
-    );
-
-
+    uefi::println!("  Table payloads: not dereferenced or read; coverage is not parse validation");
 
     uefi::println!(
         "Memory-map descriptors: {}",
