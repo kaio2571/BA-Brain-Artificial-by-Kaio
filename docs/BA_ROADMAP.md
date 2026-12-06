@@ -9,13 +9,13 @@ Priorizar fundamentos integrados, observáveis e reversíveis. Cada fase precisa
 
 ## Estado do roadmap e próximas entregas (2026-12-06)
 
-**Fonte única do estado atual:** [BA_IMPLEMENTATION_STATUS.md](BA_IMPLEMENTATION_STATUS.md). **Baseline de código auditada:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`. O gate histórico de continuidade foi aprovado exclusivamente no Zyphon/SHA `392b425307ce0591e53f4d6d63792597405ebec6`; nenhuma evidência física é transferida para o baseline atual.
+**Fonte única do estado atual:** [BA_IMPLEMENTATION_STATUS.md](BA_IMPLEMENTATION_STATUS.md). **Baseline funcional de código:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`. **HEAD documental atual de `main`:** `f9cd1281a9f4e5c17f9e39b64b7d1015b9172cb7` (PR #33; sem alteração de crates Rust ou manifestos Cargo). O snapshot Stage 0 anterior é `161309009e5f8eadf59c457859d83933ec80b75a`. O gate histórico de continuidade foi aprovado exclusivamente no Zyphon/SHA `392b425307ce0591e53f4d6d63792597405ebec6`; nenhuma evidência física é transferida para o baseline atual.
 
-**Verificação Stage 0:** o snapshot documental/workflow `161309009e5f8eadf59c457859d83933ec80b75a` passou nos cinco workflows (K.BA Runtime, BA Core, Bridge, RAPL collectors e License Policy). O Gate 2 histórico foi corrigido nesse commit, mas a revisão independente do HEAD corrigido ainda não está registrada; o gate permanece INCONCLUSIVE. Overhead/RSS e nova execução física no Zyphon continuam NOT RUN. Não iniciar a etapa 1 antes do encerramento independente do Gate 2.
+**Verificação Stage 0:** os cinco workflows pós-merge da `main` atual `f9cd128` (K.BA Runtime, BA Core, Bridge, RAPL collectors e License Policy) concluíram `success`; evidências e links estão no Claims Ledger. O Gate 2 continua **INCONCLUSIVE**, pois não há auditoria independente registrada para o HEAD exato `f9cd128`. Overhead/RSS e nova captura EnvironmentalSeries no Zyphon continuam NOT RUN. Não iniciar a etapa 1 antes do encerramento independente do Gate 2.
 
 ### Entregas integradas depois da base P3
 
-As PRs #25–#28 adicionaram crash injection limitado ao processo, persistência bounded de EnvironmentalSeries, grant durável antes da execução e DevelopmentProgram com revisão/rollback. PR #29 adicionou o probe físico sequencial; #30 sincronizou documentos e #31 corrigiu o runner. Todos esses incrementos estão integrados na baseline indicada no topo. Evidência de CI e limites por entrega constam em [BA_IMPLEMENTATION_STATUS.md](BA_IMPLEMENTATION_STATUS.md) e [BA_CLAIMS_LEDGER.md](BA_CLAIMS_LEDGER.md).
+As PRs #25–#28 adicionaram crash injection limitado ao processo, persistência bounded de EnvironmentalSeries, grant durável antes da execução e DevelopmentProgram com revisão/rollback. PR #29 adicionou o probe sequencial; #30 sincronizou documentos e #31 corrigiu o runner. PR #32 estabeleceu a baseline Stage 0 e PR #33 reconciliou proveniência e evidências. As PRs #32–#33 são documentais; não ampliam o código executável. Todos os incrementos de código citados estão integrados na baseline funcional `b9842715`; evidências e limites por entrega constam em [BA_IMPLEMENTATION_STATUS.md](BA_IMPLEMENTATION_STATUS.md) e [BA_CLAIMS_LEDGER.md](BA_CLAIMS_LEDGER.md).
 
 ### Quatro frentes integradas em paralelo (registro histórico)
 
