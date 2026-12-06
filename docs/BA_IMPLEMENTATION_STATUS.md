@@ -7,7 +7,7 @@ SPDX-License-Identifier: GPL-3.0-only
 
 **Snapshot funcional de referência:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` (última baseline com alterações executáveis integradas, PR #31, 2026-12-03).  
 **Snapshot de verificação Stage 0:** `161309009e5f8eadf59c457859d83933ec80b75a` (merge da PR #32, 2026-12-03). A atualização alterou documentação, workflows e a ferramenta de status, sem alterar crates Rust ou manifestos Cargo.  
-**HEAD atual de `main`:** `f9cd1281a9f4e5c17f9e39b64b7d1015b9172cb7` (merge da PR #33, 2026-12-06; quatro arquivos documentais, sem alteração de código executável ou manifestos Cargo). A baseline funcional auditada continua sendo `b9842715`; o SHA de `main` e o SHA da baseline de código são deliberadamente distintos.  
+**HEAD atual de `main`:** `404096ed483aa7e074d4507241b1c5162622e2dc` (merge da PR #36, 2026-12-06; consolidação documental e hardening dos runners). A baseline funcional auditada continua sendo `b9842715`; o SHA de `main` e o SHA da baseline de código são deliberadamente distintos. O merge foi autorizado como exceção com Gate 2 `INCONCLUSIVE`; a Etapa 1 permanece bloqueada.  
 **Cabeçalho dinâmico:** executar `python3 scripts/generate_ba_status_header.py` no checkout para produzir branch, HEAD, estado do worktree e contagens lexicais de atributos de teste Rust em código, excluindo comentários e strings.  
 **Matriz promessa↔código:** [BA_PROMISE_VS_CODE.md](BA_PROMISE_VS_CODE.md).  
 **Alegações vinculadas a SHA:** [BA_CLAIMS_LEDGER.md](BA_CLAIMS_LEDGER.md).  
