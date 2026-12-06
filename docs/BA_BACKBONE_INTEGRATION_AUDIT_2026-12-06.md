@@ -174,11 +174,13 @@ Esta seção atualiza o estado do fork após a auditoria pré-merge acima, prese
 - Implementa ba_backbone/src/firmware_tables.rs: validação pura/bounded de ACPI RSDP, SDT header e RSDT/XSDT; SMBIOS 2.x/3.x entry points e percurso bounded de estruturas/strings/handles/end marker.
 - O módulo não usa unsafe, não aloca, não acessa Configuration Table diretamente e não dereferencia endereço físico. Recebe slices de bytes fornecidos pelo chamador; os endereços ACPI/SMBIOS permanecem metadados.
 - Limites explícitos: 1 MiB por SDT, 256 entradas de root table, 4 MiB para SMBIOS e 1.024 estruturas. A implementação é uma etapa de validação estrutural, não topologia completa ou descoberta física.
-- **Estado:** candidata; CI e revisão independentes devem ser avaliadas no HEAD final. Não integrada à main nesta revisão da documentação.
+- **Validação exata:** code/test SHA `d12b1bd5091fe73bc195e04da2a8a0a961e1e61b`; UEFI workflow [`47715573306`](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47715573306) PASS: 76 testes, rustfmt, Clippy default e feature `qemu-smoke,gpt-probe`, build `x86_64-unknown-uefi`, PE/COFF e QEMU/OVMF. Smoke confirmou BA Setup bootado e GPT primária/backup read-only nos discos descartáveis.
+- **Regressão do restante do projeto:** seis workflows de PR no SHA de código (`47715573306`, `47715573295`, `47715573194`, `47715573155`, `47715573180`, `47715573215`) terminaram em success: UEFI, BA Core, K.BA Runtime, Bridge, RAPL e License Policy.
+- **Estado:** PASS de software/VM; PR #44 permanece Draft e fora de `main`. Nenhuma revisão independente foi registrada; fixtures/OVMF não comprovam acesso ACPI/SMBIOS físico nem cold boot no Zyphon.
 
 ### Próxima ordem técnica
 
-1. Fechar H0.3 com CI exata, casos adversariais e revisão de especificação.
+1. Manter H0.3 em Draft até revisão independente e auditoria de casos adversariais/aderência à especificação; depois decidir integração.
 2. H0.4: contrato de aquisição/mapeamento com intervalo físico completo, overflow, limites, checagem de cobertura no mapa de memória UEFI e lifecycle de mapeamento; somente então considerar dereferência.
 3. H0.5: parsers ACPI específicos MADT/SRAT/SLIT/MCFG e reconciliação de topologia com CPUID/SMBIOS, sem transformar observação em autoridade.
 4. Depois de evidência suficiente: desenho separado de Bootstrap, boot-information ABI e ExitBootServices; por último Boot Manager, Recovery e instalação descartável.
