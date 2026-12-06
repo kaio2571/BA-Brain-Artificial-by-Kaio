@@ -387,3 +387,18 @@ A próxima fatia conecta o Archive ao domínio real da BA sem dependência BA Co
 
 
 **Fronteira de segurança:** o adaptador P2 é interno à persistência BA Core ↔ K.BA. O Browser–Repository Bridge Protocol v0 permanece read-only (ADR-0003); não há escrita/execução externa. AIVP independente e runner confiável ainda não estão integrados.
+
+ 
+## Incremento em validação — feedback durável e replanejamento após restart
+
+A PR #41 (`feature/kba-durable-feedback-ledger-v0.1`) porta seletivamente upstream #135/#137/#126. Ela fecha uma etapa da continuidade de memória operacional que a PR #39 do fork não cobria: a identidade de feedback pendente deixa de depender apenas da memória de processo do cliente.
+
+**Critérios de saída desta fatia:**
+1. DB v1→v2 preserva snapshots/eventos v1 e namespaces existentes.
+2. Intenção é commitada antes da mutação e reaberta de forma idempotente.
+3. Crash injection cobre as fronteiras entre prepare, host mutation, export e commit SQLite.
+4. Conflito de versão/fingerprint, payload corrompido e múltiplas pendências falham fechados.
+5. Replanejamento após reinicialização é testado com o host real JSONL, declarando que as fixtures de avaliação são sintéticas.
+6. CI e revisão são ligados ao HEAD exato; resultados upstream não substituem a CI do fork.
+
+**Estado:** Draft, não merged. Esta fatia não fecha o ciclo adaptativo completo. A próxima integração, depois de revisão e aceitação, será ligar feedback comprovado de uma execução governada ao mesmo fluxo de avaliação/estratégia do BA Core, mantendo Shadow Mode e baseline congelada.
