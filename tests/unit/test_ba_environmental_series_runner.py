@@ -62,6 +62,14 @@ class EnvironmentalSeriesRunnerTests(unittest.TestCase):
             '    echo "TEST_FETCH_BLOCKED" >&2\n'
             "    exit 99\n"
             "fi\n"
+            'if [[ "${1:-}" == "-C" && "${3:-}" == "fetch" ]]; then\n'
+            '    echo "TEST_UNSAFE_GIT_HOOKS_ENABLED" >&2\n'
+            "    exit 98\n"
+            "fi\n"
+            'if [[ "${1:-}" == "fetch" ]]; then\n'
+            '    echo "TEST_UNSAFE_GIT_HOOKS_ENABLED" >&2\n'
+            "    exit 98\n"
+            "fi\n"
             'exec "$BA_TEST_REAL_GIT" "$@"\n',
             encoding="utf-8",
         )
@@ -109,6 +117,7 @@ class EnvironmentalSeriesRunnerTests(unittest.TestCase):
         self.assertIn("origin_identity=verified", result.stdout)
         self.assertIn("FETCH_URL=" + CANONICAL_HTTPS, result.stdout)
         self.assertIn("TEST_FETCH_BLOCKED", result.stdout)
+        self.assertNotIn("TEST_UNSAFE_GIT_HOOKS_ENABLED", result.stdout)
         self.assertIn("ERROR [BA-ENV-SERIES/fetch]", result.stdout)
         self.assertIn("RESULT_CODE=99", result.stdout)
         self.assertNotIn("RESULT_CODE=0", result.stdout)
@@ -197,6 +206,21 @@ class EnvironmentalSeriesRunnerTests(unittest.TestCase):
             "git worktree add executed the local post-checkout hook",
         )
 
+    def test_environmental_runner_disables_local_git_hooks_for_remote_operations(self):
+        source = RUNNER.read_text(encoding="utf-8")
+        self.assertIn(
+            'git -C "$ROOT" -c core.hooksPath=/dev/null fetch --no-tags "$REMOTE_URL"',
+            source,
+        )
+        self.assertIn(
+            'git -C "$ROOT" -c core.hooksPath=/dev/null worktree add --detach',
+            source,
+        )
+        self.assertIn(
+            'git -C "$ROOT" -c core.hooksPath=/dev/null worktree remove',
+            source,
+        )
+
     def test_continuity_runner_disables_local_git_hooks_for_remote_operations(self):
         source = (
             ROOT / "scripts" / "ba_continuity_35_validation.sh"
@@ -252,6 +276,7 @@ class EnvironmentalSeriesRunnerTests(unittest.TestCase):
         self.assertIn("remote_identity=verified", log)
         self.assertIn("FETCH_URL=" + CANONICAL_HTTPS, log)
         self.assertIn("TEST_FETCH_BLOCKED", log)
+        self.assertNotIn("TEST_UNSAFE_GIT_HOOKS_ENABLED", log)
 
     def test_continuity_runner_rejects_substring_spoof_without_leaking_remote(self):
         self.add_origin(
