@@ -21,11 +21,10 @@ main() {
         return 2
     fi
     STAMP="$(date +%Y%m%d-%H%M%S)"
-    LOG="$HOME/Downloads/ba-environmental-series-zyphon-$STAMP.log"
-    if ! : >"$LOG"; then
-        echo "ERROR [BA-ENV-SERIES/logging]: não foi possível criar o log em ~/Downloads." >&2
+    LOG="$(mktemp "$HOME/Downloads/ba-environmental-series-zyphon-$STAMP.XXXXXX.log")" || {
+        echo "ERROR [BA-ENV-SERIES/logging]: não foi possível criar um log exclusivo em ~/Downloads." >&2
         return 2
-    fi
+    }
     STATE_PARENT="$HOME/.local/state/ba"
 
     report_error() {
