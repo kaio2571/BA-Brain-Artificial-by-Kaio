@@ -15,12 +15,12 @@ O BACKBONE é a infraestrutura basal de sustentação, autoridade e continuidade
 - **Sovereign (S):** um supervisor BACKBONE controla domínios isolados, condicionado a provas de IOMMU/DMA, interrupt isolation e ownership.
 - **Native (N):** BACKBONE inicia um ambiente operacional nativo ou selecionado, com kernel, ABI e stack de drivers compatíveis.
 
-**Estado no fork:** arquitetura H/S/N especificada; UEFI Foundation + inventário Hosted PCI/USB H0.1 + Platform Discovery H0.2 estão na branch candidata `integration/ba-backbone-uefi-v0.1`, ainda não integrada à `main`. H0.2 observa somente o processador corrente via CPUID e a presença de GUIDs ACPI/SMBIOS; não analisa payloads nem enumera topologia completa. Cada incremento exige CI e evidência vinculadas ao HEAD exato.
+**Estado no fork:** arquitetura H/S/N especificada; UEFI Foundation, inventário Hosted PCI/USB H0.1 e Platform Discovery H0.2 foram integrados à `main` pela PR #43 (merge `e55407fd2b1ef33acc8aa05285784c9a783667d3`). H0.2 observa apenas o processador corrente via CPUID e a presença de GUIDs ACPI/SMBIOS; não analisa payloads nem enumera topologia completa. A Draft PR #44 desenvolve H0.3 como parser puro/bounded ACPI/SMBIOS sobre slices fornecidos; não lê ponteiros físicos e ainda não integra à `main`.
 
 | Gate | Objetivo | Condição de saída |
 |---|---|---|
 | A — UEFI Foundation | Build EFI e lançamento BA Setup sob OVMF | artefato PE/COFF correto; CI exata e QEMU/OVMF smoke |
-| B — Platform Discovery | memória/firmware, Block I/O, Device Path/GPT read-only; CPUID do logical processor corrente; presença de GUIDs ACPI/SMBIOS; inventário Hosted separado | testes puros de decodificação, parsers bounded/checksums, topologia multi-CPU/NUMA/PCIe, evidência com proveniência e CI/smoke no SHA exato |
+| B — Platform Discovery | memória/firmware, Block I/O, Device Path/GPT read-only; CPUID do logical processor corrente; presença ACPI/SMBIOS; inventário Hosted separado; H0.3 em validação na PR #44 | H0.3: parsers puros bounded/checksum; H0.4: range mapping seguro; depois MADT/SRAT/SLIT/MCFG e topologia multi-CPU/NUMA/PCIe; CI/smoke no SHA exato |
 | C — Install | instalação somente em mídia descartável após seleção explícita do alvo | revalidação imediatamente antes da escrita, integridade, autorização e rollback demonstrado |
 | D — Bootstrap | loader, kernel image contract, boot-information ABI e handoff | memory map estável, política/retry limitado de `ExitBootServices()`, recuperação após falha |
 | E — Boot Manager & Recovery | entradas versionadas, last-known-good e recuperação | atualização atômica, recuperação offline e retorno testado |
@@ -28,13 +28,13 @@ O BACKBONE é a infraestrutura basal de sustentação, autoridade e continuidade
 
 O H0.1 Linux inventory é um adapter de descoberta do modo Hosted; não é telemetria, não resolve drivers e não concede autoridade de instalação. HCIS coordena evidência e compatibilidade; o SO, guest, service domain ou kernel nativo continua sendo a autoridade de execução do driver.
 
-**Dependências não satisfeitas:** parsers completos ACPI/SMBIOS, enumeração multiprocessador/cache/NUMA/PCIe, Secure Boot/trust chain própria, Boot Manager, Recovery, installer e rollback, Bootstrap/kernel handoff, supervisor de plataforma, hypervisor e isolamento IOMMU/DMA. Permanecem fora do escopo de atuação.
+**Dependências não satisfeitas:** aquisição/mapeamento seguro dos payloads ACPI/SMBIOS físicos (H0.4), parsers MADT/SRAT/SLIT/MCFG e enumeração multiprocessador/cache/NUMA/PCIe, Secure Boot/trust chain própria, Boot Manager, Recovery, installer e rollback, Bootstrap/kernel handoff, supervisor de plataforma, hypervisor e isolamento IOMMU/DMA. H0.3 só deve ser classificado como integrado após merge/CI; parsers puros não validam o acesso físico.
 
 **Referências:** [BACKBONE Platform Architecture](BA_BACKBONE_PLATFORM_ARCHITECTURE.md), [UEFI Foundation](BA_BACKBONE_UEFI_FOUNDATION.md), [HCIS](BA_HARDWARE_COMPATIBILITY_AND_INITIALIZATION.md), [integration audit](BA_BACKBONE_INTEGRATION_AUDIT_2026-12-06.md).
 
 ## Estado do roadmap e próximas entregas (2026-12-06)
 
-**Fonte única do estado atual:** [BA_IMPLEMENTATION_STATUS.md](BA_IMPLEMENTATION_STATUS.md). **Baseline funcional histórica Stage 0:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`. **Último incremento funcional:** PR #42, merge commit `3f1b129a90e81ad4c0426c22c6325e4ebe294056` (ciclo adaptativo v1 e feedback durável). A PR #39 é o marco anterior de continuidade. **Sincronizações documentais:** PR #37 (`2959bc0`) e PR #38 (`57cf047`). O HEAD corrente é dinâmico e deve ser lido do Git no checkout. O gate histórico de continuidade foi aprovado exclusivamente no Zyphon/SHA `392b425307ce0591e53f4d6d63792597405ebec6`; nenhuma evidência física é transferida para a baseline atual.
+**Fonte única do estado atual:** [BA_IMPLEMENTATION_STATUS.md](BA_IMPLEMENTATION_STATUS.md). **Baseline funcional histórica Stage 0:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`. **Último incremento funcional:** PR #43, merge commit `e55407fd2b1ef33acc8aa05285784c9a783667d3` (BACKBONE UEFI Foundation + Hosted H0.1 + Platform Discovery H0.2). A PR #42 (`3f1b129a90e81ad4c0426c22c6325e4ebe294056`) consolidou o ciclo adaptativo v1 e feedback durável. A PR #39 é o marco anterior de continuidade. **Sincronizações documentais:** PR #37 (`2959bc0`) e PR #38 (`57cf047`). O HEAD corrente é dinâmico e deve ser lido do Git no checkout. O gate histórico de continuidade foi aprovado exclusivamente no Zyphon/SHA `392b425307ce0591e53f4d6d63792597405ebec6`; nenhuma evidência física é transferida para a baseline atual.
 
 **Verificação Stage 0 e continuidade:** a PR #36 consolidou baseline/documentação; a PR #39 acrescentou reconciliação persistente de leases no RuntimeHost e referência ambiental opcional em manifesto v2, mantendo restore v1. PR #39 passou CI pré e pós-merge 3/3 nos workflows acionados. O Gate 2 continua **INCONCLUSIVE**, não PASS, e a Etapa 1 permanece bloqueada até revisão independente. Gate 3 (overhead/RSS) e Gate 4 (coleta física EnvironmentalSeries no Zyphon) permanecem NOT RUN.
 
