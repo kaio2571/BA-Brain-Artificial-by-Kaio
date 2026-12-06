@@ -163,8 +163,8 @@ class EnvironmentalSeriesRunnerTests(unittest.TestCase):
         hook_marker = self.root / "post-checkout-hook-ran"
         post_checkout = self.repository / ".git" / "hooks" / "post-checkout"
         post_checkout.write_text(
-            "#!/usr/bin/env bash\\n"
-            'printf "hook-ran" > "$BA_TEST_HOOK_MARKER"\\n',
+            "#!/usr/bin/env bash\n"
+            'printf "hook-ran" > "$BA_TEST_HOOK_MARKER"\n',
             encoding="utf-8",
         )
         post_checkout.chmod(0o755)
