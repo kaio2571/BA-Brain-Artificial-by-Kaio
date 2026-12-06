@@ -17,7 +17,7 @@ This directory is an isolated Rust package. It deliberately does not join the ex
 - `src/hardware_discovery.rs`: UEFI firmware, memory-map, Device Path and Block I/O discovery; the optional GPT probe and multi-device identity assessment are feature-gated.
 - `src/lib.rs`: host-testable memory aggregation, capacity validation, Device Path parser/topology contracts and inventory summary.
 - `src/platform_discovery.rs`: current-logical-processor CPUID snapshot and UEFI Configuration Table GUID-presence summary; not complete CPU topology or ACPI/SMBIOS parsing.
-- `src/firmware_tables.rs` (Draft PR #44, not yet in `main`): pure, bounded ACPI/SMBIOS parsers over provided byte slices; no physical pointer dereference.
+- `src/firmware_tables.rs` (Draft PR #44, not yet in `main): pure, bounded ACPI/SMBIOS parsers over provided byte slices; 76 tests and QEMU/OVMF workflow passed on code/test SHA `d12b1bd5091fe73bc195e04da2a8a0a961e1e61b`; no physical pointer dereference. Independent review is pending.
 - `src/gpt.rs`: pure, allocation-free Protective MBR and primary/backup GPT validation with CRC32, bounded entry counts/size, GUID uniqueness, usable-LBA checks, overlap detection and primary/backup consistency.
 - Output: `ba_setup.efi` for `x86_64-unknown-uefi`.
 - Current behavior: prints build identity, firmware vendor/revisions, categorized UEFI memory-map information, one diagnostic record per Block I/O handle, Device Path length/node count/fingerprint and Block I/O media metadata. With `gpt-probe`, an unambiguous partition-parent match may trigger bounded primary/backup GPT reads.
