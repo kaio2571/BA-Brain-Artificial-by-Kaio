@@ -207,3 +207,16 @@ The H0.1 source module is read-only and separate from BA Core telemetry. The QEM
 | License Policy | [47710020708](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47710020708) | **PASS** | GPL-3.0-only |
 
 Todos os 7 workflows de pull request terminaram em sucesso no HEAD `7e4b00cce9ff6e3889c88787c6f07b220c27ff8f`; 13/13 check-runs do SHA concluíram com `success`. Os workflows de push UEFI e License também passaram. A revisão independente permanece PENDING; validação física do BACKBONE no Zyphon permanece NOT RUN.
+
+### BACKBONE — Gate B H0.2 exact code/test evidence
+
+| Alegação | Referência exata | Evidência | Estado / limite |
+|---|---|---|---|
+| CPUID do processador corrente é decodificado com leaves limitadas e flags sem afirmar prontidão de execução | Code/test HEAD `a9af12ef379d1c08eff2b1dda79a5c93e7b6a932`; `ba_backbone/src/platform_discovery.rs` | Sete testes puros; UEFI workflow `47712195496` | **PASS — software**; somente o logical processor corrente; AVX/OSXSAVE não verificam XCR0 nem autorizam uso de instruções |
+| UEFI Configuration Table reconhece GUIDs ACPI/SMBIOS | Mesmo code/test HEAD; `uefi::system::with_config_table` | Testes de contagem, ponteiros nulos e duplicatas; execução BA Setup no OVMF | **PASS — presença somente**; conteúdo, checksum, versão e endereços das tabelas não foram lidos/validados |
+| BA Setup continua inicializando após H0.2 e valida GPT read-only em fixtures descartáveis | Mesmo code/test HEAD; [PR run `47712195496`](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47712195496) | 63 testes da crate (56 baseline + 7 H0.2), fmt, Clippy default + features, PE/COFF e QEMU/OVMF; o log confirma GPT primária/backup e GUIDs duplicados em três discos descartáveis | **PASS — software/VM**; não é instalação nem boot físico |
+| H0.2 e regressões relacionadas passam na integração do fork | Mesmo code/test HEAD; 7 workflows PR e 13 check-runs | BA Core stable/1.75, Bridge, K.BA Runtime, Adaptive Cycle, RAPL, License e BACKBONE UEFI | **PASS — software**; exatidão limitada ao SHA indicado |
+| Gate B é inventário de plataforma completo | Ainda não há parser ACPI/SMBIOS, topologia SMP/cache/NUMA ou enumerador PCIe completo | Apenas CPUID do núcleo atual e presença de GUIDs de firmware | **NOT COMPLETE**; próximos incrementos necessários antes de consumir tabelas físicas |
+| BACKBONE instalado e boot físico no Zyphon | Nenhum log físico ligado ao SHA | Nenhum cold boot, instalação ou handoff de kernel executado no hardware | **NOT RUN** |
+
+**Limite geral:** a revisão independente do diff e dos contratos de autoridade ainda está pendente. O merge da PR #43 não é autorizado por esta evidência isoladamente.

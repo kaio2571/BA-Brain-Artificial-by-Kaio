@@ -63,7 +63,7 @@ The initial EFI target is `x86_64-unknown-uefi`. Architecture-neutral interfaces
 | UEFI target selection | SPECIFIED | CI cross-build |
 | `no_std` UEFI entry point | IMPLEMENTED IN BRANCH | `ba_backbone/src/bin/ba_setup.rs` |
 | Firmware console identity output | IMPLEMENTED IN SOURCE; application execution demonstrated by QEMU debugcon marker | QEMU + OVMF smoke run `45071986709` |
-| Hardware Discovery | PARTIAL IMPLEMENTATION; READ-ONLY H0.2 ADDED IN CANDIDATE BRANCH | Firmware identity/memory map, Block I/O and Device Path; current-processor CPUID snapshot; ACPI/SMBIOS configuration-table GUID presence only. Exact-HEAD validation for H0.2 is pending; table payloads and platform topology are not parsed |
+| Hardware Discovery | PARTIAL IMPLEMENTATION; READ-ONLY H0.2 VALIDATED IN VM | Firmware identity/memory map, Block I/O and Device Path; current-processor CPUID snapshot; ACPI/SMBIOS configuration-table GUID presence only. Code/test HEAD `a9af12e`; 63 tests, Clippy, PE/COFF and QEMU/OVMF smoke PASS. Table payloads and platform topology are not parsed |
 | Disk selection and partitioning | PROPOSAL | GPT/FAT32 test-disk implementation |
 | Installation manifest and hashes | PROPOSAL | Versioned schema and corruption tests |
 | BA Bootstrap | PROPOSAL | Separate EFI executable |
@@ -72,7 +72,7 @@ The initial EFI target is `x86_64-unknown-uefi`. Architecture-neutral interfaces
 | `ExitBootServices()` retry | PROPOSAL | Stale map-key and allocation-race tests |
 | Boot Manager | PROPOSAL | Boot config and fallback selection |
 | Recovery | PROPOSAL | Corruption and rollback tests |
-| QEMU + OVMF automation | DEMONSTRATED IN CI | [run `45071986709`](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/actions/runs/45071986709) |
+| QEMU + OVMF automation | DEMONSTRATED IN CI | [fork PR run `47712195496`](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47712195496); [fork push run `47712191379`](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47712191379) |
 | Physical hardware validation | PENDING | Explicit target-host test |
 
 ## 5. UEFI lifecycle and critical boundary
@@ -146,7 +146,7 @@ Integrity rules:
 - [x] QEMU + OVMF launches BA Setup and captures the application debugcon marker.
 
 ### Gate B — Setup and discovery
-- [x] CPUID snapshot for the current logical processor: vendor, maximum basic/extended leaves, family/model/stepping, selected hardware flags and reported physical-address width (H0.2 candidate; exact-HEAD CI pending).
+- [x] CPUID snapshot for the current logical processor: vendor, maximum basic/extended leaves, family/model/stepping, selected hardware flags and reported physical-address width (H0.2; seven new tests; software/VM validation PASS on code/test HEAD `a9af12ef379d1c08eff2b1dda79a5c93e7b6a932`).
 - [ ] Enumerate every logical processor and derive package/core/cache topology; current code reads only the processor executing BA Setup.
 - [x] Firmware vendor, firmware revision and UEFI specification revision.
 - [x] Memory-map summary with descriptor categories, page counts and conventional-memory bytes.
@@ -154,7 +154,7 @@ Integrity rules:
 - [x] Block I/O media metadata and checked capacity calculation; CI passed in run `45075527419`.
 - [x] Device Path byte inventory, node count and diagnostic fingerprint; CI passed in run `45075527419`.
 - [x] Device Path node parsing and current-session parent/partition relationship matching; CI passed in run `45077003561`.
-- [x] Presence inventory of ACPI 1.x/2.0+ and SMBIOS legacy/3.x GUIDs in the UEFI Configuration Table; pointer nullness only, without dereferencing or validating payloads (H0.2 candidate; exact-HEAD CI pending).
+- [x] Presence inventory of ACPI 1.x/2.0+ and SMBIOS legacy/3.x GUIDs in the UEFI Configuration Table; pointer nullness only, without dereferencing or validating payloads (H0.2; software/VM validation PASS on code/test HEAD `a9af12e`).
 - [ ] Validate and parse RSDP/RSDT/XSDT and SMBIOS entry points/structures with bounded physical-memory range checks and checksums.
 - [ ] Parse MADT/SRAT/SLIT for APIC and NUMA topology; no topology data is claimed by H0.2.
 - [ ] Enumerate PCI root bridges and PCIe topology without writing configuration registers.
@@ -422,7 +422,7 @@ This is DEMONSTRATED for the disposable three-disk virtual topology and tested O
 
 ### Security boundary and next work
 
-These states express evidence quality only. They do not authorize formatting, partitioning or writes. The current inventory is bounded and scoped to one firmware session; device paths can change, and cloned devices can reproduce GPT GUIDs. The default build remains free of Block I/O reads; the optional GPT probe remains read-only.
+These states express evidence quality only. They do not authorize formatting, partitioning or writes. The current inventory is bounded and scoped to one firmware session; device paths can change, and cloned devices can reproduce GPT GUIDs. H0.2 reads only CPUID leaves and UEFI Configuration Table GUID/nullness; no table pointer payload is dereferenced. The default build remains free of Block I/O reads; the optional GPT probe remains read-only.
 
 Protective MBR/hybrid-media policy, physical-hardware validation, cross-boot identity, target-selection UI, explicit confirmation, pre-write revalidation, installer writes, manifest verification and rollback remain pending. BA Bootstrap, kernel loading, boot-information ABI, memory-map handoff, `ExitBootServices()`, Boot Manager and recovery remain unimplemented.
 

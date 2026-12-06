@@ -104,7 +104,7 @@ O incremento H0.2 adiciona ao pacote UEFI, ainda na branch candidata:
 
 **Limite semântico:** o CPUID é do processador corrente, não de todos os núcleos. AVX/OSXSAVE são bits reportados pelo hardware; XCR0 não é consultado e prontidão para executar AVX não é afirmada. A presença de GUID e de ponteiro não nulo não valida checksum, endereço, versão ou conteúdo ACPI/SMBIOS. Nenhuma tabela física é desreferenciada. NUMA/SRAT/SLIT, MADT/APIC topology e PCIe continuam pendentes.
 
-**Validação deste novo HEAD:** pendente de CI exata, build UEFI/QEMU/OVMF e revisão independente. Resultados anteriores da PR #43 no SHA c0dcfda5888368a53ee8f1903c8ba444410928f9 não são transferidos automaticamente ao novo commit.
+**Validação de software — PASS no code/test HEAD `a9af12ef379d1c08eff2b1dda79a5c93e7b6a932`:** PR workflow UEFI `47712195496` e push `47712191379`; 63 testes da crate (56 anteriores + 7 H0.2), rustfmt, Clippy padrão e com `qemu-smoke,gpt-probe`, build PE/COFF e QEMU/OVMF smoke. O log confirmou BA Setup inicializado, GPT primária/backup validada e colisões de Disk GUID e Partition GUID detectadas em três discos virtuais descartáveis. QEMU `1:10.2.1+ds-1ubuntu3.4`; OVMF `2025.11-3ubuntu7.4`. Todos os 7 workflows de PR e 13/13 check-runs passaram no mesmo SHA. **Revisão independente permanece pendente.**
 ## 4. Regras de segurança preservadas
 
 1. A aplicação UEFI padrão é de descoberta; não instala, particiona, formata nem escreve em mídia.
@@ -121,8 +121,8 @@ O incremento H0.2 adiciona ao pacote UEFI, ainda na branch candidata:
 
 | Gate | Entrega | Estado após o port |
 |---|---|---|
-| A | artefato EFI e lançamento UEFI/OVMF | código e workflow importados; aguardando CI do fork no HEAD candidato |
-| B | descoberta de memória, firmware, Block I/O, Device Path e identidade GPT read-only | implementação parcial; aguardando CI do fork; sem prova de toda a topologia de hardware real |
+| A | artefato EFI e lançamento UEFI/OVMF | **PASS —** build PE/COFF e smoke BA Setup sob QEMU/OVMF no code/test HEAD `a9af12e`; ainda sem boot físico |
+| B | descoberta de memória, firmware, Block I/O, Device Path, GPT e H0.2 CPUID/ACPI/SMBIOS GUID presence read-only | **PASS parcial — software/VM**; CPUID só no logical processor atual, GUID/pointer-presence sem parser; CPU topology/ACPI/SMBIOS/NUMA/PCIe completos e hardware real ainda pendentes |
 | C | preparação/instalação em mídia | não implementado; bloqueado por target selection, consentimento, revalidação e rollback |
 | D | Bootstrap, loader, ABI e handoff para kernel com `ExitBootServices` | não implementado |
 | E | Boot Manager, versões, recuperação e last-known-good | não implementado |
