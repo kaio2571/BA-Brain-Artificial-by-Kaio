@@ -141,6 +141,15 @@ class EnvironmentalSeriesRunnerTests(unittest.TestCase):
         self.assertIn("ERROR [BA-CONTINUITY/remote]", output)
         self.assertNotIn("attacker", output)
         self.assertNotIn("TEST_FETCH_BLOCKED", output)
+        log_match = re.search(r"^LOG: (.+)$", output, re.MULTILINE)
+        self.assertIsNotNone(log_match, output)
+        log_path = Path(log_match.group(1).strip())
+        self.assertTrue(log_path.is_file(), output)
+        self.assertEqual(stat.S_IMODE(log_path.stat().st_mode), 0o600)
+        self.assertIn(
+            "ERROR [BA-CONTINUITY/remote]",
+            log_path.read_text(encoding="utf-8"),
+        )
 
     def test_invalid_parameters_are_rejected_before_remote_fetch(self):
         self.add_origin(CANONICAL_HTTPS)
