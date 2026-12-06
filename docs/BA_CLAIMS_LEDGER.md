@@ -5,7 +5,7 @@ SPDX-License-Identifier: GPL-3.0-only
 
 **Snapshot funcional de código:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`  
 **Snapshot Stage 0 de documentação/workflows e CI:** `161309009e5f8eadf59c457859d83933ec80b75a`  
-**HEAD documental atual de `main`:** `f9cd1281a9f4e5c17f9e39b64b7d1015b9172cb7` (PR #33; sem alteração de código executável)  
+**Último incremento funcional:** PR #39, merge commit `ae3be53cf94fdc208b3db313ee5b62c91e5b0bd6`; HEAD corrente de `main` é dinâmico e deve ser obtido do Git.  
 **Branch:** `main`  
 **Data desta reconciliação:** 2026-12-06
 
@@ -26,6 +26,8 @@ Este registro vincula cada afirmação técnica a um SHA e a evidência localiza
 | Overhead governado p99 ≤ 10 ms, ≥ 200 chamadas | `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` | Nenhum benchmark governado/ungoverned disponível para este SHA | **NOT RUN** |
 | RSS drift ≤ 5% após 1.000 chamadas | `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` | Nenhum ensaio de 1.000 chamadas disponível | **NOT RUN** |
 | Auditoria independente Gate 2 no snapshot pré-correção | `da386e3280e7764750df4f344e334535e7260a34` | Relatório independente registrou 1 achado major e 2 minor; não há review independente registrada para `1613090` nem para o HEAD atual `f9cd128` | **FAIL** no snapshot antigo; **INCONCLUSIVE** na `main` atual até auditoria independente do SHA exato |
+
+| PR #39 — continuidade operacional fechada | `ae3be53cf94fdc208b3db313ee5b62c91e5b0bd6` (PR HEAD `6203cca387dfb950c91956f4e475f281f6b1cfca`) | [PR #39](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/39); `restart_reconciliation_persists_interruption_once_without_reactivating_lease`; host protocol `ledger_startup_lease_recovery`; `schema_v2_manifest_links_and_restores_environmental_series_with_v1_children`; `schema_v2_capture_rejects_environment_snapshot_from_another_organism` | MERGED; CI pré e pós-merge 3/3 nos workflows acionados; manifesto v2 opcional preserva artefatos v1; leases interrompidas recebem marcador durável sem reativação/replay; sem captura física Zyphon |
 
 ## Evidência Stage 0 — commit `161309009e5f8eadf59c457859d83933ec80b75a`
 
@@ -103,6 +105,23 @@ O follow-up documental `7fe55a7f9657818597622841a982baed91181c47`, que registra 
 | Gate 2 independente | Último merge funcional `404096ed`; sync documental `2959bc0` | Nenhum parecer independente registrado; merge #36 ocorreu por exceção autorizada | **INCONCLUSIVE / NOT RUN**; Etapa 1 segue bloqueada |
 
 A PR #37 não alterou o veredicto do Gate 2 nem iniciou a Etapa 1. O HEAD corrente de `main` deve ser obtido dinamicamente no checkout; os SHAs acima identificam os merges e recibos específicos, não um HEAD presumido para commits futuros.
+
+## Continuidade operacional — PR #39
+
+| Alegação | SHA | Evidência | Resultado / limite |
+|---|---|---|---|
+| PR #39 integrada | `ae3be53cf94fdc208b3db313ee5b62c91e5b0bd6` | [PR #39](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/39); PR HEAD `6203cca387dfb950c91956f4e475f281f6b1cfca` | MERGED; 8 arquivos; continuidade de leases e vínculo de EnvironmentalSeries |
+| K.BA Runtime pré-merge | `6203cca387dfb950c91956f4e475f281f6b1cfca` | [Run 47698638864](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47698638864) | PASS; Rust stable/1.75 e Python |
+| BA Core ↔ K.BA Bridge pré-merge | `6203cca387dfb950c91956f4e475f281f6b1cfca` | [Run 47698638901](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47698638901) | PASS; fmt, Clippy, testes das três crates, `--help`, quatro scripts shell e 16 + 10 testes regressivos |
+| License Policy pré-merge | `6203cca387dfb950c91956f4e475f281f6b1cfca` | [Run 47698638889](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47698638889) | PASS |
+| RAPL Collector Tests pré-merge | `6203cca387dfb950c91956f4e475f281f6b1cfca` | Workflow não foi acionado por filtro de caminhos; PR #39 não alterou fontes RAPL | NOT TRIGGERED; não declarar teste RAPL como PASS nesta PR |
+| K.BA Runtime pós-merge | `ae3be53cf94fdc208b3db313ee5b62c91e5b0bd6` | [Run 47698973168](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47698973168) | PASS |
+| BA Core ↔ K.BA Bridge pós-merge | `ae3be53cf94fdc208b3db313ee5b62c91e5b0bd6` | [Run 47698973101](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47698973101) | PASS; três crates, probe `--help`, sintaxe shell e 26 testes regressivos; sem captura física |
+| License Policy pós-merge | `ae3be53cf94fdc208b3db313ee5b62c91e5b0bd6` | [Run 47698973099](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47698973099) | PASS |
+| Gate 1 / CI pós-merge da PR #39 | `ae3be53cf94fdc208b3db313ee5b62c91e5b0bd6` | Três workflows acionados acima | PASS 3/3; RAPL não acionado por path filter |
+| Gate 2 independente | `ae3be53cf94fdc208b3db313ee5b62c91e5b0bd6` | Nenhum parecer independente registrado para este SHA | **INCONCLUSIVE / NOT RUN**; CI e merge não substituem revisão |
+| Gate 3 — overhead p99/RSS drift | `ae3be53cf94fdc208b3db313ee5b62c91e5b0bd6` | Sem benchmark governado/ungoverned no SHA | **NOT RUN** |
+| Gate 4 — EnvironmentalSeries física no Zyphon | `ae3be53cf94fdc208b3db313ee5b62c91e5b0bd6` | CI executou somente probe `--help`, sem coleta | **NOT RUN** |
 
 ## Evidência histórica que não pode ser transferida
 

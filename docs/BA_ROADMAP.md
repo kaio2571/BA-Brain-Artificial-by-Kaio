@@ -9,22 +9,29 @@ Priorizar fundamentos integrados, observáveis e reversíveis. Cada fase precisa
 
 ## Estado do roadmap e próximas entregas (2026-12-06)
 
-**Fonte única do estado atual:** [BA_IMPLEMENTATION_STATUS.md](BA_IMPLEMENTATION_STATUS.md). **Baseline funcional de código:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`. **Último merge funcional consolidado:** PR #36, merge commit `404096ed483aa7e074d4507241b1c5162622e2dc`. **Sincronização documental posterior:** PR #37, merge commit `2959bc0bbb08f5c3c934ec7beafd9cf0c7065614`. O HEAD corrente é dinâmico e deve ser lido do Git no checkout. O gate histórico de continuidade foi aprovado exclusivamente no Zyphon/SHA `392b425307ce0591e53f4d6d63792597405ebec6`; nenhuma evidência física é transferida para a baseline atual.
+**Fonte única do estado atual:** [BA_IMPLEMENTATION_STATUS.md](BA_IMPLEMENTATION_STATUS.md). **Baseline funcional histórica Stage 0:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`. **Último incremento funcional:** PR #39, merge commit `ae3be53cf94fdc208b3db313ee5b62c91e5b0bd6` (continuidade de leases e manifesto ambiental v2). **Sincronizações documentais:** PR #37 (`2959bc0`) e PR #38 (`57cf047`). O HEAD corrente é dinâmico e deve ser lido do Git no checkout. O gate histórico de continuidade foi aprovado exclusivamente no Zyphon/SHA `392b425307ce0591e53f4d6d63792597405ebec6`; nenhuma evidência física é transferida para a baseline atual.
 
-**Verificação Stage 0:** a PR #36 foi integrada no merge commit `404096ed483aa7e074d4507241b1c5162622e2dc`; sua CI pré-merge passou 5/5 no HEAD `7620fdc75ee8be44dc1d0622ae47175dddd4330` e a CI pós-merge passou 5/5 no próprio merge commit. A integração ocorreu por autorização explícita do mantenedor, como exceção operacional, sem parecer independente registrado. O Gate 2 permanece **INCONCLUSIVE**, não PASS; a Etapa 1 continua bloqueada. Overhead/RSS e nova captura EnvironmentalSeries no Zyphon permanecem NOT RUN.
+**Verificação Stage 0 e continuidade:** a PR #36 consolidou baseline/documentação; a PR #39 acrescentou reconciliação persistente de leases no RuntimeHost e referência ambiental opcional em manifesto v2, mantendo restore v1. PR #39 passou CI pré e pós-merge 3/3 nos workflows acionados. O Gate 2 continua **INCONCLUSIVE**, não PASS, e a Etapa 1 permanece bloqueada até revisão independente. Gate 3 (overhead/RSS) e Gate 4 (coleta física EnvironmentalSeries no Zyphon) permanecem NOT RUN.
 
-**Integração atual:** PR #34 e #35 foram supersedidas e encerradas sem merge; PR #36 foi merged em `404096ed483aa7e074d4507241b1c5162622e2dc`. Seus dois HEADs originais foram preservados como pais do commit de consolidação. A integração não altera o veredicto inconclusivo do Gate 2 e não libera a Etapa 1. Gate 3 e Gate 4 continuam NOT RUN. Evidências exatas e limites constam no [Claims Ledger](BA_CLAIMS_LEDGER.md).
+**Integração atual:** PR #34 e #35 foram supersedidas e encerradas sem merge; PR #36 consolidou seus diffs; PR #39 fechou duas lacunas de continuidade operacional e foi merged em `ae3be53cf94fdc208b3db313ee5b62c91e5b0bd6`. A PR #39 não altera o veredicto inconclusivo do Gate 2 e não libera a Etapa 1. Gate 3 e Gate 4 continuam NOT RUN. Evidências exatas e limites constam no [Claims Ledger](BA_CLAIMS_LEDGER.md).
 
 ### Entregas integradas depois da base P3
 
 As PRs #25–#28 adicionaram crash injection limitado ao processo, persistência bounded de EnvironmentalSeries, grant durável antes da execução e DevelopmentProgram com revisão/rollback. PR #29 adicionou o probe sequencial; #30 sincronizou documentos e #31 corrigiu o runner. PR #32 estabeleceu a baseline Stage 0 e PR #33 reconciliou proveniência e evidências. As PRs #32–#33 são documentais; não ampliam o código executável. Todos os incrementos de código citados estão integrados na baseline funcional `b9842715`; evidências e limites por entrega constam em [BA_IMPLEMENTATION_STATUS.md](BA_IMPLEMENTATION_STATUS.md) e [BA_CLAIMS_LEDGER.md](BA_CLAIMS_LEDGER.md).
+
+### Continuidade operacional integrada — PR #39
+
+- **Leases:** no startup com Execution Ledger, RuntimeHost grava `LeaseInterrupted` para cada lease sem evento terminal, expõe o relatório em health/protocolo e permite consulta read-only pelo cliente Python. A operação é idempotente; não reconstitui reservas/handles, não renova leases e não repete operações.
+- **EnvironmentalSeries:** o manifesto de organismo v2 pode referenciar um snapshot EnvironmentalSeries v1 já validado do mesmo organismo. Artefatos identity/memory/connectome/phenotype continuam v1; restore mantém v1 e v2, retornando a série detached/read-only.
+- **Fronteira que permanece:** essa referência não atualiza `environment_state`, `body_topology`, `metabolic_state` ou `temporal_evidence`, nem conecta a série ao controlador adaptativo. Ollama e o ciclo completo de observação→execução→feedback continuam pendentes.
+- **Evidência:** PR #39 merge `ae3be53`; CI pré e pós-merge 3/3 nos workflows acionados. Nenhuma captura física no Zyphon foi realizada.
 
 ### Quatro frentes integradas em paralelo (registro histórico)
 
 | PR | Incremento | Estado e evidência | Limite que permanece |
 |---|---|---|---|
 | #25 | Crash injection Archive + Journal | Merged em `6094b72f6edfb442264acb0ccd73e149a733e966`; subprocesso aborta entre as escritas e antes do COMMIT; reabertura confirma ausência dos dois registros não confirmados | Prova crash de processo antes do COMMIT, não power loss, falha física do disco ou corrupção |
-| #26 | EnvironmentalSeries persistente | Merged em `cd2d09a6a5ca20f9ebc9b1c9222aad8a4dd6c7ef`; checkpoint v1, validação de restore e adaptador Archive/Journal com idempotência | Série é um snapshot ambiental próprio; ainda não foi anexada ao manifesto do organismo nem ligada ao controlador |
+| #26 | EnvironmentalSeries persistente | Merged em `cd2d09a6a5ca20f9ebc9b1c9222aad8a4dd6c7ef`; checkpoint v1, validação de restore e adaptador Archive/Journal com idempotência | PR #39 liga opcionalmente a referência do snapshot ao manifesto v2 e restaura a série detached; ainda não alimenta o controlador |
 | #27 | Lease admission durável | Merged em `1670f7dfc61a911df3780f26c9f6e522fbfdabfd`; `LeaseGranted` é persistido antes do executor e falha de persistência bloqueia a execução | Reservas/handles permanecem process-local; falha ao registrar release após a ação gera aviso de reconciliação |
 | #28 | DevelopmentProgram v0.1 | Merged em `3b25684d4052221519e89183eb2355403514edc8`; DAG de estágios, avaliação regional, aprovação explícita e rollback | Não implementa genoma, hereditariedade, diferenciação ou promoção do fenótipo ativo; NeuralDNA/NeuralStem/BACKBONE ainda exigem evolução independente |
 
