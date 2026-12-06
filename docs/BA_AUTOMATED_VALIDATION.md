@@ -15,7 +15,7 @@ No Zyphon, a partir da raiz do repositório:
 bash scripts/ba_validation_suite.sh
 ```
 
-A execução registra branch, SHA, estado do working tree, kernel, toolchain e resultados de cada etapa. O log completo é salvo em `~/Downloads/ba-validation-suite-<timestamp>.log`; o terminal mostra o progresso e o resumo.
+A execução registra branch, SHA, estado do working tree, kernel, toolchain e resultados de cada etapa. O log completo é salvo em `~/Downloads/ba-validation-suite-<timestamp>.<suffix>.log`; o terminal mostra o progresso e o resumo. O arquivo é criado de forma exclusiva (`mktemp`) com permissão `0600` sob `umask 077`, evitando sobrescrita e mistura de execuções concorrentes. Quando executada via `sudo`, a suíte tenta preservar a propriedade do usuário chamador (`SUDO_USER`) sobre a pasta recém-criada e o arquivo de log.
 
 O interpretador Python é selecionado por `BA_PYTHON`; por padrão, reutiliza `.venv/bin/python` quando existe na raiz do projeto e, caso contrário, usa `python3`. Assim, o teste utiliza as dependências do ambiente virtual já configurado.
 
@@ -50,7 +50,7 @@ O Gate C usa systemd do usuário por padrão. Se o user manager não tiver deleg
 bash scripts/ba_validation_suite.sh --with-gate-c --manager system
 ```
 
-Com `--manager system`, a suíte solicita elevação somente para a etapa Gate C; os testes anteriores continuam com o usuário atual. O runner verifica os limites efetivamente aplicados antes de alocar memória. A prova mmap continua limitada a 16 MiB e confirma cobrança, liberação e contadores OOM.
+Com `--manager system`, a suíte solicita elevação somente para a etapa Gate C; os testes anteriores continuam com o usuário atual. O runner verifica os limites efetivamente aplicados antes de alocar memória. A prova mmap continua limitada a 16 MiB e confirma cobrança, liberação e contadores OOM. O log isolado do runner Gate C segue o padrão `~/Downloads/ba-gate-c-<timestamp>.<suffix>.log`, também com modo `0600`; o identificador aleatório do log compõe o nome da unit systemd para evitar colisão entre execuções iniciadas no mesmo segundo.
 
 ## Pré-requisitos locais
 
