@@ -375,7 +375,13 @@ mod tests {
     #[test]
     fn refuses_unbounded_memory_map_descriptor_counts() {
         let descriptors: Vec<_> = (0..=MAX_FIRMWARE_MEMORY_DESCRIPTORS)
-            .map(|_| region(0x90_0000, 1, EFI_MEMORY_TYPE_ACPI_RECLAIM))
+            .map(|index| {
+                region(
+                    0x90_0000 + u64::try_from(index).unwrap() * UEFI_PAGE_SIZE_BYTES,
+                    1,
+                    EFI_MEMORY_TYPE_ACPI_RECLAIM,
+                )
+            })
             .collect();
         assert_eq!(
             validate_firmware_memory_range(
