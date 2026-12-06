@@ -31,6 +31,8 @@ pub mod linux_cgroup_telemetry;
 #[cfg(target_os = "linux")]
 pub mod linux_clock;
 #[cfg(target_os = "linux")]
+pub mod linux_hardware_inventory;
+#[cfg(target_os = "linux")]
 pub mod linux_hwmon_telemetry;
 #[cfg(target_os = "linux")]
 pub mod linux_proc_telemetry;

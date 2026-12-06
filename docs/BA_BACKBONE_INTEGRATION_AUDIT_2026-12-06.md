@@ -1,0 +1,156 @@
+# BA BACKBONE — auditoria de integração e consolidação v0.1
+
+**Data:** 2026-12-06  
+**Repositório de destino:** `kaio2571/BA-Brain-Artificial-by-Kaio`  
+**Branch candidata:** `integration/ba-backbone-uefi-v0.1`  
+**Baseline de origem:** fork `main` em `3f1b129a90e81ad4c0426c22c6325e4ebe294056`  
+**Licença:** GPL-3.0-only
+
+## 1. Conclusão arquitetural
+
+O BACKBONE não é apenas um bootloader. Na arquitetura da BA ele é a infraestrutura de sustentação, autoridade e continuidade da plataforma: estabelece como a BA inicia, descobre recursos, organiza domínios de hardware, seleciona e mantém um ambiente operacional, contém falhas e recupera um estado conhecido.
+
+A especificação preserva três modos oficiais:
+
+- **H — Hosted:** o sistema operacional hospedeiro conserva a autoridade física. O BACKBONE opera somente pelos recursos e permissões concedidos; inventário Linux read-only é um primeiro adaptador.
+- **S — Sovereign:** a autoridade de plataforma pertence ao supervisor do BACKBONE, com isolamento de dispositivos/domínios, proteção DMA/IOMMU e limites explícitos. Isso ainda não está implementado.
+- **N — Native:** a BA inicia em um ambiente nativo próprio ou selecionado, com kernel/ABI e pilha de drivers compatíveis. Isso ainda não está implementado.
+
+O BACKBONE deve sustentar o organismo, não substituir seus componentes desenvolvimentais. Mantemos fronteiras distintas:
+
+| Componente | Responsabilidade | O que não deve se tornar |
+|---|---|---|
+| BACKBONE | autoridade da plataforma, ciclo de vida, domínios, boot e recuperação | sinônimo de UEFI Setup, BA Core ou K.BA |
+| BA Core | corpo computacional, regiões, sinais, topologia, homeostase e adaptação | driver loader ou autoridade física implícita |
+| K.BA | coordenação operacional, planejamento, leases e memória de execução | supervisor de hardware |
+| HCIS | coordenação lógica de inventário, compatibilidade, proveniência e validação | driver universal, instalador genérico ou serviço privilegiado |
+| AILocal | experiência e fluxo de distribuição/instalação do produto | executor de drivers ou autoridade de plataforma |
+
+## 2. Baseline e descoberta do estado original
+
+A inspeção foi feita contra o GitHub do upstream `K410Sh4/BA-Brain-Artificial-by-Kaio`, seus PRs e branches relevantes, e contra a árvore atual da `main` do fork. A memória de conversas anteriores foi tratada apenas como pista; a decisão foi ancorada nas fontes GitHub.
+
+### Linhagem upstream relevante
+
+| Origem | Artefato | Estado observado no upstream | Decisão neste port |
+|---|---|---|---|
+| PR #63 | UEFI Foundation v0.1; branch `feature/ba-backbone-uefi-foundation-v0.1`; HEAD `c94a25dad4027a298aac04a05b1180a41ad851ae` | aberta / Draft / não merged | portar apenas o pacote UEFI e seus assets técnicos, não os 84 commits de histórico divergente |
+| PR #68 | mapa mestre de arquitetura e rastreabilidade | aberta / documental | ler como contexto; não importar o mapa integral, pois é um snapshot histórico grande e concorrente |
+| PR #73 | especificação de plataforma BACKBONE, modos H/S/N; HEAD `1e3778c74d15c38ac16056dfbfad6b5ac1bfda66` | aberta / Draft / não merged | importar a especificação de plataforma como documento de arquitetura, sem alegar implementação |
+| PR #104 | HCIS v0.1 e auditoria de capacidades; HEAD `be3548b471a03c955ed1c95224da4e03551e4e25` | aberta / Draft / empilhada na linha documental #68 | portar a especificação HCIS; manter a auditoria upstream identificada como histórica |
+| PR #105 | inventário Linux PCI/USB H0.1; branch `feature/ba-hcis-linux-inventory-h0.1`; HEAD `4be81bd1efa69c7a16f7784576a90101b780b4fa` | aberta / Draft / não merged | portar o módulo read-only de forma seletiva para o BA Core atual |
+
+As PRs #63, #73, #104 e #105 não foram tratadas como merges já ocorridos no original. A existência de uma branch ou de um check verde no upstream não torna o recurso parte da `main` do fork.
+
+### O que já existia no fork antes deste incremento
+
+- BA Core e seus providers Linux de telemetria, BodySurvey e BodyAwareness.
+- K.BA Runtime, Bridge e continuidade desenvolvimental.
+- Ciclo adaptativo v1, AdaptiveCheckpoint, AdaptiveRemediation e Shadow Mode, consolidados pela PR #42 no commit `3f1b129a90e81ad4c0426c22c6325e4ebe294056`.
+- Gate C físico anterior: ensaio de alocação limitada via Linux/systemd/cgroup v2. Esse ensaio não é firmware, UEFI, instalação ou boot.
+- Não existia na `main` do fork o pacote `ba_backbone/`, a aplicação EFI, o parser de Device Path/GPT nem o inventário genérico PCI/USB H0.1.
+
+## 3. O que esta branch integra
+
+### 3.1 BACKBONE UEFI Foundation
+
+O pacote `ba_backbone/` é isolado do toolchain do BA Core:
+
+- `no_std`, artefato EFI `x86_64-unknown-uefi`;
+- Rust 1.91 e `uefi 0.41.0`, sem alterar o MSRV Rust 1.75 das crates existentes;
+- aplicação BA Setup separada;
+- leitura da identidade/revisão de firmware, resumo tipado do mapa de memória UEFI e enumeração de handles Block I/O;
+- parser de Device Path com limites explícitos e resolução pai/partição apenas para a sessão de enumeração atual;
+- capacidade e geometria de bloco com validação de limites/overflow;
+- validador puro de Protective MBR, GPT primária e cópia de backup, incluindo CRCs e consistência;
+- probe GPT opt-in e read-only, com buffers alinhados e leituras limitadas por `ReadBlocks`;
+- análise de GUIDs duplicados de disco/partição e abstenção diante de evidência contraditória, incompleta ou ambígua.
+
+O fingerprint de Device Path e os índices de handles são diagnósticos de topologia atual; não são identidade física persistente. GUIDs GPT são evidência de identidade de mídia, mas não autorizam escrita nem substituem consentimento do operador.
+
+### 3.2 Hosted inventory: Linux PCI/USB H0.1
+
+O módulo `ba_core::linux_hardware_inventory` é um adapter Linux separado dos providers de telemetria:
+
+- percorre somente os roots explícitos `/sys/bus/pci/devices` e `/sys/bus/usb/devices`;
+- lê allowlist de IDs de vendor/device, subsystem, revision, class, modalias e driver symlink quando disponível;
+- representa USB device e interface como registros distintos;
+- valida a gramática de BDF PCI e topologia USB;
+- preserva status por fonte/registro e deixa campo ausente/malformado como desconhecido/parcial;
+- marca BDF e caminhos USB como localizadores de topologia atual, nunca identidade permanente;
+- não emite `MetricObservation`, não substitui BodySurvey e não resolve compatibilidade ou instalação.
+
+O exemplo `linux_hardware_inventory_probe` serve para captura diagnóstica explícita. O código não chama modprobe, package manager, ioctl de controle, bind/unbind, reset ou firmware; não escreve em sysfs.
+
+A validação física histórica da PR #105 no Zyphon (39 registros: 18 PCI e 21 USB device/interface, sem escrita/ação de driver/firmware) pertence ao SHA upstream `4be81bd1efa69c7a16f7784576a90101b780b4fa`. É proveniência útil, mas não é resultado de execução deste fork ou do novo HEAD candidato.
+
+### 3.3 HCIS e arquitetura de plataforma
+
+Foram adicionados documentos separados para:
+
+- arquitetura de plataforma e seus modos H/S/N;
+- HCIS como coordenação de descoberta, compatibilidade, proveniência, preparação e validação;
+- auditoria original das capacidades, preservada explicitamente como snapshot histórico.
+
+HCIS não passa a carregar drivers. No modo Hosted, o SO mantém a autoridade. No modo Sovereign, o supervisor e Hardware Service Domains determinariam autoridade/isolamento. No modo Native, o kernel/ambiente selecionado precisa fornecer ABI e stack compatíveis. Nenhum desses dois últimos runtimes existe ainda.
+
+### 3.4 Gate B H0.2 — CPU e presença de tabelas de firmware
+
+O incremento H0.2 adiciona ao pacote UEFI, ainda na branch candidata:
+
+- snapshot CPUID do logical processor que executa BA Setup: vendor, máximos de folhas básica/estendida, family/model/stepping, largura física reportada e bits de recursos selecionados;
+- resumo das entradas UEFI Configuration Table para ACPI 1.x/2.0+ e SMBIOS legado/3.x, incluindo contagem de ponteiros não nulos;
+- decodificação pura dos registradores CPUID e resumo de GUIDs com fixtures sintéticas, sem alocação e sem I/O.
+
+**Limite semântico:** o CPUID é do processador corrente, não de todos os núcleos. AVX/OSXSAVE são bits reportados pelo hardware; XCR0 não é consultado e prontidão para executar AVX não é afirmada. A presença de GUID e de ponteiro não nulo não valida checksum, endereço, versão ou conteúdo ACPI/SMBIOS. Nenhuma tabela física é desreferenciada. NUMA/SRAT/SLIT, MADT/APIC topology e PCIe continuam pendentes.
+
+**Validação de software — PASS no code/test HEAD `a9af12ef379d1c08eff2b1dda79a5c93e7b6a932`:** PR workflow UEFI `47712195496` e push `47712191379`; 63 testes da crate (56 anteriores + 7 H0.2), rustfmt, Clippy padrão e com `qemu-smoke,gpt-probe`, build PE/COFF e QEMU/OVMF smoke. O log confirmou BA Setup inicializado, GPT primária/backup validada e colisões de Disk GUID e Partition GUID detectadas em três discos virtuais descartáveis. QEMU `1:10.2.1+ds-1ubuntu3.4`; OVMF `2025.11-3ubuntu7.4`. Todos os 7 workflows de PR e 13/13 check-runs passaram no mesmo SHA. **Revisão independente permanece pendente.**
+## 4. Regras de segurança preservadas
+
+1. A aplicação UEFI padrão é de descoberta; não instala, particiona, formata nem escreve em mídia.
+2. A inventory path padrão de Block I/O não efetua leitura de blocos. A leitura GPT só ocorre com a feature opt-in `gpt-probe`.
+3. O probe GPT usa `ReadBlocks`; não chama `WriteBlocks`, `Reset` ou `FlushBlocks`, não repara cópias GPT e não altera o disco.
+4. Acesso UEFI usa `GetProtocol` não exclusivo e escopado; não desconecta drivers nem retém propriedade do dispositivo.
+5. Ambiguidade, colisão de GUID, ausência de dados e geometria não suportada resultam em abstenção/falha fechada.
+6. O inventário Linux lê somente raízes e atributos allowlisted. Testes escrevem apenas em fixtures temporárias isoladas.
+7. Nenhum resultado de inventário concede permissão para instalar driver, bind/unbind, reset, firmware update, device passthrough ou mudança de política do host.
+8. Nenhum Secure Boot bypass ou alteração de firmware/boot variables é introduzido.
+9. Nenhuma prova de QEMU é rotulada como validação física no Zyphon.
+
+## 5. Estado dos gates do BACKBONE
+
+| Gate | Entrega | Estado após o port |
+|---|---|---|
+| A | artefato EFI e lançamento UEFI/OVMF | **PASS —** build PE/COFF e smoke BA Setup sob QEMU/OVMF no code/test HEAD `a9af12e`; ainda sem boot físico |
+| B | descoberta de memória, firmware, Block I/O, Device Path, GPT e H0.2 CPUID/ACPI/SMBIOS GUID presence read-only | **PASS parcial — software/VM**; CPUID só no logical processor atual, GUID/pointer-presence sem parser; CPU topology/ACPI/SMBIOS/NUMA/PCIe completos e hardware real ainda pendentes |
+| C | preparação/instalação em mídia | não implementado; bloqueado por target selection, consentimento, revalidação e rollback |
+| D | Bootstrap, loader, ABI e handoff para kernel com `ExitBootServices` | não implementado |
+| E | Boot Manager, versões, recuperação e last-known-good | não implementado |
+| F | cold boot end-to-end em VM e hardware físico | não executado neste fork; validação física Zyphon pendente |
+
+O inventário Linux H0.1 é uma capacidade complementar do modo Hosted, não substitui nenhum gate UEFI.
+
+## 6. Lacunas que não devem ser escondidas
+
+- H0.2 cobre apenas CPUID do processador corrente e presença de GUIDs ACPI/SMBIOS na UEFI Configuration Table; não lê payloads nem valida tabelas. CPU/cache/topologia multiprocessador, parsers ACPI/SMBIOS, NUMA e PCIe completos permanecem pendentes.
+- Não há instalador GPT/FAT32, seleção persistente de destino, escrita, transação ou rollback de instalação.
+- Não há BA Bootstrap independente, loader de kernel, formato/assinatura de imagem, boot-information ABI ou passagem validada de mapa de memória.
+- Não há implementação/retry de `ExitBootServices()` nem prova de memory map key estável.
+- Não há Boot Manager, recovery environment, atualização atômica de artefatos ou last-known-good funcional.
+- Não há supervisor de plataforma, hypervisor, isolamento IOMMU/DMA, interrupt remapping, device assignment, hardware service domains ou native kernel.
+- HCIS compatibility resolver, package provenance resolver e offline recovery estão especificados, não implementados.
+- Drivers não são instalados, carregados, vinculados ou atualizados por esta entrega.
+- Secure Boot/trust store/assinatura de artefatos para cadeia própria requerem um modelo separado, chaves e verificação end-to-end.
+- Nenhuma validação física do novo conjunto integrado ocorreu no Zyphon. A evidência do Gate C cgroup não pode ser reaproveitada como prova UEFI.
+
+## 7. Próxima sequência coerente
+
+1. Concluir CI de software no fork para o HEAD exato, incluindo Rust 1.75/stable BA Core, Rust 1.91 UEFI, testes fixtures, Clippy, formato, License Policy e QEMU/OVMF smoke.
+2. Fazer revisão independente do parsing GPT/Device Path, limites de alocação UEFI, uso de protocolos e fronteiras de segurança.
+3. Implementar parsers bounded e verificadores de checksum/intervalo para SMBIOS e ACPI, começando pelo RSDP/XSDT e SMBIOS entry point; depois derivar MADT/SRAT/SLIT e inventário NUMA/PCIe.
+4. Desenhar o Bootstrap e o boot-information ABI separadamente, incluindo política de memory map e retry limitado de `ExitBootServices()`.
+5. Criar testes de instalação somente em imagens/discos descartáveis, depois de definir consentimento, revalidação imediatamente antes da escrita, assinatura e rollback.
+6. Implementar Boot Manager/recovery antes de qualquer instalação em mídia física.
+7. Somente então executar ensaio físico controlado no Zyphon, com logs ligados ao SHA exato, target explícito e confirmação humana.
+
+**Conclusão:** este incremento estabelece uma primeira base de execução pré-boot e uma fonte read-only de inventário Hosted. Ainda não entrega um BACKBONE instalado, um sistema operacional próprio, um hypervisor ou um ambiente nativo autônomo. O caminho foi aberto sem conceder autoridade de hardware antes dos gates necessários.

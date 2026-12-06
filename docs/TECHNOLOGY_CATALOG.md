@@ -9,13 +9,19 @@ Este catálogo explica o propósito, o mecanismo inicial, os limites e o estado 
 
 | Tecnologia | Para que serve | Funcionamento inicial | Estado / limite |
 |---|---|---|---|
-| **BA Core** | Substrato desenvolvimental e corpo computacional | Representa regiões, unidades, conexões, sinais, topologia e observações do ambiente | Desenvolvimento em PRs; não integrado à main |
+| **BA Core** | Substrato desenvolvimental e corpo computacional | Representa regiões, unidades, conexões, sinais, topologia e observações do ambiente | Integrado; ciclo adaptativo v1 e providers atuais têm limites documentados |
+| **BA BACKBONE** | Sustentação, autoridade e continuidade da plataforma | Modos Hosted/Sovereign/Native; boot, discovery, domínios de hardware e recuperação | Arquitetura especificada; UEFI Foundation e inventário Hosted em branch candidata, sem installer/supervisor/kernel próprio |
+| **HCIS** | Coordenação de inventário e compatibilidade de hardware | Discovery por adapters, matriz OS/kernel/ABI/driver/firmware, proveniência e validação | SpecificationOnly; H0.1 PCI/USB read-only em branch; sem resolver ou instalador |
 | **K.BA** | Runtime operacional | Rust: contratos, grafo de capacidades, planner, executores, leases, persistência e host JSONL | 0.1–0.5 descritos na integração; integração pendente |
 | **ACCA** | Seleção adaptativa de estratégia | Modela relevância, orçamento, dependências, evidência e término | Especificação e integração inicial; calibração e benchmark pendentes |
 | **NAPA** | Registro de áreas/capacidades | Classificação multilabel explicável usando análise semântica e vetores de capacidade | NAPA 1.0 implementada em branch de integração; não é executor |
 | **NeSA** | Atlas semântico de documentos | Fichas por página, resumo extrativo, conceitos lexicais candidatos e FTS5 | NeSA 0.1 implementada em branch; sem grafo semântico/embeddings de página |
 | **RAG** | Recuperação de evidências | Ingestão, chunking, índice lexical/vetorial e fusão híbrida | Base descrita na integração; evidência citável não prova verdade factual |
 | **Cognitive Core** | Processamento de tarefas | Entrada, análise, decomposição, ferramentas, planejamento e traces | Componentes na integração; não presentes na main atual |
+
+### BACKBONE — implementação de plataforma em branch
+
+O pacote `ba_backbone/` é independente e usa Rust 1.91 / target `x86_64-unknown-uefi`, preservando Rust 1.75 do BA Core/K.BA. A aplicação inicial é `no_std` e faz discovery read-only de firmware, mapa de memória, Block I/O e identidade GPT. O adapter Linux H0.1 coleta PCI/USB por sysfs allowlisted. Nenhum deles instala driver, grava disco, controla firmware ou cria autoridade sobre hardware. A branch ainda não implementa instalação, Bootstrap/kernel handoff, `ExitBootServices()`, Boot Manager, Recovery, supervisor/hypervisor ou validação física no Zyphon.
 
 ## 2. Recursos, modelos e execução
 

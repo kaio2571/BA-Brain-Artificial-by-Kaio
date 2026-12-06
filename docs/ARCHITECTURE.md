@@ -7,11 +7,13 @@ SPDX-License-Identifier: GPL-3.0-only
 
 A Brain Artificial (BA) é um sistema computacional desenvolvimental em pesquisa. Seu objetivo é desenvolver organização interna adaptativa, especialização e reorganização condicionadas ao ambiente. Não é sinônimo de LLM, agente conversacional ou runtime K.BA.
 
-A arquitetura mantém três domínios distintos:
+A arquitetura mantém domínios distintos e contratos explícitos entre eles:
 
 - **Plataforma operacional:** interface, ferramentas, modelos, conhecimento e workflows.
+- **BA BACKBONE:** sustentação, autoridade e continuidade da plataforma; modos Hosted/Sovereign/Native, boot, domínios de hardware e recuperação.
 - **K.BA:** runtime operacional e camada de coordenação/execução.
 - **BA Core:** substrato desenvolvimental que representa regiões, unidades, conexões, sinais, corpo computacional e ambiente.
+- **HCIS:** coordenação lógica de inventário, compatibilidade e validação; não executa drivers nem substitui os domínios de hardware.
 
 Um domínio pode consumir contratos de outro, mas não deve duplicar sua fonte de verdade.
 
@@ -47,6 +49,8 @@ Este é um mapa conceitual. Nem todas as setas representam integrações já imp
 | Camada | Fonte de verdade | Função |
 |---|---|---|
 | Aplicação | Estado de UI e configuração | Interface e ciclo de vida do usuário |
+| BA BACKBONE | Boot & Trust, Platform Control Plane e Operating Environment Manager (quando implementados) | Sustentação, autoridade de plataforma, modos H/S/N, continuidade e recuperação |
+| HCIS | Inventário qualificado e planos de compatibilidade | Coordena discovery/compatibilidade; autoridade de driver continua no OS/guest/service domain/kernel ativo |
 | Cognitive Core | CognitiveTask e traces | Análise, decomposição e ferramentas |
 | K.BA | Runtime Graph, planner, leases e memória | Coordenação e execução operacional |
 | ACCA | Modelos/contratos de estratégia | Seleção constrained e critérios de término |
@@ -63,6 +67,14 @@ Este é um mapa conceitual. Nem todas as setas representam integrações já imp
 | NeuralPlugin | Inventário e ciclo de vida de plugins | Instalação e administração |
 | NeuralInjector | NIP e formato .neuralinjector | Empacotamento e transporte |
 | Neural Elastic Execution | Traces e políticas experimentais | Pesquisa de cache/especialistas |
+
+## 3.1 BA BACKBONE e HCIS
+
+O BACKBONE é a camada de sustentação, autoridade e continuidade da plataforma, distinta do BA Core e do K.BA. Sua especificação estabelece três modos: Hosted (o SO hospedeiro retém autoridade física), Sovereign (supervisor BACKBONE e domínios isolados) e Native (ambiente operacional nativo/selecionado).
+
+HCIS coordena inventário, compatibilidade, proveniência e validação de componentes. Não é driver universal nem instalador. No modo Hosted, o SO continua responsável por carregamento, binding, permissões e lifecycle de drivers. No modo Sovereign, a autoridade dependeria de supervisor e isolamento IOMMU/DMA. No Native, drivers precisam corresponder ao kernel/ABI efetivo.
+
+A fundação UEFI e o inventário Linux PCI/USB estão em uma branch candidata; não são status integrado da `main`. Consulte [BA BACKBONE Platform Architecture](BA_BACKBONE_PLATFORM_ARCHITECTURE.md), [UEFI Foundation](BA_BACKBONE_UEFI_FOUNDATION.md), [HCIS](BA_HARDWARE_COMPATIBILITY_AND_INITIALIZATION.md) e [Integration Audit](BA_BACKBONE_INTEGRATION_AUDIT_2026-12-06.md).
 
 ## 4. K.BA — runtime operacional
 

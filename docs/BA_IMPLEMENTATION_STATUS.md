@@ -7,7 +7,7 @@ SPDX-License-Identifier: GPL-3.0-only
 
 **Baseline funcional histórica auditada antes da PR #32:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`. A PR #39 acrescentou o incremento funcional de continuidade documentado abaixo; seu merge commit é `ae3be53cf94fdc208b3db313ee5b62c91e5b0bd6`.  
 **Snapshot de verificação Stage 0:** `161309009e5f8eadf59c457859d83933ec80b75a` (merge da PR #32, 2026-12-03). A atualização alterou documentação, workflows e a ferramenta de status, sem alterar crates Rust ou manifestos Cargo.  
-**Último incremento funcional de continuidade:** PR #39, merge commit `ae3be53cf94fdc208b3db313ee5b62c91e5b0bd6`. **Integrações documentais anteriores:** PR #37 (`2959bc0`) e PR #38 (`57cf047`). **HEAD corrente de `main`:** dinâmico; obter no checkout com `git rev-parse HEAD` ou `python3 scripts/generate_ba_status_header.py`. A baseline histórica `b9842715` permanece a referência da auditoria Stage 0; não representa todos os incrementos posteriores. O Gate 2 permanece `INCONCLUSIVE`; a Etapa 1 continua bloqueada.  
+**Último incremento funcional integrado:** PR #42, merge commit `3f1b129a90e81ad4c0426c22c6325e4ebe294056`; a PR #39 permanece como marco anterior de continuidade. **Integrações documentais anteriores:** PR #37 (`2959bc0`) e PR #38 (`57cf047`). **HEAD corrente de `main`:** dinâmico; obter no checkout com `git rev-parse HEAD` ou `python3 scripts/generate_ba_status_header.py`. A baseline histórica `b9842715` permanece a referência da auditoria Stage 0; não representa todos os incrementos posteriores. O Gate 2 permanece `INCONCLUSIVE`; a Etapa 1 continua bloqueada.  
 **Cabeçalho dinâmico:** executar `python3 scripts/generate_ba_status_header.py` no checkout para produzir branch, HEAD, estado do worktree e contagens lexicais de atributos de teste Rust em código, excluindo comentários e strings.  
 **Matriz promessa↔código:** [BA_PROMISE_VS_CODE.md](BA_PROMISE_VS_CODE.md).  
 **Alegações vinculadas a SHA:** [BA_CLAIMS_LEDGER.md](BA_CLAIMS_LEDGER.md).  
@@ -30,10 +30,10 @@ SPDX-License-Identifier: GPL-3.0-only
 - Branch de referência: `main`.
 - Baseline funcional auditada: `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`.
 - Snapshot de documentação/workflows verificado: `161309009e5f8eadf59c457859d83933ec80b75a`.
-- Último incremento funcional (#39): `ae3be53cf94fdc208b3db313ee5b62c91e5b0bd6`; CI pós-merge 3/3 nos workflows acionados (K.BA, Bridge, License). PR #36: CI pós-merge 5/5; PR #37: 5/5; PR #38: 5/5 pré-merge. O HEAD atual é dinâmico e não é fixado neste inventário.
+- Último incremento funcional após a baseline histórica Stage 0: PR #39 (`ae3be53cf94fdc208b3db313ee5b62c91e5b0bd6`). A integração funcional mais recente é PR #42 (`3f1b129a90e81ad4c0426c22c6325e4ebe294056`), que consolidou o ciclo adaptativo v1; 16/16 checks passaram no HEAD exato da PR. O HEAD atual é dinâmico e deve ser lido do Git.
 - Árvore da baseline funcional: 150 arquivos; 66 arquivos Rust; 9 arquivos Python; 6 scripts shell; 51 documentos em `docs/`.
 - `AGENTS.md`: não encontrado na árvore da baseline; os contratos IA Roadmap foram aplicados externamente e estão registrados nesta reconciliação.
-- Cargo: três crates independentes com manifestos locais; ainda não há workspace raiz nem `Cargo.lock`.
+- Cargo na `main` antes do port BACKBONE: três crates independentes com manifestos locais; ainda não há workspace raiz. Esta branch acrescenta `ba_backbone/` como pacote independente, com `Cargo.lock` próprio e Rust 1.91, sem alterar o MSRV Rust 1.75 do BA Core/K.BA.
 - Aplicação desktop PySide6, ACCA/NAPA, RAG/NeSA, NeuralModel Hub, Neural Elastic Execution, NeuralPlugin, NeuralInjector, NeuralMap e Swarm: **não implementados** nesse snapshot. NeuralDNA/NeuralStem/BACKBONE e sono computacional são `SpecificationOnly`. O Adaptive Resource Manager existe somente como primitivas consultivas limitadas, não como gerenciador geral. Ver matriz para classificação e limites por componente.
 
 ## Funcionalidades integradas no código
@@ -59,7 +59,7 @@ SPDX-License-Identifier: GPL-3.0-only
 - P1 Archive, P2 Bridge tipado e P3 restore read-only foram integrados pelas PRs #16, #17 e #18.
 - O restore atual valida referências, identidade, schema, sequência, digest e proveniência; reconstrói somente os domínios efetivamente serializados. A PR #39 adiciona referência opcional à EnvironmentalSeries v1 em manifesto do organismo v2; manifestos v1 continuam restauráveis e a série é retornada detached/read-only.
 - O restore continua detached/read-only. Não ativa estado, não promove candidato, não cria hereditariedade nem realiza rewiring.
-- NeuralDNA, NeuralStem e BACKBONE permanecem referências independentes com maturidade `SpecificationOnly`; genoma executável e hereditariedade funcional não foram demonstrados.
+- NeuralDNA e NeuralStem permanecem referências independentes `SpecificationOnly`; genoma executável e hereditariedade funcional não foram demonstrados. O BA BACKBONE possui arquitetura H/S/N especificada e uma fundação UEFI + inventário Hosted PCI/USB nesta branch candidata, ainda não integrada à `main`.
 - Teste representativo: `restore_round_trip_rebuilds_validated_domains_without_mutating_active_candidate`.
 
 ### Entregas recentes integradas
@@ -166,7 +166,7 @@ A PR #37 atualizou README, estado de implementação, Claims Ledger e Roadmap ap
 
 ## Fora do escopo desta entrega
 
-- Genoma executável, hereditariedade e diferenciação funcional de NeuralDNA, NeuralStem ou BACKBONE.
+- Genoma executável, hereditariedade e diferenciação funcional de NeuralDNA ou NeuralStem.
 - Swarm ou execução distribuída.
 - Computação durante suspensão do host ou arquitetura de sono computacional.
 - Executor que escreva em cgroups, sysfs, clocks, GPU, firmware, power controls ou qualquer política global do host.
@@ -185,9 +185,9 @@ A PR #37 atualizou README, estado de implementação, Claims Ledger e Roadmap ap
 Não iniciar a etapa seguinte se a condição de saída da etapa atual falhar.
 
  
-## Incremento candidato — Durable Feedback Ledger v0.1 / PR #41
+## Durable Feedback Ledger v0.1 — incorporado pela PR #42
 
-**Estado:** Draft / em validação; não integrado em `main`. Branch `feature/kba-durable-feedback-ledger-v0.1`. Proveniência upstream: especificação #135 (`3d82cbf4da6e367e73f4eb4a4b2b843e8fabf616`), implementação #137 (`35149c9caabffe8d98544bd0d60fd2fda6337648`) e regressão de replanejamento #126 (`eecffb2c5d8e86b86df7073838d4a172e51f46cf`).
+**Estado:** incorporado à `main` pela PR #42 (merge `3f1b129a90e81ad4c0426c22c6325e4ebe294056`); a antiga PR #41 foi encerrada como supersedida. Proveniência upstream: especificação #135 (`3d82cbf4da6e367e73f4eb4a4b2b843e8fabf616`), implementação #137 (`35149c9caabffe8d98544bd0d60fd2fda6337648`) e regressão de replanejamento #126 (`eecffb2c5d8e86b86df7073838d4a172e51f46cf`).
 
 - `KbaMemoryStore` acrescenta DB schema v2 mantendo o schema do snapshot cognitivo v1 e migração de DB v1→v2.
 - A intenção de feedback é persistida antes da mutação do host; single-writer POSIX por namespace; no máximo uma operação pendente por namespace.
@@ -196,16 +196,16 @@ Não iniciar a etapa seguinte se a condição de saída da etapa atual falhar.
 - `KbaRuntimeClient` conserva `execution_ledger_path` e APIs read-only do Execution Ledger do fork; o port não substitui essa superfície.
 - Testes adicionados cobrem falhas antes do dispatch, depois da mutação, após export, durante/depois do commit e replanejamento após restart.
 
-**Evidência do fork:** PR #41, [workflow de feedback durável](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47703029377), [workflow de replanejamento](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47703029412), [License Policy](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47703029445). Os resultados finais devem ser relidos no HEAD atual da PR; os checks em execução ou de predecessor não são considerados PASS para um SHA posterior.
+**Evidência do fork:** a cadeia PR #41 foi consolidada pela PR #42. No HEAD exato `9fe86a782a4321fd3785503430e643038e6f8f89`, os workflows de crash/recovery, replanejamento, runtime e license passaram; a suíte Python de K.BA registrou 42 testes aprovados. A PR #42 foi integrada à main no squash `3f1b129a90e81ad4c0426c22c6325e4ebe294056`.
 
 **Limites:** garantia local de intenção durável + dispatch at-least-once + aplicação idempotente + commit atômico, não exactly-once distribuído. `validation_ref` não autentica a qualidade da avaliação. SQLite não está criptografado em repouso. `flock` é POSIX. A regressão de replanejamento usa fixtures sintéticas e não demonstra benefício adaptativo ambiental real. Não inclui adapter Ollama, atuação no host ou promoção autônoma.
 
  
-## Candidato de integração — ciclo adaptativo v1
+## Ciclo adaptativo v1 — integrado pela PR #42
 
 **Branch:** `integration/ba-adaptive-cycle-v1`  
 **Baseline da cadeia K.BA:** PR #41, HEAD `7dadbe39d407b9b3aea42bd950bd89b4d968f49c`  
-**Estado:** implementação consolidada na branch; não integrada à `main`; CI consolidada e revisão independente pendentes.
+**Estado:** integrada à `main` pela PR #42 no squash `3f1b129a90e81ad4c0426c22c6325e4ebe294056`. Os 16 checks aplicáveis passaram no HEAD da PR `9fe86a782a4321fd3785503430e643038e6f8f89`. A revisão independente foi dispensada excepcionalmente pelo mantenedor; não há parecer independente.
 
 - A Phase 5.3 temporal/provider convergence já existente foi reutilizada; não foram criados outro relógio, Self-Model ou controlador.
 - Phase 5.4: `AdaptiveCheckpoint` versionado, restauração transacional e testes de falha no save, encerramento abrupto de processo e concorrência.
@@ -220,10 +220,28 @@ Não iniciar a etapa seguinte se a condição de saída da etapa atual falhar.
 **Não provado:** benefício causal em workload real, atuação física, Guardian/leases/rollback, power-loss durability, overhead sustentado ou prontidão comercial.
 
 
-## Exact-HEAD software validation — Adaptive Cycle v1
+## Exact-HEAD software validation — Adaptive Cycle v1 (merged)
 
-The consolidated candidate in [PR #42](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/42) passed its complete fork CI on code/test HEAD `0f3dd0eae4629d1c72f917a6717524fd3c674423`. This includes BA Core Rust 1.75/stable, the vertical and checkpoint probes, K.BA crash recovery (42 Python tests), post-restart re-planning, Bridge, RAPL collector tests and GPL policy.
+The implementation in [PR #42](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/42) was merged into `main` as squash commit `3f1b129a90e81ad4c0426c22c6325e4ebe294056`. All 16 applicable checks passed on exact PR HEAD `9fe86a782a4321fd3785503430e643038e6f8f89`, including BA Core Rust 1.75/stable, adaptive/checkpoint probes, K.BA crash recovery (42 Python tests), restart re-planning, Bridge, RAPL collector tests and GPL policy.
 
 Detailed workflow/run provenance and limits: [BA_ADAPTIVE_CYCLE_VALIDATION_RECORD_2026-12-06.md](BA_ADAPTIVE_CYCLE_VALIDATION_RECORD_2026-12-06.md).
 
-**State remains:** Draft / not merged. Independent review pending. Physical validation of this consolidated HEAD on Zyphon, causal workload benefit and runtime overhead campaigns remain NOT RUN. Software CI does not establish market readiness or authorize host actuation.
+**State:** MERGED. The maintainer expressly waived independent review for PR #42; this is not independent technical approval. Physical validation of the consolidated code on Zyphon, causal workload benefit and runtime overhead campaigns remain NOT RUN. Software CI does not establish market readiness or authorize host actuation.
+
+
+## BA BACKBONE — UEFI Foundation + Hosted Inventory (candidate branch, 2026-12-06)
+
+**Branch:** `integration/ba-backbone-uefi-v0.1`  
+**Base:** fork `main` SHA `3f1b129a90e81ad4c0426c22c6325e4ebe294056`.  
+**Estado:** implementação candidata nesta branch; ainda não integrada à `main`.
+
+- `ba_backbone/`: crate isolado `no_std`, target `x86_64-unknown-uefi`, Rust 1.91; BA Setup, firmware/memory-map discovery, Block I/O, Device Path, geometria e validação PMBR/GPT primária/backup. H0.2 acrescenta CPUID do processador corrente e presença de GUIDs ACPI/SMBIOS, sem parser de payloads.
+- `ba_core::linux_hardware_inventory`: adapter Linux PCI/USB H0.1 com roots/atributos sysfs allowlisted, sem escrita e separado da telemetria.
+- Documentação de modos H/S/N, arquitetura HCIS e auditoria seletiva da linhagem upstream.
+- **Validação de software do fork — PASS no código HEAD `7e4b00cce9ff6e3889c88787c6f07b220c27ff8f`:** workflow UEFI/QEMU/OVMF `47710020784` (e push `47709920611`), 56 testes da crate UEFI, rustfmt, Clippy padrão e com `qemu-smoke,gpt-probe`, build PE/COFF, e smoke OVMF. O smoke registrou boot do BA Setup, leitura read-only da GPT primária/backup e detecção de GUID de disco/partição duplicados em três discos virtuais descartáveis. QEMU `1:10.2.1+ds-1ubuntu3.4`; OVMF `2025.11-3ubuntu7.4`.
+- **Hosted Inventory / BA Core:** workflow `47710020738` PASS em Rust stable e 1.75; 389 testes de biblioteca em cada toolchain, incluindo 8 testes PCI/USB H0.1, além de 4 testes de exemplo. Bridge `47710020719`, K.BA `47710020895`, Adaptive Cycle `47710020858`, RAPL `47710020771` e License `47710020708` também PASS. Total: 7/7 workflows de PR e 13/13 check-runs completed/successful vinculados ao SHA acima; os dois workflows de push (UEFI e License) também PASS.
+- Esses resultados demonstram build/testes e execução UEFI em VM, não instalação, handoff para kernel ou validação física. Zyphon permanece NOT RUN. Revisão independente do diff continua pendente.
+- H0.2 adiciona sete testes unitários de lógica pura para CPUID, limites de leaves e contagem/nullness de GUIDs. **Validação PASS no code/test HEAD `a9af12ef379d1c08eff2b1dda79a5c93e7b6a932`:** UEFI PR run `47712195496`, 63 testes totais (56 existentes + 7 H0.2), rustfmt, Clippy default + `qemu-smoke,gpt-probe`, build PE/COFF e QEMU/OVMF smoke; 7/7 workflows de PR e 13/13 check-runs concluídos em success. A execução local não foi alegada, pois Rust/Cargo não estavam disponíveis neste ambiente.
+- Sem installer, escrita em mídia, Bootstrap, loader/kernel handoff, `ExitBootServices()`, Boot Manager, Recovery, parsers ACPI/SMBIOS, topologia NUMA/PCIe, supervisor, hypervisor ou validação física UEFI no Zyphon.
+
+Consulte [BA_BACKBONE_INTEGRATION_AUDIT_2026-12-06.md](BA_BACKBONE_INTEGRATION_AUDIT_2026-12-06.md) e o [Claims Ledger](BA_CLAIMS_LEDGER.md).

@@ -66,3 +66,6 @@ A documentação versionada em `docs/BA_CORE_*` registra desenho, experimentos, 
 - `docs/BA_ROADMAP.md`
 - `docs/BA_IMPLEMENTATION_STATUS.md`
 - `docs/BA_CORE_INTEGRATION_MANIFEST.md`
+
+
+- HCIS H0.1 (branch integration): inventário Linux PCI/USB read-only, com identidade de barramento/topologia atual, classe, revisão, modalias e driver binding observado. Não é telemetria, resolver de compatibilidade ou instalador.
