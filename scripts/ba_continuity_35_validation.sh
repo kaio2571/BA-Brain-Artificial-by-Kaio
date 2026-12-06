@@ -24,10 +24,7 @@ DEVELOPMENTAL_EXAMPLE="developmental_validation_probe"
 
 STAMP="$(date +%Y%m%d-%H%M%S)"
 DOWNLOADS="$HOME/Downloads"
-LOG="$(mktemp "$DOWNLOADS/ba-continuity-35-zyphon-$STAMP.XXXXXX.log")" || {
-    printf 'ERROR [BA-CONTINUITY/logging]: não foi possível criar log exclusivo em Downloads.\\n' >&2
-    exit 2
-}
+LOG=""
 STATE_DIR="$HOME/.local/state/ba"
 WORKTREE=""
 TMP_OUTPUT=""
@@ -41,7 +38,9 @@ fail() {
     if [[ "$#" -ge 3 ]]; then status="$3"; fi
     printf 'ERROR [BA-CONTINUITY/%s]: %s\nRESULT: FAIL\nLOG: %s\n' \
         "$stage" "$message" "$LOG" >&3
-    printf 'ERROR [BA-CONTINUITY/%s]: %s\n' "$stage" "$message" >>"$LOG"
+    if [[ -n "$LOG" ]]; then
+        printf 'ERROR [BA-CONTINUITY/%s]: %s\n' "$stage" "$message" >>"$LOG"
+    fi
     exit "$status"
 }
 
@@ -50,10 +49,10 @@ cleanup() {
     if [[ -n "$TMP_OUTPUT" && -d "$TMP_OUTPUT" ]]; then
         rm -rf -- "$TMP_OUTPUT"
     fi
-    if [[ -n "$WORKTREE" && -d "$WORKTREE" && -n "$ROOT" ]]; then
+    if [[ -n "$WORKTREE" && -d "$WORKTREE" && -n "$ROOT" && -n "$LOG" ]]; then
         git -C "$ROOT" worktree remove --force "$WORKTREE" >>"$LOG" 2>&1 || true
     fi
-    if [[ -n "$JOURNAL" && -d "$JOURNAL" ]]; then
+    if [[ -n "$JOURNAL" && -d "$JOURNAL" && -n "$LOG" ]]; then
         printf 'journal_preserved=%s\n' "$JOURNAL" >>"$LOG"
     fi
     if [[ "$rc" -ne 0 ]]; then
@@ -61,12 +60,16 @@ cleanup() {
     fi
 }
 trap cleanup EXIT
+exec 3>&1
 
 mkdir -p "$DOWNLOADS" "$STATE_DIR" || {
-    printf 'Não foi possível preparar Downloads/estado BA.\n' >&2
+    printf 'ERROR [BA-CONTINUITY/logging]: não foi possível preparar Downloads/estado BA.\n' >&2
     exit 2
 }
-exec 3>&1
+LOG="$(mktemp "$DOWNLOADS/ba-continuity-35-zyphon-$STAMP.XXXXXX.log")" || {
+    printf 'ERROR [BA-CONTINUITY/logging]: não foi possível criar log exclusivo em Downloads.\n' >&2
+    exit 2
+}
 exec >>"$LOG" 2>&1
 
 printf '%s\n' '=== BA CONTINUITY 35% — ZYPHON VALIDATION ==='
