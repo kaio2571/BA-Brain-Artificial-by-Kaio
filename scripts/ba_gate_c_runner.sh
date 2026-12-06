@@ -37,7 +37,7 @@ main() {
     local python_bin="${BA_PYTHON:-}"
     local download_home="$HOME"
     local sudo_home
-    local download_dir timestamp log_file unit
+    local download_dir timestamp log_file unit log_name log_id
     local -a systemd_args=()
 
     while (($#)); do
@@ -109,7 +109,14 @@ main() {
         fi
     fi
     download_dir="$download_home/Downloads"
-    if ! mkdir -p "$download_dir"; then
+    if [[ -n "${SUDO_USER:-}" && "$EUID" -eq 0 ]]; then
+        if [[ ! -d "$download_dir" ]]; then
+            if ! mkdir -p "$download_dir" || ! chown "$SUDO_USER" "$download_dir"; then
+                report_error "logging" "Não foi possível preparar Downloads para o usuário $SUDO_USER."
+                return 2
+            fi
+        fi
+    elif ! mkdir -p "$download_dir"; then
         report_error "logging" "Não foi possível preparar a pasta de logs: $download_dir"
         return 2
     fi
@@ -118,6 +125,11 @@ main() {
         report_error "logging" "Não foi possível criar um log privado e exclusivo em Downloads."
         return 2
     }
+    if [[ -n "${SUDO_USER:-}" && "$EUID" -eq 0 ]] && ! chown "$SUDO_USER" "$log_file"; then
+        rm -f -- "$log_file"
+        report_error "logging" "Não foi possível atribuir o log ao usuário $SUDO_USER."
+        return 2
+    fi
     log_name="${log_file##*/}"
     log_id="${log_name#ba-gate-c-$timestamp.}"
     log_id="${log_id%.log}"
