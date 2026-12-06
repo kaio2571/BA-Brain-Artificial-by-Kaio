@@ -24,7 +24,10 @@ DEVELOPMENTAL_EXAMPLE="developmental_validation_probe"
 
 STAMP="$(date +%Y%m%d-%H%M%S)"
 DOWNLOADS="$HOME/Downloads"
-LOG="$DOWNLOADS/ba-continuity-35-zyphon-$STAMP.log"
+LOG="$(mktemp "$DOWNLOADS/ba-continuity-35-zyphon-$STAMP.XXXXXX.log")" || {
+    printf 'ERROR [BA-CONTINUITY/logging]: não foi possível criar log exclusivo em Downloads.\\n' >&2
+    exit 2
+}
 STATE_DIR="$HOME/.local/state/ba"
 WORKTREE=""
 TMP_OUTPUT=""
@@ -61,10 +64,6 @@ trap cleanup EXIT
 
 mkdir -p "$DOWNLOADS" "$STATE_DIR" || {
     printf 'Não foi possível preparar Downloads/estado BA.\n' >&2
-    exit 2
-}
-: >"$LOG" || {
-    printf 'Não foi possível criar %s\n' "$LOG" >&2
     exit 2
 }
 exec 3>&1
