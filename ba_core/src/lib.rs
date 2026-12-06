@@ -7,10 +7,10 @@
 //! and conservative signal transport between regions. It is not an AI model,
 //! a language model, or a claim of biological equivalence.
 
-pub mod allostasis;
-pub mod allostatic_resource_feedback;
 pub mod adaptive_checkpoint;
 pub mod adaptive_remediation;
+pub mod allostasis;
+pub mod allostatic_resource_feedback;
 pub mod body_awareness;
 pub mod body_simulation;
 pub mod body_survey;
@@ -25,6 +25,9 @@ pub mod execution_cost_shadow;
 pub mod hardware_telemetry;
 pub mod homeostasis;
 pub mod integrated_adaptive_loop;
+pub mod linux_cgroup_identity;
+pub mod linux_cgroup_shadow;
+pub mod linux_cgroup_telemetry;
 #[cfg(target_os = "linux")]
 pub mod linux_clock;
 #[cfg(target_os = "linux")]
@@ -33,9 +36,6 @@ pub mod linux_hwmon_telemetry;
 pub mod linux_proc_telemetry;
 #[cfg(target_os = "linux")]
 pub mod linux_process_memory_telemetry;
-pub mod linux_cgroup_identity;
-pub mod linux_cgroup_shadow;
-pub mod linux_cgroup_telemetry;
 pub mod metabolic_model;
 pub mod signal_ecology;
 pub mod temporal_adaptive_cycle;
