@@ -611,7 +611,8 @@ mod tests {
         bytes[11] = 0;
         bytes[12..16].copy_from_slice(&max_size.to_le_bytes());
         bytes[16..24].copy_from_slice(&0x0000_0001_2345_6000_u64.to_le_bytes());
-        set_checksum(&mut bytes, 5, 0..bytes.len());
+        let bytes_len = bytes.len();
+        set_checksum(&mut bytes, 5, 0..bytes_len);
         bytes
     }
 
@@ -681,7 +682,8 @@ mod tests {
     fn rejects_invalid_root_width_zero_addresses_and_bad_checksum() {
         let mut malformed = make_acpi_root(b"XSDT", &[0x1000]);
         malformed.pop();
-        set_checksum(&mut malformed, 9, 0..malformed.len());
+        let malformed_len = malformed.len();
+        set_checksum(&mut malformed, 9, 0..malformed_len);
         assert_eq!(
             validate_acpi_root_table(&malformed),
             Err(FirmwareTableError::InvalidEntryWidth)
@@ -726,7 +728,8 @@ mod tests {
         assert_eq!(parsed.table_size_limit, 1024);
 
         let mut too_large = make_smbios_v3_entry((MAX_SMBIOS_TABLE_BYTES + 1) as u32);
-        set_checksum(&mut too_large, 5, 0..too_large.len());
+        let too_large_len = too_large.len();
+        set_checksum(&mut too_large, 5, 0..too_large_len);
         assert_eq!(
             parse_smbios_entry_point(&too_large),
             Err(FirmwareTableError::LengthLimitExceeded)
@@ -737,7 +740,8 @@ mod tests {
     fn rejects_invalid_smbios_signatures_reserved_and_addresses() {
         let mut bad_signature = make_smbios_v2_entry(12, 2);
         bad_signature[16] = b'X';
-        set_checksum(&mut bad_signature, 4, 0..bad_signature.len());
+        let bad_signature_len = bad_signature.len();
+        set_checksum(&mut bad_signature, 4, 0..bad_signature_len);
         assert_eq!(
             parse_smbios_entry_point(&bad_signature),
             Err(FirmwareTableError::InvalidSignature)
@@ -745,7 +749,8 @@ mod tests {
 
         let mut reserved = make_smbios_v3_entry(64);
         reserved[11] = 1;
-        set_checksum(&mut reserved, 5, 0..reserved.len());
+        let reserved_len = reserved.len();
+        set_checksum(&mut reserved, 5, 0..reserved_len);
         assert_eq!(
             parse_smbios_entry_point(&reserved),
             Err(FirmwareTableError::InvalidReservedField)
@@ -753,7 +758,8 @@ mod tests {
 
         let mut zero_address = make_smbios_v3_entry(64);
         zero_address[16..24].fill(0);
-        set_checksum(&mut zero_address, 5, 0..zero_address.len());
+        let zero_address_len = zero_address.len();
+        set_checksum(&mut zero_address, 5, 0..zero_address_len);
         assert_eq!(
             parse_smbios_entry_point(&zero_address),
             Err(FirmwareTableError::InvalidAddress)
