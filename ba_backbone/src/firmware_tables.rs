@@ -471,7 +471,10 @@ pub fn validate_smbios_table(
 
         let mut string_end = formatted_end;
         let mut terminator_found = false;
-        while string_end.checked_add(1).is_some_and(|end| end < scan_limit) {
+        while string_end
+            .checked_add(1)
+            .is_some_and(|end| end < scan_limit)
+        {
             if bytes[string_end] == 0 && bytes[string_end + 1] == 0 {
                 string_end += 2;
                 terminator_found = true;
