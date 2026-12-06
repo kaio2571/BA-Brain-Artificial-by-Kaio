@@ -98,7 +98,8 @@ jobs:
       - name: Test Bridge
         run: cargo test --manifest-path ba-kba-bridge/Cargo.toml --all-targets
       - name: Exercise EnvironmentalSeries probe help without host collection
-        run: cargo run --manifest-path ba-kba-bridge/Cargo.toml --release --example environmental_series_capture_probe -- --help
+        run: # Debug build is sufficient for the argument parser; --help exits before host collection.
+cargo run --manifest-path ba-kba-bridge/Cargo.toml --example environmental_series_capture_probe -- --help
 
       # Exercises syntax and fail-closed helper contracts only; no physical host probe runs in CI.
       - name: Check Gate C runner shell syntax
