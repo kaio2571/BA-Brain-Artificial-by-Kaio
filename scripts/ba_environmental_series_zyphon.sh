@@ -108,7 +108,7 @@ main() {
         esac
 
         echo "=== FETCH AND PIN ORIGIN/MAIN ==="
-        git -C "$ROOT" fetch --no-tags origin refs/heads/main:refs/remotes/origin/main
+        git -C "$ROOT" fetch --no-tags "$REMOTE_URL" refs/heads/main:refs/remotes/origin/main
         SHA="$(git -C "$ROOT" rev-parse refs/remotes/origin/main)"
         echo "origin_main_sha=$SHA"
         git -C "$ROOT" cat-file -e "$SHA:ba-kba-bridge/examples/environmental_series_capture_probe.rs"
