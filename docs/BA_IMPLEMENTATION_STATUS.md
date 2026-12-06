@@ -238,7 +238,9 @@ Detailed workflow/run provenance and limits: [BA_ADAPTIVE_CYCLE_VALIDATION_RECOR
 - `ba_backbone/`: crate isolado `no_std`, target `x86_64-unknown-uefi`, Rust 1.91; BA Setup, firmware/memory-map discovery, Block I/O, Device Path, geometria e validação PMBR/GPT primária/backup.
 - `ba_core::linux_hardware_inventory`: adapter Linux PCI/USB H0.1 com roots/atributos sysfs allowlisted, sem escrita e separado da telemetria.
 - Documentação de modos H/S/N, arquitetura HCIS e auditoria seletiva da linhagem upstream.
-- A workflow dedicada do BACKBONE será considerada aprovada somente quando concluir no HEAD exato desta branch. Os checks upstream PR #63/#105 são proveniência, não validação do fork.
+- **Validação de software do fork — PASS no código HEAD `7e4b00cce9ff6e3889c88787c6f07b220c27ff8f`:** workflow UEFI/QEMU/OVMF `47710020784` (e push `47709920611`), 56 testes da crate UEFI, rustfmt, Clippy padrão e com `qemu-smoke,gpt-probe`, build PE/COFF, e smoke OVMF. O smoke registrou boot do BA Setup, leitura read-only da GPT primária/backup e detecção de GUID de disco/partição duplicados em três discos virtuais descartáveis. QEMU `1:10.2.1+ds-1ubuntu3.4`; OVMF `2025.11-3ubuntu7.4`.
+- **Hosted Inventory / BA Core:** workflow `47710020738` PASS em Rust stable e 1.75; 389 testes de biblioteca em cada toolchain, incluindo 8 testes PCI/USB H0.1, além de 4 testes de exemplo. Bridge `47710020719`, K.BA `47710020895`, Adaptive Cycle `47710020858`, RAPL `47710020771` e License `47710020708` também PASS. Total: 7/7 workflows de PR e 13/13 check-runs completed/successful vinculados ao SHA acima; os dois workflows de push (UEFI e License) também PASS.
+- Esses resultados demonstram build/testes e execução UEFI em VM, não instalação, handoff para kernel ou validação física. Zyphon permanece NOT RUN. Revisão independente do diff continua pendente.
 - Sem installer, escrita em mídia, Bootstrap, loader/kernel handoff, `ExitBootServices()`, Boot Manager, Recovery, supervisor, hypervisor ou validação física UEFI no Zyphon.
 
 Consulte [BA_BACKBONE_INTEGRATION_AUDIT_2026-12-06.md](BA_BACKBONE_INTEGRATION_AUDIT_2026-12-06.md) e o [Claims Ledger](BA_CLAIMS_LEDGER.md).

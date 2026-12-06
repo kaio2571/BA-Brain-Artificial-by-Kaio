@@ -183,11 +183,27 @@ Cada novo commit que introduza capacidade ou evidência deve acrescentar uma lin
 
 | Alegação | Referência | Evidência | Estado / limite |
 |---|---|---|---|
-| UEFI Foundation source is available in the fork candidate | `integration/ba-backbone-uefi-v0.1`, based on fork main `3f1b129a90e81ad4c0426c22c6325e4ebe294056`; source upstream PR #63 HEAD `c94a25dad4027a298aac04a05b1180a41ad851ae` | Package `ba_backbone/`, `no_std` UEFI Setup, Device Path, Block I/O, PMBR/GPT parser and opt-in `ReadBlocks` probe | **CANDIDATE BRANCH**; fork CI has not yet run on the new exact HEAD; upstream CI is provenance only |
+| UEFI Foundation A/B builds and boots in OVMF | Fork code/test HEAD `7e4b00cce9ff6e3889c88787c6f07b220c27ff8f`; source upstream PR #63 HEAD `c94a25dad4027a298aac04a05b1180a41ad851ae` | Fork workflow `47710020784` and push `47709920611`; 56 unit tests, format, Clippy, PE/COFF build and QEMU/OVMF smoke. Log: `PASS: OVMF booted BA Setup; the read-only probe validated primary/backup GPT; the identity assessor detected duplicate Disk GUIDs and duplicate Partition GUIDs across three disposable disks.` | **PASS — software/VM only**; QEMU `1:10.2.1+ds-1ubuntu3.4`, OVMF `2025.11-3ubuntu7.4`; no physical Zyphon proof or installer |
 | BACKBONE H/S/N platform architecture | Upstream PR #73 HEAD `1e3778c74d15c38ac16056dfbfad6b5ac1bfda66` | Imported document `docs/BA_BACKBONE_PLATFORM_ARCHITECTURE.md` | **SPECIFICATION**; no Sovereign supervisor, hypervisor, Native kernel or Operating Environment Manager |
 | HCIS architecture and capability audit | Upstream PR #104 HEAD `be3548b471a03c955ed1c95224da4e03551e4e25` | `docs/BA_HARDWARE_COMPATIBILITY_AND_INITIALIZATION.md`; dated historical audit | **SPECIFICATION**; no driver resolver, package coordinator, installer or offline recovery |
-| Linux PCI/USB Hosted inventory | Upstream PR #105 exact HEAD `4be81bd1efa69c7a16f7784576a90101b780b4fa` | `ba_core/src/linux_hardware_inventory.rs`, probe and 8 fixture tests; source workflow 45443292851 and historical Zyphon inventory result | **CANDIDATE BRANCH**; upstream validation is not fork CI or current-HEAD Zyphon proof |
+| Linux PCI/USB Hosted inventory H0.1 | Fork code/test HEAD `7e4b00cce9ff6e3889c88787c6f07b220c27ff8f`; source upstream PR #105 HEAD `4be81bd1efa69c7a16f7784576a90101b780b4fa` | BA Core workflow `47710020738`: 389 tests pass under Rust stable and 1.75, including the 8 Linux inventory tests and 4 example tests | **PASS — fork software/fixtures**; read-only only; no physical Zyphon test in this fork and no driver/compatibility authority |
 | Physical Zyphon validation of fork BACKBONE | No fork execution log for the candidate SHA | No UEFI cold boot / installer / handoff log | **NOT RUN** |
 | Installer, Bootstrap, `ExitBootServices()`, Boot Manager and Recovery | No implementation artifact in the candidate scope | Gates C–F of `BA_BACKBONE_UEFI_FOUNDATION.md` | **NOT IMPLEMENTED** |
 
 The H0.1 source module is read-only and separate from BA Core telemetry. The QEMU/OVMF smoke validates only the firmware application path and the disposable virtual GPT fixtures; it does not prove installation or physical hardware boot. No upstream run or host result is promoted to a fork claim without a matching fork SHA.
+
+
+### BACKBONE — exact-HEAD validation receipt
+
+| Workflow | Run | Resultado | Escopo comprovado |
+|---|---:|---|---|
+| BA BACKBONE UEFI (pull_request) | [47710020784](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47710020784) | **PASS** | Rust 1.91, 56 testes, fmt, Clippy default + QEMU/GPT features, PE/COFF e boot OVMF + fixture GPT |
+| BA BACKBONE UEFI (push) | [47709920611](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47709920611) | **PASS** | Mesmo smoke UEFI/OVMF |
+| BA Core stable / Rust 1.75 | [47710020738](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47710020738) | **PASS** | 389 testes de biblioteca por toolchain; 8 testes do inventário PCI/USB e 4 testes de exemplo |
+| BA Core ↔ K.BA Bridge | [47710020719](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47710020719) | **PASS** | Rust 1.75, Core + Bridge + regressões |
+| K.BA Runtime | [47710020895](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47710020895) | **PASS** | Rust stable/1.75 e cliente Python/memória |
+| BA Adaptive Cycle v1 | [47710020858](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47710020858) | **PASS** | Rust stable/1.75, checkpoint/probe |
+| RAPL Collector Tests | [47710020771](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47710020771) | **PASS** | Testes do coletor |
+| License Policy | [47710020708](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47710020708) | **PASS** | GPL-3.0-only |
+
+Todos os 7 workflows de pull request terminaram em sucesso no HEAD `7e4b00cce9ff6e3889c88787c6f07b220c27ff8f`; 13/13 check-runs do SHA concluíram com `success`. Os workflows de push UEFI e License também passaram. A revisão independente permanece PENDING; validação física do BACKBONE no Zyphon permanece NOT RUN.
