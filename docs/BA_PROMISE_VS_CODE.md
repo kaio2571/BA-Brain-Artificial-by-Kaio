@@ -62,3 +62,11 @@ SPDX-License-Identifier: GPL-3.0-only
 2. A presença de um tipo, contrato, simulador ou referência não prova uma capacidade operacional.
 3. As evidências de teste acima identificam testes presentes no código. A execução e seu resultado precisam ser vinculados a um run de CI e SHA no [Claims Ledger](BA_CLAIMS_LEDGER.md).
 4. Nenhum dado nulo de schema é inferido ou preenchido por esta matriz.
+
+ 
+## Candidatos fora da main — não contar como capacidade integrada
+
+| Capacidade | Estado fora da main | Evidência candidata | Limite |
+|---|---|---|---|
+| Feedback durável após crash e replay idempotente | **Only-in-another-branch** | PR #41: `kba_bridge/memory.py`, `kba_bridge/client.py`, testes `test_kba_durable_feedback_ledger.py` | Draft; precisa CI no HEAD final e revisão independente; single-writer POSIX; não é exactly-once distribuído |
+| Replanejamento com feedback recuperado após restart | **Only-in-another-branch** | PR #41: `test_kba_evidence_driven_memory_cycle.py::test_validated_feedback_survives_host_restart_and_changes_next_plan` | Usa fixtures sintéticas; não demonstra benefício ambiental real |
