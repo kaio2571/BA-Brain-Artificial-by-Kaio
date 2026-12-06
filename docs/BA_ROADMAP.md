@@ -9,7 +9,7 @@ Priorizar fundamentos integrados, observáveis e reversíveis. Cada fase precisa
 
 ## Estado do roadmap e próximas entregas (2026-12-06)
 
-**Fonte única do estado atual:** [BA_IMPLEMENTATION_STATUS.md](BA_IMPLEMENTATION_STATUS.md). **Baseline funcional de código:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`. **HEAD atual de `main`:** merge commit `404096ed483aa7e074d4507241b1c5162622e2dc` (PR #36, consolidação documental e hardening dos runners). O gate histórico de continuidade foi aprovado exclusivamente no Zyphon/SHA `392b425307ce0591e53f4d6d63792597405ebec6`; nenhuma evidência física é transferida para a baseline atual.
+**Fonte única do estado atual:** [BA_IMPLEMENTATION_STATUS.md](BA_IMPLEMENTATION_STATUS.md). **Baseline funcional de código:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`. **Último merge funcional consolidado:** PR #36, merge commit `404096ed483aa7e074d4507241b1c5162622e2dc`. **Sincronização documental posterior:** PR #37, merge commit `2959bc0bbb08f5c3c934ec7beafd9cf0c7065614`. O HEAD corrente é dinâmico e deve ser lido do Git no checkout. O gate histórico de continuidade foi aprovado exclusivamente no Zyphon/SHA `392b425307ce0591e53f4d6d63792597405ebec6`; nenhuma evidência física é transferida para a baseline atual.
 
 **Verificação Stage 0:** a PR #36 foi integrada no merge commit `404096ed483aa7e074d4507241b1c5162622e2dc`; sua CI pré-merge passou 5/5 no HEAD `7620fdc75ee8be44dc1d0622ae47175dddd4330` e a CI pós-merge passou 5/5 no próprio merge commit. A integração ocorreu por autorização explícita do mantenedor, como exceção operacional, sem parecer independente registrado. O Gate 2 permanece **INCONCLUSIVE**, não PASS; a Etapa 1 continua bloqueada. Overhead/RSS e nova captura EnvironmentalSeries no Zyphon permanecem NOT RUN.
 

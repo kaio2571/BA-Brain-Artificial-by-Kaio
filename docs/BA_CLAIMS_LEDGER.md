@@ -71,7 +71,7 @@ A regressão mais relevante originada na PR #35 injeta uma falha Cargo com statu
 
 O follow-up documental `7fe55a7f9657818597622841a982baed91181c47`, que registra a supersessão das propostas, também passou 5/5 workflows nos runs acima. Esse resultado pertence somente a esse SHA; o novo commit que registra esta evidência exige sua própria CI. Resultados de um predecessor nunca devem ser considerados aprovação automática do commit seguinte.
 
-## Evidência pós-merge — main em `404096ed483aa7e074d4507241b1c5162622e2dc`
+## Evidência pós-merge — merge commit funcional da PR #36 `404096ed483aa7e074d4507241b1c5162622e2dc`
 
 | Alegação | SHA | Evidência | Resultado / limite |
 |---|---|---|---|
@@ -85,6 +85,24 @@ O follow-up documental `7fe55a7f9657818597622841a982baed91181c47`, que registra 
 | Gate 2 independente | `404096ed483aa7e074d4507241b1c5162622e2dc` | Nenhum review/verdict independente registrado; merge por exceção autorizada | **INCONCLUSIVE / NOT RUN**; Etapa 1 segue bloqueada |
 | Gate 3 — overhead p99 e RSS drift | `404096ed483aa7e074d4507241b1c5162622e2dc` | Nenhum benchmark vinculado ao merge SHA | **NOT RUN** |
 | Gate 4 — captura EnvironmentalSeries no Zyphon | `404096ed483aa7e074d4507241b1c5162622e2dc` | Nenhum log físico do probe vinculado ao merge SHA | **NOT RUN** |
+
+## Sincronização documental pós-merge — PR #37
+
+| Alegação | SHA | Evidência | Resultado / limite |
+|---|---|---|---|
+| PR #37 integrada | `2959bc0bbb08f5c3c934ec7beafd9cf0c7065614` | [PR #37](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/37); HEAD pré-merge `3fb69fc48ef03471be1d692515315cf111e9af62` | MERGED; quatro arquivos documentais; sem alterações executáveis |
+| K.BA Runtime pré-merge | `3fb69fc48ef03471be1d692515315cf111e9af62` | [Run 47695407998](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47695407998) | PASS |
+| BA Core pré-merge | `3fb69fc48ef03471be1d692515315cf111e9af62` | [Run 47695407929](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47695407929) | PASS |
+| Bridge pré-merge | `3fb69fc48ef03471be1d692515315cf111e9af62` | [Run 47695407971](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47695407971) | PASS; 16 testes Gate C e 10 testes EnvironmentalSeries runners, sem captura física |
+| RAPL e License pré-merge | `3fb69fc48ef03471be1d692515315cf111e9af62` | [RAPL 47695408251](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47695408251); [License 47695407930](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47695407930) | PASS |
+| K.BA Runtime pós-merge | `2959bc0bbb08f5c3c934ec7beafd9cf0c7065614` | [Run 47695675381](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47695675381) | PASS |
+| BA Core pós-merge | `2959bc0bbb08f5c3c934ec7beafd9cf0c7065614` | [Run 47695675266](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47695675266) | PASS |
+| Bridge pós-merge | `2959bc0bbb08f5c3c934ec7beafd9cf0c7065614` | [Run 47695675334](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47695675334) | PASS; testes das três crates, `--help`, sintaxe shell e testes regressivos |
+| RAPL e License pós-merge | `2959bc0bbb08f5c3c934ec7beafd9cf0c7065614` | [RAPL 47695675351](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47695675351); [License 47695675341](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47695675341) | PASS |
+| Gate 1 / CI pós-merge da PR #37 | `2959bc0bbb08f5c3c934ec7beafd9cf0c7065614` | Os cinco workflows pós-merge acima | PASS |
+| Gate 2 independente | Último merge funcional `404096ed`; sync documental `2959bc0` | Nenhum parecer independente registrado; merge #36 ocorreu por exceção autorizada | **INCONCLUSIVE / NOT RUN**; Etapa 1 segue bloqueada |
+
+A PR #37 não alterou o veredicto do Gate 2 nem iniciou a Etapa 1. O HEAD corrente de `main` deve ser obtido dinamicamente no checkout; os SHAs acima identificam os merges e recibos específicos, não um HEAD presumido para commits futuros.
 
 ## Evidência histórica que não pode ser transferida
 

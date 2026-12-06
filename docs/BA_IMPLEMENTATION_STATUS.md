@@ -7,7 +7,7 @@ SPDX-License-Identifier: GPL-3.0-only
 
 **Snapshot funcional de referência:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` (última baseline com alterações executáveis integradas, PR #31, 2026-12-03).  
 **Snapshot de verificação Stage 0:** `161309009e5f8eadf59c457859d83933ec80b75a` (merge da PR #32, 2026-12-03). A atualização alterou documentação, workflows e a ferramenta de status, sem alterar crates Rust ou manifestos Cargo.  
-**HEAD atual de `main`:** `404096ed483aa7e074d4507241b1c5162622e2dc` (merge da PR #36, 2026-12-06; consolidação documental e hardening dos runners). A baseline funcional auditada continua sendo `b9842715`; o SHA de `main` e o SHA da baseline de código são deliberadamente distintos. O merge foi autorizado como exceção com Gate 2 `INCONCLUSIVE`; a Etapa 1 permanece bloqueada.  
+**Última integração funcional consolidada:** PR #36, merge commit `404096ed483aa7e074d4507241b1c5162622e2dc`. **Sincronização documental posterior:** PR #37, merge commit `2959bc0bbb08f5c3c934ec7beafd9cf0c7065614`. **HEAD corrente de `main`:** dinâmico; obter no checkout com `git rev-parse HEAD` ou `python3 scripts/generate_ba_status_header.py`. A baseline funcional auditada continua sendo `b9842715`; o SHA do último merge funcional e o HEAD documental podem ser diferentes. O merge da PR #36 foi autorizado como exceção com Gate 2 `INCONCLUSIVE`; a Etapa 1 permanece bloqueada.  
 **Cabeçalho dinâmico:** executar `python3 scripts/generate_ba_status_header.py` no checkout para produzir branch, HEAD, estado do worktree e contagens lexicais de atributos de teste Rust em código, excluindo comentários e strings.  
 **Matriz promessa↔código:** [BA_PROMISE_VS_CODE.md](BA_PROMISE_VS_CODE.md).  
 **Alegações vinculadas a SHA:** [BA_CLAIMS_LEDGER.md](BA_CLAIMS_LEDGER.md).  
@@ -30,7 +30,7 @@ SPDX-License-Identifier: GPL-3.0-only
 - Branch de referência: `main`.
 - Baseline funcional auditada: `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`.
 - Snapshot de documentação/workflows verificado: `161309009e5f8eadf59c457859d83933ec80b75a`.
-- HEAD atual de `main`: merge commit `404096ed483aa7e074d4507241b1c5162622e2dc`; CI pós-merge 5/5 workflows `success` nesse SHA.
+- Último merge funcional (#36): `404096ed483aa7e074d4507241b1c5162622e2dc`; CI pós-merge 5/5 `success`. Sincronização documental (#37): `2959bc0bbb08f5c3c934ec7beafd9cf0c7065614`; CI pós-merge 5/5 `success`. O HEAD atual é dinâmico e não é fixado neste inventário.
 - Árvore da baseline funcional: 150 arquivos; 66 arquivos Rust; 9 arquivos Python; 6 scripts shell; 51 documentos em `docs/`.
 - `AGENTS.md`: não encontrado na árvore da baseline; os contratos IA Roadmap foram aplicados externamente e estão registrados nesta reconciliação.
 - Cargo: três crates independentes com manifestos locais; ainda não há workspace raiz nem `Cargo.lock`.
@@ -115,7 +115,7 @@ Os cinco workflows de `push` concluíram `completed / success` no merge commit d
 
 **Gate 1 / CI da `main` atual:** PASS para os cinco workflows acima. Isso comprova apenas os jobs executados no SHA indicado; não fecha Gate 2, Gate 3 ou Gate 4.
 
-## CI pós-merge — PR #36, HEAD de `main` `404096ed483aa7e074d4507241b1c5162622e2dc`
+## CI pós-merge — merge commit funcional da PR #36 `404096ed483aa7e074d4507241b1c5162622e2dc`
 
 A PR #36 foi integrada em 2026-12-06. O HEAD da PR foi `7620fdc75ee8be44dc1d0622ae47175dddd4330`, com 5/5 workflows de pré-merge aprovados. Os cinco workflows de `push` também concluíram `completed / success` no merge commit atual:
 
@@ -131,6 +131,10 @@ A PR #36 foi integrada em 2026-12-06. O HEAD da PR foi `7620fdc75ee8be44dc1d0622
 
 **Gate 3 — overhead e RSS:** NOT RUN.  
 **Gate 4 — captura física no Zyphon:** NOT RUN; o workflow Bridge não coleta sensores.
+
+## Sincronização documental — PR #37, merge commit `2959bc0bbb08f5c3c934ec7beafd9cf0c7065614`
+
+A PR #37 atualizou README, estado de implementação, Claims Ledger e Roadmap após a integração da PR #36. Seu HEAD foi `3fb69fc48ef03471be1d692515315cf111e9af62`, com 5/5 workflows pré-merge aprovados. A CI pós-merge também concluiu 5/5 workflows no merge commit `2959bc0bbb08f5c3c934ec7beafd9cf0c7065614`. A atualização é documental e não altera o estado dos gates.
 
 ## Evidência física e Gate 4
 
