@@ -197,12 +197,7 @@ mod tests {
             EFI_MEMORY_TYPE_ACPI_RECLAIM
         );
         assert_eq!(
-            validate_firmware_memory_range(
-                start + 0x100,
-                36,
-                FirmwareRangePurpose::AcpiTable,
-                nvs
-            )
+            validate_firmware_memory_range(start + 0x100, 36, FirmwareRangePurpose::AcpiTable, nvs)
             .unwrap()
             .memory_type,
             EFI_MEMORY_TYPE_ACPI_NON_VOLATILE
@@ -289,12 +284,7 @@ mod tests {
             EFI_MEMORY_TYPE_ACPI_RECLAIM,
         )];
         assert_eq!(
-            validate_firmware_memory_range(
-                u64::MAX - 7,
-                20,
-                FirmwareRangePurpose::AcpiTable,
-                map
-            ),
+            validate_firmware_memory_range(u64::MAX - 7, 20, FirmwareRangePurpose::AcpiTable, map),
             Err(FirmwareRangeError::AddressOverflow)
         );
     }
