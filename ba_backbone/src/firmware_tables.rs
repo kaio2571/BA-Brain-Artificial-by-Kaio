@@ -250,7 +250,7 @@ pub fn validate_acpi_root_table(bytes: &[u8]) -> Result<AcpiRootTableSummary, Fi
     let table_length =
         usize::try_from(header.length).map_err(|_| FirmwareTableError::InvalidLength)?;
     let payload_length = table_length - ACPI_SDT_HEADER_LEN;
-    if payload_length % entry_width != 0 {
+    if !payload_length.is_multiple_of(entry_width) {
         return Err(FirmwareTableError::InvalidEntryWidth);
     }
     let entry_count = payload_length / entry_width;
