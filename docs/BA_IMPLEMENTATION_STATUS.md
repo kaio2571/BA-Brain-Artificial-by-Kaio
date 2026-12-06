@@ -5,7 +5,8 @@ SPDX-License-Identifier: GPL-3.0-only
 
 **Fonte única do estado atual do repositório.** Outros documentos podem definir contratos técnicos ou registrar evidências históricas, mas não devem publicar uma baseline concorrente.
 
-**Snapshot funcional de referência:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` (HEAD de `main` imediatamente antes da PR #32, 2026-12-03). A PR #32 atualiza documentação, workflows e ferramenta de status, sem alterar código Rust, manifestos Cargo ou as capacidades funcionais descritas nesta baseline.  
+**Snapshot funcional de referência:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` (main imediatamente antes da PR #32, 2026-12-03).  
+**Snapshot de verificação Stage 0:** `161309009e5f8eadf59c457859d83933ec80b75a` (HEAD de `main` no momento da verificação em 2026-12-03). A PR #32 e a correção posterior desse SHA alteram documentação, workflows e a ferramenta de status, sem alterar crates Rust ou manifestos Cargo; portanto, a baseline funcional continua sendo `b9842715`.  
 **Cabeçalho dinâmico:** executar `python3 scripts/generate_ba_status_header.py` no checkout para produzir branch, HEAD, estado do worktree e contagens lexicais de atributos de teste Rust em código, excluindo comentários e strings.  
 **Matriz promessa↔código:** [BA_PROMISE_VS_CODE.md](BA_PROMISE_VS_CODE.md).  
 **Alegações vinculadas a SHA:** [BA_CLAIMS_LEDGER.md](BA_CLAIMS_LEDGER.md).  
@@ -26,9 +27,10 @@ SPDX-License-Identifier: GPL-3.0-only
 
 - Repositório: `kaio2571/BA-Brain-Artificial-by-Kaio`.
 - Branch de referência: `main`.
-- SHA auditado: `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`.
-- Árvore do commit: 150 arquivos; 66 arquivos Rust; 9 arquivos Python; 6 scripts shell; 51 documentos em `docs/`.
-- `AGENTS.md`: não encontrado na árvore desse SHA.
+- Baseline funcional auditada: `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`.
+- Snapshot de documentação/workflows verificado: `161309009e5f8eadf59c457859d83933ec80b75a`.
+- Árvore da baseline funcional: 150 arquivos; 66 arquivos Rust; 9 arquivos Python; 6 scripts shell; 51 documentos em `docs/`.
+- `AGENTS.md`: não encontrado na árvore da baseline; os contratos IA Roadmap foram aplicados externamente e estão registrados nesta reconciliação.
 - Cargo: três crates independentes com manifestos locais; ainda não há workspace raiz nem `Cargo.lock`.
 - Aplicação desktop PySide6, ACCA/NAPA, RAG/NeSA, NeuralModel Hub, Neural Elastic Execution, NeuralPlugin, NeuralInjector, NeuralMap e Swarm: **não implementados** nesse snapshot. NeuralDNA/NeuralStem/BACKBONE e sono computacional são `SpecificationOnly`. O Adaptive Resource Manager existe somente como primitivas consultivas limitadas, não como gerenciador geral. Ver matriz para classificação e limites por componente.
 
@@ -70,22 +72,36 @@ SPDX-License-Identifier: GPL-3.0-only
 | #30 | Sincronização documental anterior | Integrada | Sua documentação foi novamente superada pelo merge #31 e requer este baseline |
 | #31 | Runner gate-safe | Integrada | CI de sintaxe/safety não é execução física |
 
-## CI no SHA auditado
+## Conciliação das PRs e branches históricas — 2026-12-06
 
-- **License Policy:** PASS — run [47116829156](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47116829156).
-- **BA Core ↔ K.BA Bridge / Rust 1.75:** PASS — run [47116829034](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47116829034). Incluiu fmt, Clippy, testes das três crates, ajuda do probe, sintaxe dos runners e safety contracts.
-- **K.BA Runtime / Rust stable + 1.75 e Python 3.11:** NOT RUN nesse SHA; o workflow não foi disparado pelo conjunto de caminhos alterados do merge #31.
-- **BA Core workflow isolado / Rust stable + 1.75:** NOT RUN nesse SHA; o Bridge run acima só executou BA Core no job Rust 1.75.
-- **Gate 1 completo conforme a meta desta entrega:** ainda não aprovado até os workflows faltantes executarem no mesmo HEAD.
-- **Auditoria independente Gate 2:** FAIL no HEAD `da386e3280e7764750df4f344e334535e7260a34` — 1 major (contradição README↔matriz) e 2 minor (links relativos e precisão da contagem). Correções documentais e do contador estão em branch de revisão; auditoria independente do HEAD corrigido ainda pendente.
-- **Benchmark de overhead e RSS Gate 3:** NOT RUN.
+- **PR #1 — proveniência do fork:** permanece aberta em draft e altera somente o README. A origem `K410Sh4/BA-Brain-Artificial-by-Kaio` e o commit inicial `a48c38292626304a2587ad3a1e07b7cf6b2a398c` foram confirmados no GitHub. A proveniência e a preservação dos avisos foram incorporadas ao README desta reconciliação; a PR antiga fica supersedida após a integração desta substituição.
+- **PR #22 — sincronização documental P3/ambiente/Ledger:** permanece aberta, mas sua branch está divergente da main (8 commits à frente e 12 atrás do snapshot `1613090`). O patch modifica somente `BA_IMPLEMENTATION_STATUS.md`, `BA_PERSISTENT_ORGANISM_STATE_V0.1.md` e `BA_ROADMAP.md`, partindo da baseline `6bdba28`. Os fatos úteis já foram superados pelas integrações #25–#31 e pela baseline Stage 0; o patch integral não deve ser mesclado, pois reintroduziria estado documental anterior. A PR fica supersedida após a integração desta atualização.
+- **PR #8:** foi fechada sem merge; a evolução posterior do mesmo recurso foi integrada pela PR #9. Não há código pendente a resgatar desse primeiro HEAD.
+- As PRs de implementação #2–#21 (exceto a #8 supersedida), #23–#32 estão registradas como merged no GitHub. A permanência de suas branches históricas não significa que a implementação esteja ausente da main; não reimportar commits de branches squash-merged sem comparação semântica.
 
-A CI do PR ou de outro commit não substitui a execução no SHA desta seção. Os runs são repetidos no próximo commit de validação da Etapa 0.
+
+## CI — Stage 0 no snapshot `161309009e5f8eadf59c457859d83933ec80b75a`
+
+Os cinco workflows abaixo concluíram `completed / success` no mesmo commit exato:
+
+- **K.BA Runtime:** PASS — [run 47130055901](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47130055901). Jobs Python client/cognitive memory, Rust 1.75 e Rust stable passaram; o contador lexical preservou os mínimos.
+- **BA Core:** PASS — [run 47130053624](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47130053624). Rust stable e Rust 1.75, fmt, Clippy e testes passaram.
+- **BA Core ↔ K.BA Resource Bridge:** PASS — [run 47130053584](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47130053584). Incluiu testes das três crates, safety contracts e `--help` do probe. O próprio job informa que o probe foi exercitado **sem coleta do host**.
+- **BA RAPL Collector Tests:** PASS — [run 47130053717](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47130053717). Testes unitários dos coletores Python passaram.
+- **License Policy:** PASS — [run 47130053813](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47130053813).
+
+**Gate 1 / CI Stage 0:** PASS no SHA `161309009e5f8eadf59c457859d83933ec80b75a`.
+
+**Gate 2 / auditoria documental independente:** houve um `FAIL` histórico no commit `da386e3280e7764750df4f344e334535e7260a34` (1 major e 2 minor). O commit `161309009e5f8eadf59c457859d83933ec80b75a` contém as correções de baseline, README↔matriz, links e contador lexical. Entretanto, não há review ou thread de revisão independente registrada para o HEAD corrigido; portanto, o resultado do Gate 2 no novo SHA é **INCONCLUSIVE / aguardando verificador independente**, não PASS.
+
+**Gate 3 — overhead e RSS:** NOT RUN.  
+**Gate 4 — validação física no Zyphon:** NOT RUN no snapshot `1613090`; a CI não coleta sensores nem executa o probe físico.
+
 
 ## Evidência física e Gate 4
 
 - Existe registro histórico de continuidade validada no Zyphon no SHA `392b425307ce0591e53f4d6d63792597405ebec6`. Esse resultado pertence exclusivamente àquele SHA.
-- A captura sequencial EnvironmentalSeries, persistência ambiental e restore read-only pelo probe atual: **NOT RUN** no SHA `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`.
+- A captura sequencial EnvironmentalSeries, persistência ambiental e restore read-only pelo probe atual: **NOT RUN** no snapshot de verificação `161309009e5f8eadf59c457859d83933ec80b75a`. O workflow Bridge executou apenas `--help`, explicitamente sem coleta do host.
 - O caminho real Ollama → Python client → runtime governado ainda não está integrado.
 - O ensaio físico de 200 chamadas, p99 de overhead e 1.000 chamadas para RSS drift: **NOT RUN**.
 - Nenhuma alegação de conclusão percentual global é emitida por este documento.
