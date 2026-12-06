@@ -3,8 +3,7 @@
 Copyright (C) 2026 K410Sh4  
 SPDX-License-Identifier: GPL-3.0-only
 
-**Snapshot de código auditado:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` (HEAD de `main` imediatamente antes da PR #32; baseline funcional desta Stage 0)  
-**Escopo:** código e documentação presentes na árvore desse SHA. Uma branch não integrada não conta como capacidade da `main`.
+**Snapshot-base desta matriz:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` (baseline anterior à PR #32). As classificações originais abaixo descrevem esse snapshot. **Incremento posterior confirmado:** PR #39, merge commit `ae3be53cf94fdc208b3db313ee5b62c91e5b0bd6`, acrescentou os mecanismos de continuidade registrados no adendo ao final. Uma branch não integrada não conta como capacidade da `main`.
 
 ## Critério de classificação
 
@@ -32,7 +31,7 @@ SPDX-License-Identifier: GPL-3.0-only
 | Telemetria Linux hwmon | **Implemented** | `ba_core/src/linux_hwmon_telemetry.rs`; teste `provider_is_query_only_and_has_no_privilege_requirement` e `malformed_or_implausible_temperature_is_faulted` | Não prova cobertura de todos os sensores ou GPUs |
 | Telemetria de processo/cgroup v2 | **Implemented** | `ba_core/src/linux_process_memory_telemetry.rs`; teste `reports_process_rss_separately_from_cgroup_current` e `unreadable_ancestor_prevents_claiming_an_effective_limit` | Leitura observacional; sem escrita de cgroup |
 | EnvironmentalSeries | **Implemented** | `ba_core/src/environmental_series.rs`; teste `retains_bounded_samples_and_estimates_trend_inside_one_clock_domain` e `never_combines_provider_clock_epochs` | Série bounded/descritiva; não aciona controlador |
-| Archive ambiental e round-trip | **Implemented** | `ba-kba-bridge/src/environmental_archive.rs`; teste `environmental_series_archive_round_trip_preserves_qualified_history` e `environmental_series_archive_retry_is_idempotent` | Snapshot ambiental ainda separado do manifesto P2/P3 |
+| Archive ambiental e round-trip | **Implemented** | `ba-kba-bridge/src/environmental_archive.rs`; teste `environmental_series_archive_round_trip_preserves_qualified_history` e `environmental_series_archive_retry_is_idempotent` | PR #39 permite ligar referência validada do snapshot ao manifesto v2; não atualiza `environment_state` nem alimenta o controlador |
 | DevelopmentProgram | **Implemented** | `ba_core/src/development_program.rs`; teste `staged_prerequisites_require_independent_approval`, `worst_region_regression_rejects_candidate_despite_high_mean` e `rollback_discards_candidate_without_changing_active_identity` | Programa de estágios e gates; não implementa genoma, hereditariedade ou promoção automática |
 | Persistência e restore desenvolvimental P1/P2/P3 | **Implemented** | `ba-kba-bridge/src/developmental_snapshot.rs`, `developmental_restore.rs`; teste `restore_round_trip_rebuilds_validated_domains_without_mutating_active_candidate` | Restore detached/read-only; não ativa estado nem preenche campos ausentes |
 | NeuralDNA, NeuralStem e BACKBONE | **SpecificationOnly** | São referências/versionamentos persistidos pelo Bridge; `developmental_snapshot.rs::persists_identity_memory_connectome_phenotype_and_manifest_as_linked_snapshots`; estado de maturidade documentado como `SpecificationOnly` | Não há genoma executável, hereditariedade, diferenciação nem evolução de linhagem demonstrados |
@@ -47,8 +46,15 @@ SPDX-License-Identifier: GPL-3.0-only
 | Capacidade | Estado na main | Evidência | Limite |
 |---|---|---|---|
 | Python `kba_bridge` client e memória operacional | **Implemented** | `kba_bridge/client.py`, `kba_bridge/memory.py`; testes `tests/unit/test_kba_runtime_client.py::test_client_ledger_queries_and_explicit_path_configuration` e `tests/unit/test_kba_memory.py::test_memory_store_rejects_corrupted_snapshot_hash` | Não fornece UI, RAG, adapter Ollama ou loop completo de geração |
-| Admission governada com lease durável antes do executor | **Implemented** | `kba/tests/governed_middleware.rs::governed_runtime_fails_closed_when_durable_lease_grant_cannot_be_recorded` | É a admissão do runtime atual; reconciliation integrada com toda a superfície Python/Ollama ainda não demonstrada |
+| Admission governada com lease durável antes do executor | **Implemented** | `kba/tests/governed_middleware.rs::governed_runtime_fails_closed_when_durable_lease_grant_cannot_be_recorded` | É a admissão do runtime atual; integração e2e com adapter Ollama ainda não demonstrada |
 | Crash injection Archive/Journal | **Implemented** | `kba/src/execution_ledger.rs::crash_child_aborts_between_archive_and_journal_commit` e `archive_and_journal_recover_atomically_after_process_crash` | Abrange aborto de processo antes do COMMIT; não power-loss ou falha física do disco |
+
+## Incrementos posteriores ao snapshot-base — PR #39
+
+| Capacidade acrescentada | Estado na main após PR #39 | Evidência | Limite que permanece |
+|---|---|---|---|
+| Reconciliação persistente de leases interrompidas no startup | **Implemented** | `kba/src/persistent_lease.rs::LeaseLifecycleJournal::reconcile_after_restart`; `kba/tests/host_protocol.rs` startup recovery; teste `restart_reconciliation_persists_interruption_once_without_reactivating_lease`; consulta Python `ledger_startup_lease_recovery` | Grava marcador `LeaseInterrupted` de forma idempotente; não reidrata reservas/handles, não renova lease e não repete operação. Fault injection durante recuperação multi-lease e correlação completa com efeitos externos ainda pendentes |
+| Manifesto do organismo com referência EnvironmentalSeries v2 | **Implemented** | `ba-kba-bridge/src/developmental_snapshot.rs::persist_organism_state_with_environment`; `developmental_restore.rs::restore_organism_state`; testes `schema_v2_manifest_links_and_restores_environmental_series_with_v1_children` e `schema_v2_capture_rejects_environment_snapshot_from_another_organism` | Apenas manifesto usa v2; artefatos filhos e snapshot ambiental permanecem v1. Restore é detached/read-only; não alimenta controlador nem preenche `environment_state`, `body_topology`, `metabolic_state` ou `temporal_evidence` |
 
 ## Observações de integridade
 
