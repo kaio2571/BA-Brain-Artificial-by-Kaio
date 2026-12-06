@@ -27,7 +27,30 @@ main() {
     MAX_SAMPLES="${4:-64}"
 
     if [[ $# -gt 4 ]]; then
+        echo "ERROR [BA-ENV-SERIES/arguments]: esperado no máximo quatro parâmetros." >&2
         echo "usage: bash scripts/ba_environmental_series_zyphon.sh [sample-count] [interval-ms] [freshness-ms] [max-samples-per-stream]" >&2
+        return 2
+    fi
+
+    # Validate the complete CLI envelope before fetching or compiling remote code.
+    if [[ ! "$SAMPLES" =~ ^[1-9][0-9]{0,2}$ ]] || (( SAMPLES < 2 || SAMPLES > 128 )); then
+        echo "ERROR [BA-ENV-SERIES/arguments]: sample-count deve estar entre 2 e 128." >&2
+        return 2
+    fi
+    if [[ ! "$INTERVAL_MS" =~ ^[1-9][0-9]{0,4}$ ]] || (( INTERVAL_MS > 60000 )); then
+        echo "ERROR [BA-ENV-SERIES/arguments]: interval-ms deve estar entre 1 e 60000." >&2
+        return 2
+    fi
+    if [[ ! "$FRESHNESS_MS" =~ ^[1-9][0-9]{0,5}$ ]] || (( FRESHNESS_MS > 300000 )); then
+        echo "ERROR [BA-ENV-SERIES/arguments]: freshness-ms deve estar entre 1 e 300000." >&2
+        return 2
+    fi
+    if [[ ! "$MAX_SAMPLES" =~ ^[1-9][0-9]{0,3}$ ]] || (( MAX_SAMPLES < 2 || MAX_SAMPLES > 4096 )); then
+        echo "ERROR [BA-ENV-SERIES/arguments]: max-samples-per-stream deve estar entre 2 e 4096." >&2
+        return 2
+    fi
+    if (( SAMPLES * INTERVAL_MS > 600000 )); then
+        echo "ERROR [BA-ENV-SERIES/arguments]: janela total de amostragem limitada a 600000 ms." >&2
         return 2
     fi
 
@@ -53,6 +76,22 @@ main() {
         echo "interval_ms=$INTERVAL_MS"
         echo "freshness_ms=$FRESHNESS_MS"
         echo "max_samples_per_stream=$MAX_SAMPLES"
+        echo "sampling_window_max_ms=600000"
+
+        REMOTE_URL="$(git -C "$ROOT" remote get-url origin 2>/dev/null)" || {
+            echo "ERROR [BA-ENV-SERIES/remote]: remote origin não configurado ou ilegível." >&2
+            exit 2
+        }
+        case "$REMOTE_URL" in
+            "https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio"|"https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio.git"|"git@github.com:kaio2571/BA-Brain-Artificial-by-Kaio"|"git@github.com:kaio2571/BA-Brain-Artificial-by-Kaio.git"|"ssh://git@github.com/kaio2571/BA-Brain-Artificial-by-Kaio"|"ssh://git@github.com/kaio2571/BA-Brain-Artificial-by-Kaio.git")
+                echo "origin_identity=verified"
+                ;;
+            *)
+                # Do not print remote URLs: they may contain embedded credentials.
+                echo "ERROR [BA-ENV-SERIES/remote]: origin não corresponde ao repositório canônico autorizado." >&2
+                exit 2
+                ;;
+        esac
 
         echo "=== FETCH AND PIN ORIGIN/MAIN ==="
         git -C "$ROOT" fetch --no-tags origin refs/heads/main:refs/remotes/origin/main
