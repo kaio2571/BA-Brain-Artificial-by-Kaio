@@ -13,7 +13,7 @@ Priorizar fundamentos integrados, observáveis e reversíveis. Cada fase precisa
 
 **Verificação Stage 0:** os cinco workflows pós-merge da `main` atual `f9cd128` (K.BA Runtime, BA Core, Bridge, RAPL collectors e License Policy) concluíram `success`; evidências e links estão no Claims Ledger. O Gate 2 continua **INCONCLUSIVE**, pois não há auditoria independente registrada para o HEAD exato `f9cd128`. Overhead/RSS e nova captura EnvironmentalSeries no Zyphon continuam NOT RUN. Não iniciar a etapa 1 antes do encerramento independente do Gate 2.
 
-**Acompanhamento atual (não merged):** PR #34 teve CI 5/5 aprovada no snapshot documental `cea8755`; esse resultado é restrito ao SHA registrado no Claims Ledger. Cada commit posterior exige nova validação no HEAD exato. PR #35 tem CI 3/3 aprovada no HEAD `cf682f4` para hardening dos runners Zyphon, Gate C e suíte unificada, incluindo regressões fail-closed e logs privados/distintos; não equivale a validação física. Ambas permanecem abertas aguardando revisão independente. A evidência está separada por HEAD no [Claims Ledger](BA_CLAIMS_LEDGER.md).
+**Acompanhamento atual (não merged):** as PRs #34 e #35 foram encerradas sem merge como supersedidas pela PR #36, que reúne seus diffs e preserva ambos os HEADs originais como pais do commit de integração. A PR #36 está aberta, mergeable e passou 5/5 workflows no snapshot inicial `b8e1dd72a0700ef5715f8d0c27e5f1c8829d4d8c`; o resultado é restrito a esse SHA. A revisão independente do Gate 2 continua pendente; nenhum merge ou gate físico é declarado. A evidência por SHA está no [Claims Ledger](BA_CLAIMS_LEDGER.md).
 
 ### Entregas integradas depois da base P3
 
