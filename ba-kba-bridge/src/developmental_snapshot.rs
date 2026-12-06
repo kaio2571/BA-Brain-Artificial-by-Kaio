@@ -194,9 +194,12 @@ fn persist_organism_state_inner(
                 || snapshot.artifact_kind != "environmental_series"
                 || snapshot.schema_version != SNAPSHOT_SCHEMA_VERSION
             {
-                return Err(OrganismStateArchiveError::InvalidEnvironmentalSeriesSnapshot(
-                    "snapshot envelope does not match this organism's EnvironmentalSeries v1".to_owned(),
-                ));
+                return Err(
+                    OrganismStateArchiveError::InvalidEnvironmentalSeriesSnapshot(
+                        "snapshot envelope does not match this organism's EnvironmentalSeries v1"
+                            .to_owned(),
+                    ),
+                );
             }
             crate::environmental_archive::restore_environmental_series(ledger, snapshot_id)
                 .map_err(|error| {
@@ -227,7 +230,10 @@ fn persist_organism_state_inner(
             if parent.organism_id != identity.identity_id
                 || parent.domain != "organism"
                 || parent.artifact_kind != "organism_state_manifest"
-                || !matches!(parent.schema_version, SNAPSHOT_SCHEMA_VERSION | ORGANISM_MANIFEST_SCHEMA_WITH_ENVIRONMENT)
+                || !matches!(
+                    parent.schema_version,
+                    SNAPSHOT_SCHEMA_VERSION | ORGANISM_MANIFEST_SCHEMA_WITH_ENVIRONMENT
+                )
             {
                 return Err(OrganismStateArchiveError::InvalidParentManifest(
                     "parent is not a compatible manifest for this organism".to_owned(),
@@ -1120,8 +1126,8 @@ mod tests {
             value["identity"]["snapshot_id"].as_str(),
             Some(receipt.identity.snapshot_id.as_str())
         );
-        let restored_v1 = crate::restore_organism_state(&ledger, &receipt.manifest.snapshot_id)
-            .unwrap();
+        let restored_v1 =
+            crate::restore_organism_state(&ledger, &receipt.manifest.snapshot_id).unwrap();
         assert_eq!(restored_v1.identity, *memory.identity());
         assert!(restored_v1.environmental_series.is_none());
         assert!(restored_v1.environmental_series_snapshot_id.is_none());
@@ -1204,14 +1210,20 @@ mod tests {
         assert_eq!(receipt.memory.schema_version, SNAPSHOT_SCHEMA_VERSION);
         assert_eq!(receipt.connectome.schema_version, SNAPSHOT_SCHEMA_VERSION);
         assert_eq!(receipt.phenotype.schema_version, SNAPSHOT_SCHEMA_VERSION);
-        assert_eq!(receipt.manifest.schema_version, ORGANISM_MANIFEST_SCHEMA_WITH_ENVIRONMENT);
+        assert_eq!(
+            receipt.manifest.schema_version,
+            ORGANISM_MANIFEST_SCHEMA_WITH_ENVIRONMENT
+        );
 
         let manifest = ledger
             .get_domain_snapshot(&receipt.manifest.snapshot_id)
             .unwrap()
             .unwrap();
         let value: Value = serde_json::from_slice(&manifest.payload).unwrap();
-        assert_eq!(value["schema_version"], ORGANISM_MANIFEST_SCHEMA_WITH_ENVIRONMENT);
+        assert_eq!(
+            value["schema_version"],
+            ORGANISM_MANIFEST_SCHEMA_WITH_ENVIRONMENT
+        );
         assert_eq!(
             value["environmental_series"]["snapshot_id"].as_str(),
             Some(environment_receipt.snapshot_id.as_str())
@@ -1220,13 +1232,16 @@ mod tests {
         assert_eq!(value["environment_state"], Value::Null);
         assert_eq!(value["temporal_evidence"], Value::Null);
 
-        let restored = crate::restore_organism_state(&ledger, &receipt.manifest.snapshot_id)
-            .unwrap();
+        let restored =
+            crate::restore_organism_state(&ledger, &receipt.manifest.snapshot_id).unwrap();
         assert_eq!(
             restored.environmental_series_snapshot_id.as_deref(),
             Some(environment_receipt.snapshot_id.as_str())
         );
-        assert_eq!(restored.environmental_series.as_ref(), Some(&environmental_series));
+        assert_eq!(
+            restored.environmental_series.as_ref(),
+            Some(&environmental_series)
+        );
         assert_eq!(restored.identity, *memory.identity());
         assert_eq!(restored.memory, memory);
 
@@ -1244,7 +1259,11 @@ mod tests {
         assert!(retry.manifest.already_present);
         assert!(retry.identity.already_present);
         assert_eq!(
-            DecisionJournal.list_page(&ledger, 0, 100).unwrap().events.len(),
+            DecisionJournal
+                .list_page(&ledger, 0, 100)
+                .unwrap()
+                .events
+                .len(),
             journal_count
         );
         ledger.verify_integrity().unwrap();

@@ -14,8 +14,8 @@ use ba_core::developmental_memory::{
     DevelopmentalEpisode, DevelopmentalIdentityManifest, DevelopmentalMemory, DevelopmentalPillar,
     DevelopmentalPillarReference, PillarMaturity,
 };
-use ba_core::integrated_adaptive_loop::AdaptivePhenotype;
 use ba_core::environmental_series::EnvironmentalSeries;
+use ba_core::integrated_adaptive_loop::AdaptivePhenotype;
 use kba_cognitive_runtime::{DomainSnapshot, ExecutionLedger, ExecutionLedgerError};
 use serde_json::Value;
 use std::collections::BTreeSet;
@@ -157,8 +157,10 @@ pub fn restore_organism_state(
         }
     };
 
-    let (environmental_series_snapshot_id, environmental_series) =
-        if manifest_snapshot.schema_version == ORGANISM_MANIFEST_SCHEMA_WITH_ENVIRONMENT {
+    let (environmental_series_snapshot_id, environmental_series) = if manifest_snapshot
+        .schema_version
+        == ORGANISM_MANIFEST_SCHEMA_WITH_ENVIRONMENT
+    {
             let reference = manifest.get("environmental_series").ok_or_else(|| {
                 OrganismStateRestoreError::InvalidManifest(
                     "v2 manifest is missing environmental_series".to_owned(),
