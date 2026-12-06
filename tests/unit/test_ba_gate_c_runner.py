@@ -108,8 +108,8 @@ class GateCProbeContractTests(unittest.TestCase):
             home.mkdir()
             fake_python = root / "fake-python"
             fake_python.write_text(
-                "#!/usr/bin/env bash\\n"
-                'printf "SUMMARY: GATE C TEST %s\\n" "${BA_TEST_RUN_ID}"\\n',
+                "#!/usr/bin/env bash\n"
+                'printf "SUMMARY: GATE C TEST %s\n" "${BA_TEST_RUN_ID}"\n',
                 encoding="utf-8",
             )
             fake_python.chmod(0o755)
@@ -161,7 +161,7 @@ class GateCProbeContractTests(unittest.TestCase):
             ("validation suite", suite_runner),
         ):
             with self.subTest(runner=name):
-                self.assertRegex(source, r"(?m)^\\s*umask 077\\s*$")
+                self.assertRegex(source, r"(?m)^\s*umask 077\s*$")
                 self.assertIn("mktemp", source)
                 self.assertNotIn("touch \"$log_file\"", source)
         self.assertIn('unit="ba-gate-c-$timestamp-$log_id.scope"', gate_runner)
