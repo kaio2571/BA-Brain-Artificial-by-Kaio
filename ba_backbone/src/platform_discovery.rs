@@ -549,33 +549,34 @@ mod tests {
             config_entry(ConfigTableEntry::ESRT_GUID, true),
         ];
         let mut calls = 0_u32;
-        let summary = summarize_firmware_config_table_ranges(&entries, |address, length, purpose| {
-            calls += 1;
-            assert_ne!(address, 0);
-            assert!(length > 0);
-            match purpose {
-                FirmwareRangePurpose::AcpiTable => {
-                    assert!(length == ACPI_RSDP_V1_LEN || length == ACPI_RSDP_V2_MIN_LEN);
+        let summary =
+            summarize_firmware_config_table_ranges(&entries, |address, length, purpose| {
+                calls += 1;
+                assert_ne!(address, 0);
+                assert!(length > 0);
+                match purpose {
+                    FirmwareRangePurpose::AcpiTable => {
+                        assert!(length == ACPI_RSDP_V1_LEN || length == ACPI_RSDP_V2_MIN_LEN);
+                    }
+                    FirmwareRangePurpose::SmbiosTable => {
+                        assert!(
+                            length == SMBIOS_32_ENTRY_POINT_MIN_LEN
+                                || length == SMBIOS_64_ENTRY_POINT_MIN_LEN
+                        );
+                    }
                 }
-                FirmwareRangePurpose::SmbiosTable => {
-                    assert!(
-                        length == SMBIOS_32_ENTRY_POINT_MIN_LEN
-                            || length == SMBIOS_64_ENTRY_POINT_MIN_LEN
-                    );
+                if address == 1 {
+                    Ok(FirmwareRangeCoverage {
+                        physical_start: address,
+                        length: u32::try_from(length).unwrap(),
+                        descriptor_start: 0,
+                        descriptor_end_exclusive: 4096,
+                        memory_type: 9,
+                    })
+                } else {
+                    Err(FirmwareRangeError::NotMapped)
                 }
-            }
-            if address == 1 {
-                Ok(FirmwareRangeCoverage {
-                    physical_start: address,
-                    length: u32::try_from(length).unwrap(),
-                    descriptor_start: 0,
-                    descriptor_end_exclusive: 4096,
-                    memory_type: 9,
-                })
-            } else {
-                Err(FirmwareRangeError::NotMapped)
-            }
-        });
+            });
 
         assert_eq!(calls, 4);
         assert_eq!(summary.acpi_1_0.entries, 1);
