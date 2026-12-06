@@ -7,6 +7,17 @@ SPDX-License-Identifier: GPL-3.0-only
 **Natureza deste documento:** registro histórico da evidência de continuidade no SHA `392b425307ce0591e53f4d6d63792597405ebec6`. Não é fonte do estado atual; consulte [BA_IMPLEMENTATION_STATUS.md](BA_IMPLEMENTATION_STATUS.md), cujo snapshot auditado atual é `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`.  
 **Objetivo:** fechar a continuidade desenvolvimental entre estado persistido, restauração semântica, histórico ambiental e reconciliação operacional.
 
+## Atualização de continuidade operacional — PR #39 (2026-12-06)
+
+A evidência histórica Zyphon deste documento continua limitada ao SHA `392b425307ce0591e53f4d6d63792597405ebec6`. A PR #39 acrescentou, no merge commit `ae3be53cf94fdc208b3db313ee5b62c91e5b0bd6` (PR HEAD `6203cca387dfb950c91956f4e475f281f6b1cfca`), duas capacidades novas, com CI pré e pós-merge 3/3 nos workflows acionados:
+
+1. **Reconciliação persistente de leases no restart:** RuntimeHost abre o Execution Ledger, reconcilia intents interrompidas e grava `LeaseInterrupted` no Decision Journal para cada lease ainda ativa na última gravação. O append é idempotente; novo restart não duplica o marcador. Health e `ledger_startup_lease_recovery` expõem o relatório, com consulta read-only pelo Python `kba_bridge`. Não há reidratação de reservas/handles e nenhum executor é reexecutado.
+2. **EnvironmentalSeries no manifesto v2:** `persist_organism_state_with_environment` associa ao manifesto uma referência exata a snapshot EnvironmentalSeries v1 validado do mesmo organismo. Somente o manifesto do organismo muda para schema v2; identity, memory, connectome e phenotype permanecem v1. Restore continua compatível com v1 e lê v2 devolvendo a série detached/read-only.
+
+**Testes específicos:** `restart_reconciliation_persists_interruption_once_without_reactivating_lease`; protocolo de startup em `kba/tests/host_protocol.rs`; `schema_v2_manifest_links_and_restores_environmental_series_with_v1_children`; `schema_v2_capture_rejects_environment_snapshot_from_another_organism`; teste do cliente Python para `ledger_startup_lease_recovery`.
+
+**Limites preservados:** a série ainda não controla Allostasis nem preenche `environment_state`, `body_topology`, `metabolic_state` ou `temporal_evidence`; leases interrompidas não podem ser renovadas/reexecutadas; crash durante a própria reconciliação multi-lease ainda exige fault injection dedicada. CI `--help` não é captura física. Gate 2 permanece INCONCLUSIVE; Gate 3 e Gate 4 permanecem NOT RUN.
+
 ## 1. Entregas integradas
 
 | Incremento | Merge | Capacidade disponibilizada | Limite preservado |
@@ -15,7 +26,7 @@ SPDX-License-Identifier: GPL-3.0-only
 | P2 — Persistência tipada | PR #17 | Identity, DevelopmentalMemory, Connectome ativo/candidato, fenótipos e manifesto final | Ambiente, metabolismo, topologia corporal e temporal evidence permanecem ausentes no schema v1 |
 | P3 — Restore read-only | PR #18 | Restauração tipada, validação de referências, schema, identidade, sequência, digest e proveniência Journal | Não ativa estado, não promove fenótipo e não faz replay |
 | Séries ambientais | PR #19 | Histórico temporal bounded por provider/metric/scope/device/clock epoch e tendência descritiva | Não coleta sensores, não combina relógios e não aciona controladores |
-| Reconciliação e leases | PR #20 | Reconciliação Archive/Journal read-only e registro durável de transições de lease | ExecutionLeaseManager continua process-local; reservas e handles não são reconstruídos |
+| Reconciliação e leases | PR #20 | Reconciliação Archive/Journal read-only e registro durável de transições de lease | ExecutionLeaseManager continua process-local; PR #39 passou a persistir `LeaseInterrupted` no startup, sem reconstruir reservas/handles ou repetir operações |
 
 ### P3 — Fidelidade da restauração
 
@@ -98,8 +109,8 @@ A CI Rust 1.75/Bridge e a License Policy passaram na PR #23; o ensaio físico no
 ## 4. Lacunas deliberadamente mantidas
 
 - A PR #25 demonstra crash de processo no limite pré-COMMIT, com Archive e evento Journal ausentes após reopen. Power-loss, falha física do dispositivo, corrupção de armazenamento e falhas em todos os pontos transacionais continuam sem evidência.
-- O admission path está acoplado ao LeaseLifecycleJournal pela PR #27, com grant durável antes do executor. ExecutionLeaseManager, reservas e handles continuam process-local; após restart não são reidratados, e leases sem transição terminal são classificados como interrompidos.
-- EnvironmentalSeries ainda não é persistido no manifesto do organismo nem integrado como controlador do ciclo adaptativo.
+- O admission path está acoplado ao LeaseLifecycleJournal pela PR #27, com grant durável antes do executor. A PR #39 passou a persistir `LeaseInterrupted` durante o startup para leases sem evento terminal e a expor relatório de recuperação. ExecutionLeaseManager, reservas e handles continuam process-local; após restart não são reidratados e não há replay.
+- EnvironmentalSeries pode ser referenciado por manifesto v2 desde a PR #39 e restaurado detached/read-only; ainda não está integrado como controlador do ciclo adaptativo.
 - `body_topology`, `environment_state`, `metabolic_state` e `temporal_evidence` continuam ausentes/null no schema de organismo v1.
 - NeuralDNA, NeuralStem e BACKBONE permanecem `SpecificationOnly`; não declarar genoma executável, hereditariedade ou diferenciação implementada.
 - Não há promoção automática de fenótipos, rewiring estrutural, replay de operações, execução adaptativa ou mutação de hardware.
@@ -107,8 +118,8 @@ A CI Rust 1.75/Bridge e a License Policy passaram na PR #23; o ensaio físico no
 ## 5. Próxima sequência
 
 1. Ampliar a matriz de fault injection para limites de transação adicionais e falhas de recuperação, mantendo a recuperação fail-closed e sem replay; não chamar isso de power-loss sem ensaio específico.
-2. Integrar EnvironmentalSeries ao fluxo de evidência ambiental e projetar DTOs próprios para persistência no manifesto, sem preencher os campos null por inferência.
-3. Implementar reconciliação após restart entre Execution Ledger, Decision Journal e eventos de lease, incluindo falha de `LeaseReleased` pós-efeito; não reidratar reservas nem repetir operações automaticamente.
+2. Projetar DTOs próprios para os campos ainda ausentes (topologia corporal, estado ambiental consolidado, metabolismo e temporal evidence) e ligar a série ao controlador somente após validação.
+3. Ampliar fault injection da reconciliação de leases (crash durante múltiplos marcadores, append terminal pós-efeito e correlação com intents do Execution Ledger); manter fail-closed, sem reidratar reservas nem repetir operações automaticamente.
 4. Executar coleta física multi-amostra no Zyphon com relógios, sequências, frescor e proveniência preservados, sem confundir fixtures de desenvolvimento com observações do host.
 5. Só depois avançar para Guardian operacional, sandbox desenvolvimental e gates independentes de NeuralDNA/NeuralStem/BACKBONE.
 
@@ -134,7 +145,7 @@ A estimativa percentual permanece uma avaliação técnica, não uma soma de mó
 - Checkpoint schema v1 preserva provider, métrica, escopo, dispositivo, clock domain/epoch, sequência, frescor, idade temporal, confiança e método de estimativa.
 - Limites: no máximo 256 streams e 4096 amostras por stream.
 - O Bridge grava snapshot ambiental opaco no Archive e evento no Journal na mesma transação; retry idempotente e restore validado por BA Core.
-- **Limite:** o snapshot ambiental não foi anexado ao manifesto do organismo P2/P3 e não alimenta o controlador.
+- **Atualização PR #39:** uma referência opcional ao snapshot validado pode ser anexada ao manifesto do organismo v2 e restaurada detached/read-only; ainda não alimenta o controlador nem preenche `environment_state`/`temporal_evidence`.
 
 ### C. Lease admission durável — PR #27
 
