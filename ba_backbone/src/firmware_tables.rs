@@ -96,27 +96,36 @@ pub struct SmbiosTableSummary {
 }
 
 fn checksum_is_zero(bytes: &[u8]) -> bool {
-    bytes
-        .iter()
-        .fold(0_u8, |sum, byte| sum.wrapping_add(*byte))
-        == 0
+    bytes.iter().fold(0_u8, |sum, byte| sum.wrapping_add(*byte)) == 0
 }
 
 fn read_u16(bytes: &[u8], offset: usize) -> Result<u16, FirmwareTableError> {
-    let end = offset.checked_add(2).ok_or(FirmwareTableError::InvalidLength)?;
-    let value = bytes.get(offset..end).ok_or(FirmwareTableError::Truncated)?;
+    let end = offset
+        .checked_add(2)
+        .ok_or(FirmwareTableError::InvalidLength)?;
+    let value = bytes
+        .get(offset..end)
+        .ok_or(FirmwareTableError::Truncated)?;
     Ok(u16::from_le_bytes([value[0], value[1]]))
 }
 
 fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, FirmwareTableError> {
-    let end = offset.checked_add(4).ok_or(FirmwareTableError::InvalidLength)?;
-    let value = bytes.get(offset..end).ok_or(FirmwareTableError::Truncated)?;
+    let end = offset
+        .checked_add(4)
+        .ok_or(FirmwareTableError::InvalidLength)?;
+    let value = bytes
+        .get(offset..end)
+        .ok_or(FirmwareTableError::Truncated)?;
     Ok(u32::from_le_bytes([value[0], value[1], value[2], value[3]]))
 }
 
 fn read_u64(bytes: &[u8], offset: usize) -> Result<u64, FirmwareTableError> {
-    let end = offset.checked_add(8).ok_or(FirmwareTableError::InvalidLength)?;
-    let value = bytes.get(offset..end).ok_or(FirmwareTableError::Truncated)?;
+    let end = offset
+        .checked_add(8)
+        .ok_or(FirmwareTableError::InvalidLength)?;
+    let value = bytes
+        .get(offset..end)
+        .ok_or(FirmwareTableError::Truncated)?;
     Ok(u64::from_le_bytes([
         value[0], value[1], value[2], value[3], value[4], value[5], value[6], value[7],
     ]))
@@ -206,8 +215,7 @@ pub fn parse_acpi_table_header(
         return Err(FirmwareTableError::InvalidSignature);
     }
     let length = read_u32(bytes, 4)?;
-    let length_usize =
-        usize::try_from(length).map_err(|_| FirmwareTableError::InvalidLength)?;
+    let length_usize = usize::try_from(length).map_err(|_| FirmwareTableError::InvalidLength)?;
     if length_usize < ACPI_SDT_HEADER_LEN {
         return Err(FirmwareTableError::InvalidLength);
     }
@@ -232,9 +240,7 @@ pub fn parse_acpi_table_header(
 ///
 /// Address zero is rejected. Repeated addresses are counted so a later policy
 /// can report aliases without treating the values as physical identity.
-pub fn validate_acpi_root_table(
-    bytes: &[u8],
-) -> Result<AcpiRootTableSummary, FirmwareTableError> {
+pub fn validate_acpi_root_table(bytes: &[u8]) -> Result<AcpiRootTableSummary, FirmwareTableError> {
     let header = parse_acpi_table_header(bytes, None)?;
     let entry_width = match &header.signature {
         b"RSDT" => 4,
@@ -289,9 +295,7 @@ pub fn validate_acpi_root_table(
 /// This validates signatures, declared lengths, checksums, reserved bytes and
 /// table bounds. The table address is returned as metadata only and is never
 /// dereferenced by this module.
-pub fn parse_smbios_entry_point(
-    bytes: &[u8],
-) -> Result<SmbiosEntryPointInfo, FirmwareTableError> {
+pub fn parse_smbios_entry_point(bytes: &[u8]) -> Result<SmbiosEntryPointInfo, FirmwareTableError> {
     if bytes.len() < 5 {
         return Err(FirmwareTableError::Truncated);
     }
@@ -526,7 +530,9 @@ mod tests {
 
     fn set_checksum(bytes: &mut [u8], checksum_offset: usize, range: core::ops::Range<usize>) {
         bytes[checksum_offset] = 0;
-        let sum = bytes[range].iter().fold(0_u8, |acc, byte| acc.wrapping_add(*byte));
+        let sum = bytes[range]
+            .iter()
+            .fold(0_u8, |acc, byte| acc.wrapping_add(*byte));
         bytes[checksum_offset] = 0_u8.wrapping_sub(sum);
     }
 
@@ -637,10 +643,16 @@ mod tests {
 
     #[test]
     fn rejects_truncated_and_bad_checksum_rsdp() {
-        assert_eq!(parse_acpi_rsdp(&[0; 12]), Err(FirmwareTableError::Truncated));
+        assert_eq!(
+            parse_acpi_rsdp(&[0; 12]),
+            Err(FirmwareTableError::Truncated)
+        );
         let mut bytes = make_rsdp_v1();
         bytes[9] ^= 1;
-        assert_eq!(parse_acpi_rsdp(&bytes), Err(FirmwareTableError::InvalidChecksum));
+        assert_eq!(
+            parse_acpi_rsdp(&bytes),
+            Err(FirmwareTableError::InvalidChecksum)
+        );
     }
 
     #[test]
@@ -648,7 +660,10 @@ mod tests {
         let mut bytes = make_rsdp_v1();
         bytes[15] = 1;
         set_checksum(&mut bytes, 8, 0..20);
-        assert_eq!(parse_acpi_rsdp(&bytes), Err(FirmwareTableError::UnsupportedRevision));
+        assert_eq!(
+            parse_acpi_rsdp(&bytes),
+            Err(FirmwareTableError::UnsupportedRevision)
+        );
     }
 
     #[test]
@@ -670,7 +685,10 @@ mod tests {
         );
 
         let zero = make_acpi_root(b"RSDT", &[0]);
-        assert_eq!(validate_acpi_root_table(&zero), Err(FirmwareTableError::InvalidAddress));
+        assert_eq!(
+            validate_acpi_root_table(&zero),
+            Err(FirmwareTableError::InvalidAddress)
+        );
 
         let mut bad_checksum = make_acpi_root(b"RSDT", &[0x1000]);
         bad_checksum[9] ^= 1;
@@ -771,16 +789,14 @@ mod tests {
     #[test]
     fn rejects_missing_smbios_string_terminator_and_end_marker() {
         let no_strings_terminator = [0_u8, 4, 0, 1, 0];
-        let eps = parse_smbios_entry_point(&make_smbios_v2_entry(5, 1))
-            .expect("valid EPS");
+        let eps = parse_smbios_entry_point(&make_smbios_v2_entry(5, 1)).expect("valid EPS");
         assert_eq!(
             validate_smbios_table(&no_strings_terminator, &eps),
             Err(FirmwareTableError::MissingStringTerminator)
         );
 
         let no_end = vec![0_u8, 4, 0, 1, 0, 0];
-        let no_end_eps = parse_smbios_entry_point(&make_smbios_v2_entry(6, 1))
-            .expect("valid EPS");
+        let no_end_eps = parse_smbios_entry_point(&make_smbios_v2_entry(6, 1)).expect("valid EPS");
         assert_eq!(
             validate_smbios_table(&no_end, &no_end_eps),
             Err(FirmwareTableError::MissingEndOfTable)
