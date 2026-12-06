@@ -30,6 +30,7 @@ USAGE
 }
 
 main() {
+    umask 077
     local action=""
     local manager="user"
     local arg rc summary last_error
@@ -113,8 +114,14 @@ main() {
         return 2
     fi
     timestamp="$(date +%Y%m%d-%H%M%S)"
-    log_file="$download_dir/ba-gate-c-$timestamp.log"
-    unit="ba-gate-c-$timestamp.scope"
+    log_file="$(mktemp "$download_dir/ba-gate-c-$timestamp.XXXXXX.log")" || {
+        report_error "logging" "Não foi possível criar um log privado e exclusivo em Downloads."
+        return 2
+    }
+    log_name="${log_file##*/}"
+    log_id="${log_name#ba-gate-c-$timestamp.}"
+    log_id="${log_id%.log}"
+    unit="ba-gate-c-$timestamp-$log_id.scope"
 
     printf 'BA GATE C RUNNER\n'
     printf 'action: %s\nmanager: %s\nlog: %s\n' "$action" "$manager" "$log_file"
