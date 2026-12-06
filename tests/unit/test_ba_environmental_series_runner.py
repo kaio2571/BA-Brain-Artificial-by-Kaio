@@ -131,7 +131,7 @@ class EnvironmentalSeriesRunnerTests(unittest.TestCase):
         for relative in required_files:
             path = self.repository / relative
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text("// test fixture\\n", encoding="utf-8")
+            path.write_text("// test fixture\n", encoding="utf-8")
         subprocess.run(
             [self.real_git, "-C", str(self.repository), "add", *required_files],
             check=True,
@@ -162,9 +162,9 @@ class EnvironmentalSeriesRunnerTests(unittest.TestCase):
         ).strip()
         cargo_stub = self.bin_directory / "cargo"
         cargo_stub.write_text(
-            "#!/usr/bin/env bash\\n"
-            'echo "TEST_CARGO_FAIL" >&2\\n'
-            "exit 42\\n",
+            "#!/usr/bin/env bash\n"
+            'echo "TEST_CARGO_FAIL" >&2\n'
+            "exit 42\n",
             encoding="utf-8",
         )
         cargo_stub.chmod(0o755)
