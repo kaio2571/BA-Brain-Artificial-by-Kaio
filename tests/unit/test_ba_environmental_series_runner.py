@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 import os
+import re
 import shutil
+import stat
 import subprocess
 import tempfile
 import unittest
@@ -78,6 +80,15 @@ class EnvironmentalSeriesRunnerTests(unittest.TestCase):
             check=False,
         )
 
+    def assert_private_error_log(self, result, expected_message):
+        output = result.stdout + result.stderr
+        match = re.search(r"^LOG=(.+)$", output, re.MULTILINE)
+        self.assertIsNotNone(match, output)
+        log_path = Path(match.group(1).strip())
+        self.assertTrue(log_path.is_file(), output)
+        self.assertEqual(stat.S_IMODE(log_path.stat().st_mode), 0o600)
+        self.assertIn(expected_message, log_path.read_text(encoding="utf-8"))
+
     def test_accepts_canonical_https_remote_before_fetch(self):
         self.add_origin(CANONICAL_HTTPS)
         result = self.run_runner(("2", "250", "3000", "64"))
@@ -122,6 +133,7 @@ class EnvironmentalSeriesRunnerTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 2, output)
                 self.assertIn(expected, output)
                 self.assertNotIn("TEST_FETCH_BLOCKED", output)
+                self.assert_private_error_log(result, "ERROR [BA-ENV-SERIES/arguments]")
 
     def test_too_many_arguments_fail_with_actionable_error(self):
         result = self.run_runner(("2", "250", "3000", "64", "unexpected"))
@@ -129,6 +141,7 @@ class EnvironmentalSeriesRunnerTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2, output)
         self.assertIn("ERROR [BA-ENV-SERIES/arguments]", output)
         self.assertNotIn("TEST_FETCH_BLOCKED", output)
+        self.assert_private_error_log(result, "ERROR [BA-ENV-SERIES/arguments]")
 
 
 if __name__ == "__main__":
