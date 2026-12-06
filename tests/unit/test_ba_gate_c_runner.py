@@ -149,6 +149,69 @@ class GateCProbeContractTests(unittest.TestCase):
                 "consecutive Gate C runs overwrote or reused the same log",
             )
 
+    def test_validation_suite_failure_logs_are_private_and_unique(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            home = root / "home"
+            bin_directory = root / "bin"
+            home.mkdir()
+            bin_directory.mkdir()
+
+            fake_python = bin_directory / "python"
+            fake_python.write_text(
+                "#!/usr/bin/env bash\\n"
+                "exit 0\\n",
+                encoding="utf-8",
+            )
+            fake_python.chmod(0o755)
+
+            fake_rustup = bin_directory / "rustup"
+            fake_rustup.write_text(
+                "#!/usr/bin/env bash\\n"
+                'printf "TEST_RUSTUP_FAIL %s\\n" "${BA_TEST_RUN_ID}" >&2\\n'
+                "exit 23\\n",
+                encoding="utf-8",
+            )
+            fake_rustup.chmod(0o755)
+
+            environment = os.environ.copy()
+            environment["HOME"] = str(home)
+            environment["BA_PYTHON"] = str(fake_python)
+            environment["PATH"] = (
+                str(bin_directory) + os.pathsep + environment.get("PATH", "")
+            )
+            environment.pop("SUDO_USER", None)
+
+            log_paths = []
+            for run_id in ("first", "second"):
+                environment["BA_TEST_RUN_ID"] = run_id
+                result = subprocess.run(
+                    ["bash", "scripts/ba_validation_suite.sh", "--software-only"],
+                    cwd=ROOT,
+                    env=environment,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                output = result.stdout + result.stderr
+                self.assertEqual(result.returncode, 23, output)
+                match = re.search(r"(?m)^log: (.+)$", output)
+                self.assertIsNotNone(match, output)
+                log_path = Path(match.group(1).strip())
+                self.assertTrue(log_path.is_file(), output)
+                self.assertEqual(stat.S_IMODE(log_path.stat().st_mode), 0o600)
+                self.assertIn(
+                    f"TEST_RUSTUP_FAIL {run_id}",
+                    log_path.read_text(encoding="utf-8"),
+                )
+                log_paths.append(log_path)
+
+            self.assertNotEqual(
+                log_paths[0],
+                log_paths[1],
+                "consecutive validation suite runs reused the same log",
+            )
+
     def test_validation_entrypoints_declare_private_unique_logging(self):
         gate_runner = (ROOT / "scripts" / "ba_gate_c_runner.sh").read_text(
             encoding="utf-8"
