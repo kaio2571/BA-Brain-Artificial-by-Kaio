@@ -56,6 +56,17 @@ Este registro vincula cada afirmação técnica a um SHA e a evidência localiza
 | Gate 3 — overhead p99 e RSS drift | `f9cd1281a9f4e5c17f9e39b64b7d1015b9172cb7` | Nenhum benchmark representativo vinculado ao SHA | **NOT RUN** |
 | Gate 4 — captura EnvironmentalSeries no Zyphon | `f9cd1281a9f4e5c17f9e39b64b7d1015b9172cb7` | Nenhum log físico do probe sequencial vinculado ao SHA | **NOT RUN**; a CI executa somente testes/`--help` do workflow |
 
+## PRs de acompanhamento abertas — evidência exclusiva das branches
+
+Estas PRs ainda **não estão integradas na main**. Os checks abaixo comprovam somente os HEADs das respectivas branches; não alteram o estado de Gate 2, Gate 3 ou Gate 4.
+
+| PR | HEAD da branch | Evidência | Resultado / limite |
+|---|---|---|---|
+| #34 — reconciliação documental e leases | `0abc94b21065fe56138227ee34f3ea43a7dcf1bd` | [BA Core run 47687060283](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47687060283); [License Policy run 47687060282](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47687060282); [RAPL tests run 47687060237](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47687060237); [K.BA Runtime run 47687060285](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47687060285); [Bridge run 47687060263](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47687060263) | 5/5 PASS; alterações documentais somente; PR aberta, revisão independente pendente |
+| #35 — segurança e fail-closed dos runners Zyphon | `20076439300c8b443a7d22b6c57742744db258bc` | [Bridge run 47688652376](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47688652376); [License Policy run 47688652523](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47688652523) | 2/2 PASS; três crates format/Clippy/test, probe --help, sintaxe Bash, 13 testes Gate C e 8 testes runner; PR aberta, revisão independente pendente |
+
+A regressão mais relevante da PR #35 injeta uma falha Cargo com status 42 e verifica que o runner retorna esse status sem emitir `RESULT: PASS`. Nenhum probe físico foi executado no Zyphon.
+
 ## Evidência histórica que não pode ser transferida
 
 - O gate de continuidade historicamente aprovado em Zyphon está limitado ao SHA `392b425307ce0591e53f4d6d63792597405ebec6`.
