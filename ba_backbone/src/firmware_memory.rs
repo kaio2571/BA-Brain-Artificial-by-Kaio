@@ -127,9 +127,7 @@ where
             return Err(FirmwareRangeError::TooManyDescriptors);
         }
 
-        if descriptor.page_count == 0
-            || descriptor.physical_start % UEFI_PAGE_SIZE_BYTES != 0
-        {
+        if descriptor.page_count == 0 || descriptor.physical_start % UEFI_PAGE_SIZE_BYTES != 0 {
             return Err(FirmwareRangeError::InvalidDescriptor);
         }
 
@@ -142,8 +140,7 @@ where
             .checked_add(descriptor_bytes)
             .ok_or(FirmwareRangeError::InvalidDescriptor)?;
 
-        let intersects = descriptor.physical_start < range_end
-            && physical_start < descriptor_end;
+        let intersects = descriptor.physical_start < range_end && physical_start < descriptor_end;
         if !intersects {
             continue;
         }
@@ -247,12 +244,7 @@ mod tests {
         ] {
             let map = [region(0x30_0000, 2, memory_type)];
             assert_eq!(
-                validate_firmware_memory_range(
-                    0x30_0100,
-                    20,
-                    FirmwareRangePurpose::AcpiTable,
-                    map
-                ),
+                validate_firmware_memory_range(0x30_0100, 20, FirmwareRangePurpose::AcpiTable, map),
                 Err(FirmwareRangeError::DisallowedMemoryType)
             );
         }
@@ -262,21 +254,11 @@ mod tests {
     fn rejects_null_zero_length_and_oversized_requests() {
         let map = [region(0x40_0000, 2048, EFI_MEMORY_TYPE_ACPI_RECLAIM)];
         assert_eq!(
-            validate_firmware_memory_range(
-                0,
-                20,
-                FirmwareRangePurpose::AcpiTable,
-                map
-            ),
+            validate_firmware_memory_range(0, 20, FirmwareRangePurpose::AcpiTable, map),
             Err(FirmwareRangeError::NullAddress)
         );
         assert_eq!(
-            validate_firmware_memory_range(
-                0x40_0000,
-                0,
-                FirmwareRangePurpose::AcpiTable,
-                map
-            ),
+            validate_firmware_memory_range(0x40_0000, 0, FirmwareRangePurpose::AcpiTable, map),
             Err(FirmwareRangeError::ZeroLength)
         );
         assert_eq!(
@@ -301,7 +283,11 @@ mod tests {
 
     #[test]
     fn rejects_physical_address_overflow() {
-        let map = [region(u64::MAX & !(UEFI_PAGE_SIZE_BYTES - 1), 1, EFI_MEMORY_TYPE_ACPI_RECLAIM)];
+        let map = [region(
+            u64::MAX & !(UEFI_PAGE_SIZE_BYTES - 1),
+            1,
+            EFI_MEMORY_TYPE_ACPI_RECLAIM,
+        )];
         assert_eq!(
             validate_firmware_memory_range(
                 u64::MAX - 7,
@@ -318,7 +304,11 @@ mod tests {
         let start = 0x50_0000;
         let adjacent = [
             region(start, 1, EFI_MEMORY_TYPE_ACPI_RECLAIM),
-            region(start + UEFI_PAGE_SIZE_BYTES, 1, EFI_MEMORY_TYPE_ACPI_RECLAIM),
+            region(
+                start + UEFI_PAGE_SIZE_BYTES,
+                1,
+                EFI_MEMORY_TYPE_ACPI_RECLAIM,
+            ),
         ];
         assert_eq!(
             validate_firmware_memory_range(
@@ -335,12 +325,7 @@ mod tests {
     fn rejects_gaps_and_unmapped_ranges() {
         let map = [region(0x60_0000, 1, EFI_MEMORY_TYPE_ACPI_RECLAIM)];
         assert_eq!(
-            validate_firmware_memory_range(
-                0x60_1000,
-                16,
-                FirmwareRangePurpose::AcpiTable,
-                map
-            ),
+            validate_firmware_memory_range(0x60_1000, 16, FirmwareRangePurpose::AcpiTable, map),
             Err(FirmwareRangeError::NotMapped)
         );
     }
@@ -352,12 +337,7 @@ mod tests {
             region(0x70_0000, 1, EFI_MEMORY_TYPE_ACPI_RECLAIM),
         ];
         assert_eq!(
-            validate_firmware_memory_range(
-                0x70_0100,
-                32,
-                FirmwareRangePurpose::AcpiTable,
-                map
-            ),
+            validate_firmware_memory_range(0x70_0100, 32, FirmwareRangePurpose::AcpiTable, map),
             Err(FirmwareRangeError::OverlappingDescriptors)
         );
     }
@@ -386,7 +366,11 @@ mod tests {
             Err(FirmwareRangeError::InvalidDescriptor)
         );
 
-        let overflow = [region(0xffff_ffff_ffff_f000, 2, EFI_MEMORY_TYPE_ACPI_RECLAIM)];
+        let overflow = [region(
+            0xffff_ffff_ffff_f000,
+            2,
+            EFI_MEMORY_TYPE_ACPI_RECLAIM,
+        )];
         assert_eq!(
             validate_firmware_memory_range(
                 0xffff_ffff_ffff_f000,
@@ -418,18 +402,17 @@ mod tests {
     fn result_reports_descriptor_coverage_not_a_dereference_capability() {
         let start = 0xa0_0000;
         let map = [region(start, 4, EFI_MEMORY_TYPE_ACPI_NON_VOLATILE)];
-        let coverage = validate_firmware_memory_range(
-            start + 0x200,
-            36,
-            FirmwareRangePurpose::AcpiTable,
-            map,
-        )
-        .unwrap();
+        let coverage =
+            validate_firmware_memory_range(start + 0x200, 36, FirmwareRangePurpose::AcpiTable, map)
+                .unwrap();
 
         assert_eq!(coverage.physical_start, start + 0x200);
         assert_eq!(coverage.length, 36);
         assert_eq!(coverage.descriptor_start, start);
-        assert_eq!(coverage.descriptor_end_exclusive, start + 4 * UEFI_PAGE_SIZE_BYTES);
+        assert_eq!(
+            coverage.descriptor_end_exclusive,
+            start + 4 * UEFI_PAGE_SIZE_BYTES
+        );
         assert_eq!(coverage.memory_type, EFI_MEMORY_TYPE_ACPI_NON_VOLATILE);
     }
 
@@ -438,7 +421,11 @@ mod tests {
         let start = 0xb0_0000;
         let map = [
             region(start, 1, EFI_MEMORY_TYPE_ACPI_RECLAIM),
-            region(start + UEFI_PAGE_SIZE_BYTES, 1, EFI_MEMORY_TYPE_ACPI_RECLAIM),
+            region(
+                start + UEFI_PAGE_SIZE_BYTES,
+                1,
+                EFI_MEMORY_TYPE_ACPI_RECLAIM,
+            ),
         ];
         assert_eq!(
             validate_firmware_memory_range(
