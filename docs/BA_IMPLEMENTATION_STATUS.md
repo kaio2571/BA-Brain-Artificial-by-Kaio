@@ -5,9 +5,9 @@ SPDX-License-Identifier: GPL-3.0-only
 
 **Fonte única do estado atual do repositório.** Outros documentos podem definir contratos técnicos ou registrar evidências históricas, mas não devem publicar uma baseline concorrente.
 
-**Snapshot funcional de referência:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` (última baseline com alterações executáveis integradas, PR #31, 2026-12-03).  
+**Baseline funcional histórica auditada antes da PR #32:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`. A PR #39 acrescentou o incremento funcional de continuidade documentado abaixo; seu merge commit é `ae3be53cf94fdc208b3db313ee5b62c91e5b0bd6`.  
 **Snapshot de verificação Stage 0:** `161309009e5f8eadf59c457859d83933ec80b75a` (merge da PR #32, 2026-12-03). A atualização alterou documentação, workflows e a ferramenta de status, sem alterar crates Rust ou manifestos Cargo.  
-**Última integração funcional consolidada:** PR #36, merge commit `404096ed483aa7e074d4507241b1c5162622e2dc`. **Sincronização documental posterior:** PR #37, merge commit `2959bc0bbb08f5c3c934ec7beafd9cf0c7065614`. **HEAD corrente de `main`:** dinâmico; obter no checkout com `git rev-parse HEAD` ou `python3 scripts/generate_ba_status_header.py`. A baseline funcional auditada continua sendo `b9842715`; o SHA do último merge funcional e o HEAD documental podem ser diferentes. O merge da PR #36 foi autorizado como exceção com Gate 2 `INCONCLUSIVE`; a Etapa 1 permanece bloqueada.  
+**Último incremento funcional de continuidade:** PR #39, merge commit `ae3be53cf94fdc208b3db313ee5b62c91e5b0bd6`. **Integrações documentais anteriores:** PR #37 (`2959bc0`) e PR #38 (`57cf047`). **HEAD corrente de `main`:** dinâmico; obter no checkout com `git rev-parse HEAD` ou `python3 scripts/generate_ba_status_header.py`. A baseline histórica `b9842715` permanece a referência da auditoria Stage 0; não representa todos os incrementos posteriores. O Gate 2 permanece `INCONCLUSIVE`; a Etapa 1 continua bloqueada.  
 **Cabeçalho dinâmico:** executar `python3 scripts/generate_ba_status_header.py` no checkout para produzir branch, HEAD, estado do worktree e contagens lexicais de atributos de teste Rust em código, excluindo comentários e strings.  
 **Matriz promessa↔código:** [BA_PROMISE_VS_CODE.md](BA_PROMISE_VS_CODE.md).  
 **Alegações vinculadas a SHA:** [BA_CLAIMS_LEDGER.md](BA_CLAIMS_LEDGER.md).  
@@ -30,7 +30,7 @@ SPDX-License-Identifier: GPL-3.0-only
 - Branch de referência: `main`.
 - Baseline funcional auditada: `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`.
 - Snapshot de documentação/workflows verificado: `161309009e5f8eadf59c457859d83933ec80b75a`.
-- Último merge funcional (#36): `404096ed483aa7e074d4507241b1c5162622e2dc`; CI pós-merge 5/5 `success`. Sincronização documental (#37): `2959bc0bbb08f5c3c934ec7beafd9cf0c7065614`; CI pós-merge 5/5 `success`. O HEAD atual é dinâmico e não é fixado neste inventário.
+- Último incremento funcional (#39): `ae3be53cf94fdc208b3db313ee5b62c91e5b0bd6`; CI pós-merge 3/3 nos workflows acionados (K.BA, Bridge, License). PR #36: CI pós-merge 5/5; PR #37: 5/5; PR #38: 5/5 pré-merge. O HEAD atual é dinâmico e não é fixado neste inventário.
 - Árvore da baseline funcional: 150 arquivos; 66 arquivos Rust; 9 arquivos Python; 6 scripts shell; 51 documentos em `docs/`.
 - `AGENTS.md`: não encontrado na árvore da baseline; os contratos IA Roadmap foram aplicados externamente e estão registrados nesta reconciliação.
 - Cargo: três crates independentes com manifestos locais; ainda não há workspace raiz nem `Cargo.lock`.
@@ -51,13 +51,13 @@ SPDX-License-Identifier: GPL-3.0-only
 - K.BA fornece runtime Rust, planejamento, guardian/policy, Execution Ledger, Decision Journal, admission governada e histórico de lifecycle de leases.
 - O grant durável precede a invocação do executor. Falha ao gravar grant precisa manter zero chamadas ao executor.
 - A reconciliação de Archive/Journal é read-only. Leases sem transição terminal após restart são interrompidos; não há reidratação de handles nem replay.
-- O Python `kba_bridge` oferece cliente local e memória operacional. Não é uma aplicação desktop, RAG ou adapter Ollama.
+- O Python `kba_bridge` oferece cliente local, memória operacional e consulta read-only do relatório de leases interrompidas. Não é uma aplicação desktop, RAG ou adapter Ollama.
 - Testes representativos: `governed_runtime_fails_closed_when_durable_lease_grant_cannot_be_recorded`; `unfinished_lease_is_marked_interrupted_and_never_reactivated_after_restart`; `reports_journal_commit_without_snapshot`; `test_client_ledger_queries_and_explicit_path_configuration`.
 
 ### Persistência desenvolvimental
 
 - P1 Archive, P2 Bridge tipado e P3 restore read-only foram integrados pelas PRs #16, #17 e #18.
-- O restore atual valida referências, identidade, schema, sequência, digest e proveniência; reconstrói somente os domínios efetivamente serializados.
+- O restore atual valida referências, identidade, schema, sequência, digest e proveniência; reconstrói somente os domínios efetivamente serializados. A PR #39 adiciona referência opcional à EnvironmentalSeries v1 em manifesto do organismo v2; manifestos v1 continuam restauráveis e a série é retornada detached/read-only.
 - O restore continua detached/read-only. Não ativa estado, não promove candidato, não cria hereditariedade nem realiza rewiring.
 - NeuralDNA, NeuralStem e BACKBONE permanecem referências independentes com maturidade `SpecificationOnly`; genoma executável e hereditariedade funcional não foram demonstrados.
 - Teste representativo: `restore_round_trip_rebuilds_validated_domains_without_mutating_active_candidate`.
@@ -67,7 +67,7 @@ SPDX-License-Identifier: GPL-3.0-only
 | PR | Entrega | Estado no SHA auditado | Limite explícito |
 |---|---|---|---|
 | #25 | Crash injection Archive/Journal | Integrada; teste de aborto de subprocesso antes do COMMIT | Não é power-loss, falha física de disco ou cobertura de todos os pontos de crash |
-| #26 | Checkpoint e persistência EnvironmentalSeries | Integrada; restore e idempotência testados | Snapshot ambiental não está anexado ao manifesto P2/P3 |
+| #26 | Checkpoint e persistência EnvironmentalSeries | Integrada; restore e idempotência testados | Vinculação ao manifesto e restore detached foram acrescentados depois pela PR #39; não há integração com controlador |
 | #27 | Lease admission durável | Integrada; grant persistido antes do executor; falha fechada testada | Handles/reservas permanecem process-local; falha ao registrar release pós-efeito exige reconciliação |
 | #28 | DevelopmentProgram v0.1 | Integrada; DAG, pior região, revisão explícita e rollback testados | Não implementa genoma, hereditariedade, diferenciação ou promoção automática |
 | #29 | Probe sequencial EnvironmentalSeries no Zyphon | Código e runner integrados | Código presente não significa probe físico executado |
@@ -85,6 +85,15 @@ SPDX-License-Identifier: GPL-3.0-only
 - **PR #36 — consolidação documental e hardening:** merged em `main` em 2026-12-06; HEAD da PR `7620fdc75ee8be44dc1d0622eae47175dddd4330`, merge commit `404096ed483aa7e074d4507241b1c5162622e2dc`. O merge incorporou 14 caminhos sem sobreposição entre os conjuntos originais. A integração foi autorizada pelo mantenedor mesmo com Gate 2 `INCONCLUSIVE`; essa exceção operacional não é uma aprovação independente, não muda o veredicto do Gate 2 e não libera a Etapa 1. A CI pré-merge passou 5/5 no HEAD exato da PR. Os resultados pós-merge estão registrados no Claims Ledger.
 - A triagem de branches confirmou que a existência de refs divergentes não significa código pendente. Os arquivos centrais das branches `feat/ba-45-persistent-lease-admission` (`kba/src/runtime.rs`, `kba/tests/governed_middleware.rs`), `feat/ba-45-crash-injection-archive-journal` (`kba/src/execution_ledger.rs`), `feat/ba-45-development-program-v0.1` (`ba_core/src/development_program.rs`), `feat/ba-45-environmental-series-persistence` (`ba-kba-bridge/src/environmental_archive.rs`, `ba_core/src/environmental_series.rs`), `feat/ba-45-environmental-series-zyphon` (`ba-kba-bridge/examples/environmental_series_capture_probe.rs`) e `fix/continuity-35-banner-printf` (`scripts/ba_continuity_35_validation.sh`) têm blobs idênticos aos da `main`. `phase/execution-ledger-v0.1`, `phase/gate-c-runner-v0.1`, `integration/ba-kba-resource-bridge-v0.1`, `integration/kba-runtime-foundation-v0.5` e `feat/kba-execution-ledger-host-api-v0.2` estão totalmente atrás da `main`. Não reimportar commits desses branches sem diff semântico novo.
 
+### Incremento de continuidade — PR #39
+
+A PR #39 foi merged em `ae3be53cf94fdc208b3db313ee5b62c91e5b0bd6` (HEAD da PR `6203cca387dfb950c91956f4e475f281f6b1cfca`).
+
+- **Lease restart reconciliation:** `LeaseLifecycleJournal::reconcile_after_restart` grava `LeaseInterrupted` no Decision Journal para cada lease sem transição terminal. Se o processo cair durante a reconciliação, a próxima inicialização retoma apenas os registros ainda ativos. O RuntimeHost executa a operação ao abrir o Ledger e expõe o relatório via `health` e `ledger_startup_lease_recovery`; o cliente Python tem método read-only correspondente.
+- **Organism manifest v2:** `persist_organism_state_with_environment` associa uma referência exata a um snapshot EnvironmentalSeries v1 do mesmo organismo, depois de validar/restaurar o snapshot antes da escrita. Apenas o manifesto sobe para schema v2; identidade, memória, Connectome e fenótipos continuam schema v1. Restore v1 permanece compatível; restore v2 revalida envelope, identidade, referência/digest e retorna a série desacoplada.
+- **Segurança preservada:** nenhuma reserva ou handle de lease é reconstituído; nenhuma execução é repetida; restore não ativa o estado, promove fenótipo, altera hereditariedade, controla hardware ou aciona o ciclo adaptativo.
+- **Limites:** `environment_state`, `body_topology`, `metabolic_state` e `temporal_evidence` permanecem null/ausentes quando não há DTOs próprios. A série persistida não alimenta controlador; adapter Ollama e ciclo e2e continuam ausentes.
+
 ## CI — Stage 0 no snapshot `161309009e5f8eadf59c457859d83933ec80b75a`
 
 Os cinco workflows abaixo concluíram `completed / success` no mesmo commit exato:
@@ -97,7 +106,7 @@ Os cinco workflows abaixo concluíram `completed / success` no mesmo commit exat
 
 **Gate 1 / CI Stage 0:** PASS no SHA `161309009e5f8eadf59c457859d83933ec80b75a`.
 
-**Gate 2 / auditoria documental independente:** houve um `FAIL` histórico no commit `da386e3280e7764750df4f344e334535e7260a34` (1 major e 2 minor). O commit `161309009e5f8eadf59c457859d83933ec80b75a` contém as correções de baseline, README↔matriz, links e contador lexical. Não há revisão independente registrada para o snapshot corrigido `1613090`, para `f9cd1281a9f4e5c17f9e39b64b7d1015b9172cb7` ou para o merge commit atual `404096ed483aa7e074d4507241b1c5162622e2dc`. O merge da PR #36 ocorreu por exceção expressamente autorizada pelo mantenedor e não substitui o parecer independente. Portanto, o Gate 2 da `main` atual permanece **INCONCLUSIVE**, não PASS; a Etapa 1 continua bloqueada.
+**Gate 2 / auditoria documental independente:** houve um `FAIL` histórico no commit `da386e3280e7764750df4f344e334535e7260a34` (1 major e 2 minor). O commit `161309009e5f8eadf59c457859d83933ec80b75a` contém as correções documentais. Não há revisão independente registrada para o snapshot corrigido `1613090`, para `f9cd1281a9f4e5c17f9e39b64b7d1015b9172cb7`, para o merge funcional #36 `404096ed` nem para o merge #39 `ae3be53cf94fdc208b3db313ee5b62c91e5b0bd6`. Os merges excepcionais anteriores não substituem parecer independente. Portanto, o Gate 2 permanece **INCONCLUSIVE**, não PASS; a Etapa 1 continua bloqueada.
 
 **Gate 3 — overhead e RSS:** NOT RUN.  
 **Gate 4 — validação física no Zyphon:** NOT RUN para a captura sequencial EnvironmentalSeries no snapshot `1613090` e no HEAD documental atual `f9cd128`. A CI não coleta sensores nem executa o probe físico.
@@ -147,11 +156,11 @@ A PR #37 atualizou README, estado de implementação, Claims Ledger e Roadmap ap
 ## Lacunas para o objetivo end-to-end advisory
 
 1. Workspace Cargo e `Cargo.lock` versionado.
-2. Schema v2 com DTOs explícitos para anexar EnvironmentalSeries; schema v1 deve continuar restaurando.
-3. Reconciliação de restart entre LeaseLifecycleJournal e Execution Ledger, marcando intents órfãs sem replay ou reidratação.
+2. DTOs próprios para os campos ambientais ainda ausentes (topologia corporal, estado ambiental consolidado, metabolismo e evidência temporal); a referência opcional v2 à EnvironmentalSeries não preenche esses campos.
+3. Fault injection para crash durante reconciliação de múltiplas leases, falha de append terminal pós-efeito e corrupção/ausência de referências na restauração v1/v2.
 4. Caminho e2e de observação → feedback Allostasis consultivo → admission → lease durável → Python client → adapter Ollama → Ledger/Journal → reconcile.
 5. Timeout, deadline e cancelamento cooperativo do adapter Ollama.
-6. Fault injection nas fronteiras novas: falha de grant, crash entre escritas, mistura schema v1/v2, hash chain corrompida, replay de sequência, timeout e cancelamento.
+6. Correlação integral entre intents do Execution Ledger e lifecycle de leases após falhas de efeito externo; manter fail-closed e sem replay automático.
 7. Relatório de overhead governado vs não governado e deriva de RSS.
 8. Validação física pelo operador no Zyphon com log completo no SHA fixado.
 
@@ -169,7 +178,7 @@ A PR #37 atualizou README, estado de implementação, Claims Ledger e Roadmap ap
 |---|---|---|
 | 0 — Truth baseline | Matriz, claims ledger, fonte única, arquivos históricos arquivados e cabeçalho Git-gerado | CI verde no SHA exato; auditoria documental sem defeitos acima de minor |
 | 1 — Build reproduzível | Workspace, lockfile, cargo-deny e refatorações puras | Rust 1.75/stable, Python 3.11, testes e licença verdes; contagens não diminuem |
-| 2 — Continuidade | Schema v2 e reconciliação de leases/intents | v1 continua restaurando; fault injection passa; sem replay |
+| 2 — Continuidade | Referência Ambiental v2 no manifesto, restore v1/v2 e interrupção durável de leases | CI e testes v1/v2/restart passam; fault injection de falha durante reconciliação e efeito externo segue pendente; sem replay |
 | 3 — Slice end-to-end | Loop advisory/shadow com fake executor e adapter Ollama de probe | CI e fault injection passam; overhead/RSS medidos |
 | 4 — Zyphon | Probe humano com comandos e sinais esperados | NOT RUN até o operador fornecer logs do SHA exato |
 
