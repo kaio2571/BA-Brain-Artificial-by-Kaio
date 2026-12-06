@@ -49,6 +49,11 @@ class EnvironmentalSeriesRunnerTests(unittest.TestCase):
             "#!/usr/bin/env bash\n"
             'if [[ "${1:-}" == "-C" && "${3:-}" == "fetch" ]]; then\n'
             '    printf "FETCH_URL=%s\n" "${5:-missing}" >&2\n'
+            '    if [[ -n "${BA_TEST_FETCH_SHA:-}" ]]; then\n'
+            '        "$BA_TEST_REAL_GIT" -C "$2" update-ref refs/remotes/origin/main "$BA_TEST_FETCH_SHA" || exit $?\n'
+            '        echo "TEST_FETCH_STUBBED" >&2\n'
+            '        exit 0\n'
+            '    fi\n'
             '    echo "TEST_FETCH_BLOCKED" >&2\n'
             "    exit 99\n"
             "fi\n"
@@ -70,10 +75,12 @@ class EnvironmentalSeriesRunnerTests(unittest.TestCase):
             text=True,
         )
 
-    def run_runner(self, arguments=()):
+    def run_runner(self, arguments=(), extra_environment=None):
         environment = os.environ.copy()
         environment["HOME"] = str(self.home)
         environment["BA_TEST_REAL_GIT"] = self.real_git
+        if extra_environment:
+            environment.update(extra_environment)
         environment["PATH"] = (
             str(self.bin_directory) + os.pathsep + environment.get("PATH", "")
         )
@@ -114,6 +121,66 @@ class EnvironmentalSeriesRunnerTests(unittest.TestCase):
         self.assertIn("origin_identity=verified", result.stdout)
         self.assertIn("FETCH_URL=" + CANONICAL_SSH, result.stdout)
         self.assertIn("TEST_FETCH_BLOCKED", result.stdout)
+
+    def test_cargo_failure_aborts_runner_and_never_reports_pass(self):
+        self.add_origin(CANONICAL_HTTPS)
+        required_files = (
+            "ba-kba-bridge/examples/environmental_series_capture_probe.rs",
+            "scripts/ba_environmental_series_zyphon.sh",
+        )
+        for relative in required_files:
+            path = self.repository / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("// test fixture\\n", encoding="utf-8")
+        subprocess.run(
+            [self.real_git, "-C", str(self.repository), "add", *required_files],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        subprocess.run(
+            [
+                self.real_git,
+                "-C",
+                str(self.repository),
+                "-c",
+                "user.name=BA Test",
+                "-c",
+                "user.email=ba-test@example.invalid",
+                "commit",
+                "--quiet",
+                "-m",
+                "test fixture",
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        fetch_sha = subprocess.check_output(
+            [self.real_git, "-C", str(self.repository), "rev-parse", "HEAD"],
+            text=True,
+        ).strip()
+        cargo_stub = self.bin_directory / "cargo"
+        cargo_stub.write_text(
+            "#!/usr/bin/env bash\\n"
+            'echo "TEST_CARGO_FAIL" >&2\\n'
+            "exit 42\\n",
+            encoding="utf-8",
+        )
+        cargo_stub.chmod(0o755)
+
+        result = self.run_runner(
+            ("2", "250", "3000", "64"),
+            extra_environment={"BA_TEST_FETCH_SHA": fetch_sha},
+        )
+        output = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 42, output)
+        self.assertIn("TEST_FETCH_STUBBED", output)
+        self.assertIn("TEST_CARGO_FAIL", output)
+        self.assertIn("ERROR [BA-ENV-SERIES/kba-tests]", output)
+        self.assertIn("RESULT_CODE=42", output)
+        self.assertNotIn("RESULT_CODE=0", output)
+        self.assertNotIn("RESULT: PASS", output)
 
     def test_rejects_lookalike_remote_without_disclosing_url_or_fetching(self):
         self.add_origin(
