@@ -91,10 +91,14 @@ cd "$ROOT" || fail "repository" "Não foi possível acessar $ROOT."
 REMOTE_URL="$(git remote get-url "$REMOTE" 2>/dev/null)" ||
     fail "remote" "Remote '$REMOTE' não configurado."
 case "$REMOTE_URL" in
-    *kaio2571/BA-Brain-Artificial-by-Kaio*) ;;
-    *) fail "remote" "Remote inesperado: $REMOTE_URL" 2 ;;
+    "https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio"|"https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio.git"|"git@github.com:kaio2571/BA-Brain-Artificial-by-Kaio"|"git@github.com:kaio2571/BA-Brain-Artificial-by-Kaio.git"|"ssh://git@github.com/kaio2571/BA-Brain-Artificial-by-Kaio"|"ssh://git@github.com/kaio2571/BA-Brain-Artificial-by-Kaio.git")
+        printf 'repository=%s\nremote_identity=verified\n' "$ROOT"
+        ;;
+    *)
+        # Do not print remote URLs: they may contain embedded credentials.
+        fail "remote" "Remote '$REMOTE' não corresponde ao repositório canônico autorizado." 2
+        ;;
 esac
-printf 'repository=%s\nremote=%s\n' "$ROOT" "$REMOTE_URL"
 
 printf '\n=== READ-ONLY CGROUP PREFLIGHT ===\n'
 [[ -r /sys/fs/cgroup/cgroup.controllers ]] ||
@@ -110,7 +114,7 @@ printf 'current_cgroup=%s\n' "$(awk -F: '$1 == "0" && $2 == "" {print $3; exit}'
 printf 'boot_id=%s\n' "$(cat /proc/sys/kernel/random/boot_id)"
 
 printf '\n=== FETCH AND PIN MAIN ===\n'
-git fetch --no-tags "$REMOTE" "+refs/heads/$BRANCH:refs/remotes/$REMOTE/$BRANCH" ||
+git fetch --no-tags "$REMOTE_URL" "+refs/heads/$BRANCH:refs/remotes/$REMOTE/$BRANCH" ||
     fail "git-fetch" "Não foi possível buscar $REMOTE/$BRANCH." 2
 REMOTE_MAIN="$(git rev-parse "refs/remotes/$REMOTE/$BRANCH^{commit}")" ||
     fail "git-ref" "Não foi possível resolver origin/main."
