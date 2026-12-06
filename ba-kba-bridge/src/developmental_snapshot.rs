@@ -1184,12 +1184,13 @@ mod tests {
         )
         .unwrap();
 
+        let phenotypes = build_phenotypes();
         let capture = || OrganismStateCapture {
             capture_id: "capture-with-environment-v2",
             memory: &memory,
             connectome: &connectome,
             candidate: Some(&candidate),
-            phenotypes: &build_phenotypes(),
+            phenotypes: &phenotypes,
             parent_manifest_snapshot_id: None,
         };
         let receipt = persist_organism_state_with_environment(
