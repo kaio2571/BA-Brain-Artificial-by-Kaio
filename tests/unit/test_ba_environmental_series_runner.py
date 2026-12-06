@@ -1,0 +1,135 @@
+# Copyright (C) 2026 K410Sh4
+# SPDX-License-Identifier: GPL-3.0-only
+
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[2]
+RUNNER = ROOT / "scripts" / "ba_environmental_series_zyphon.sh"
+CANONICAL_HTTPS = "https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio.git"
+CANONICAL_SSH = "git@github.com:kaio2571/BA-Brain-Artificial-by-Kaio.git"
+
+
+class EnvironmentalSeriesRunnerTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.root = Path(self.temporary.name)
+        self.repository = self.root / "repository"
+        self.home = self.root / "home"
+        self.bin_directory = self.root / "bin"
+        self.repository.mkdir()
+        self.home.mkdir()
+        self.bin_directory.mkdir()
+
+        self.real_git = shutil.which("git")
+        if not self.real_git:
+            self.fail("git is required for runner contract tests")
+
+        subprocess.run(
+            [self.real_git, "init", "--quiet", str(self.repository)],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        self._install_git_fetch_blocker()
+
+    def tearDown(self):
+        self.temporary.cleanup()
+
+    def _install_git_fetch_blocker(self):
+        wrapper = self.bin_directory / "git"
+        wrapper.write_text(
+            "#!/usr/bin/env bash\n"
+            'if [[ "${1:-}" == "-C" && "${3:-}" == "fetch" ]]; then\n'
+            '    echo "TEST_FETCH_BLOCKED" >&2\n'
+            "    exit 99\n"
+            "fi\n"
+            'exec "$BA_TEST_REAL_GIT" "$@"\n',
+            encoding="utf-8",
+        )
+        wrapper.chmod(0o755)
+
+    def add_origin(self, url):
+        subprocess.run(
+            [self.real_git, "-C", str(self.repository), "remote", "add", "origin", url],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+
+    def run_runner(self, arguments=()):
+        environment = os.environ.copy()
+        environment["HOME"] = str(self.home)
+        environment["BA_TEST_REAL_GIT"] = self.real_git
+        environment["PATH"] = (
+            str(self.bin_directory) + os.pathsep + environment.get("PATH", "")
+        )
+        return subprocess.run(
+            ["bash", str(RUNNER), *arguments],
+            cwd=self.repository,
+            env=environment,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def test_accepts_canonical_https_remote_before_fetch(self):
+        self.add_origin(CANONICAL_HTTPS)
+        result = self.run_runner(("2", "250", "3000", "64"))
+        self.assertEqual(result.returncode, 99, result.stdout + result.stderr)
+        self.assertIn("origin_identity=verified", result.stdout)
+        self.assertIn("TEST_FETCH_BLOCKED", result.stdout)
+
+    def test_accepts_canonical_ssh_remote_before_fetch(self):
+        self.add_origin(CANONICAL_SSH)
+        result = self.run_runner(("2", "250", "3000", "64"))
+        self.assertEqual(result.returncode, 99, result.stdout + result.stderr)
+        self.assertIn("origin_identity=verified", result.stdout)
+        self.assertIn("TEST_FETCH_BLOCKED", result.stdout)
+
+    def test_rejects_lookalike_remote_without_disclosing_url_or_fetching(self):
+        self.add_origin(
+            "https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio.attacker.git"
+        )
+        result = self.run_runner(("2", "250", "3000", "64"))
+        output = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 2, output)
+        self.assertIn("ERROR [BA-ENV-SERIES/remote]", output)
+        self.assertNotIn("attacker", output)
+        self.assertNotIn("TEST_FETCH_BLOCKED", output)
+
+    def test_invalid_parameters_are_rejected_before_remote_fetch(self):
+        self.add_origin(CANONICAL_HTTPS)
+        cases = (
+            (("1", "250", "3000", "64"), "sample-count"),
+            (("129", "250", "3000", "64"), "sample-count"),
+            (("2", "0", "3000", "64"), "interval-ms"),
+            (("2", "60001", "3000", "64"), "interval-ms"),
+            (("2", "250", "0", "64"), "freshness-ms"),
+            (("2", "250", "300001", "64"), "freshness-ms"),
+            (("2", "250", "3000", "1"), "max-samples-per-stream"),
+            (("128", "60000", "3000", "64"), "janela total"),
+        )
+        for arguments, expected in cases:
+            with self.subTest(arguments=arguments):
+                result = self.run_runner(arguments)
+                output = result.stdout + result.stderr
+                self.assertEqual(result.returncode, 2, output)
+                self.assertIn(expected, output)
+                self.assertNotIn("TEST_FETCH_BLOCKED", output)
+
+    def test_too_many_arguments_fail_with_actionable_error(self):
+        result = self.run_runner(("2", "250", "3000", "64", "unexpected"))
+        output = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 2, output)
+        self.assertIn("ERROR [BA-ENV-SERIES/arguments]", output)
+        self.assertNotIn("TEST_FETCH_BLOCKED", output)
+
+
+if __name__ == "__main__":
+    unittest.main()
