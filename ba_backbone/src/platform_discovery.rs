@@ -161,10 +161,26 @@ pub fn decode_cpuid_snapshot(
     } else {
         0
     };
-    let leaf_1 = if basic_leaf_0.eax >= 1 { basic_leaf_1 } else { None };
-    let leaf_7 = if basic_leaf_0.eax >= 7 { structured_leaf_7_subleaf_0 } else { None };
-    let extended_1 = if max_extended_leaf >= 0x8000_0001 { extended_leaf_1 } else { None };
-    let extended_8 = if max_extended_leaf >= 0x8000_0008 { extended_leaf_8 } else { None };
+    let leaf_1 = if basic_leaf_0.eax >= 1 {
+        basic_leaf_1
+    } else {
+        None
+    };
+    let leaf_7 = if basic_leaf_0.eax >= 7 {
+        structured_leaf_7_subleaf_0
+    } else {
+        None
+    };
+    let extended_1 = if max_extended_leaf >= 0x8000_0001 {
+        extended_leaf_1
+    } else {
+        None
+    };
+    let extended_8 = if max_extended_leaf >= 0x8000_0008 {
+        extended_leaf_8
+    } else {
+        None
+    };
 
     let signature = leaf_1.map(|registers| {
         let base_family = ((registers.eax >> 8) & 0x0f) as u8;
@@ -247,18 +263,11 @@ pub fn discover_current_processor() -> X86ProcessorInventory {
     let extended_0 = cpuid_registers(__cpuid(0x8000_0000));
     let basic_1 = (basic_0.eax >= 1).then(|| cpuid_registers(__cpuid(1)));
     let basic_7 = (basic_0.eax >= 7).then(|| cpuid_registers(__cpuid(7)));
-    let extended_1 = (extended_0.eax >= 0x8000_0001)
-        .then(|| cpuid_registers(__cpuid(0x8000_0001)));
-    let extended_8 = (extended_0.eax >= 0x8000_0008)
-        .then(|| cpuid_registers(__cpuid(0x8000_0008)));
+    let extended_1 = (extended_0.eax >= 0x8000_0001).then(|| cpuid_registers(__cpuid(0x8000_0001)));
+    let extended_8 = (extended_0.eax >= 0x8000_0008).then(|| cpuid_registers(__cpuid(0x8000_0008)));
 
     decode_cpuid_snapshot(
-        basic_0,
-        basic_1,
-        basic_7,
-        extended_0,
-        extended_1,
-        extended_8,
+        basic_0, basic_1, basic_7, extended_0, extended_1, extended_8,
     )
 }
 
@@ -283,7 +292,12 @@ mod tests {
     #[test]
     fn cpuid_vendor_uses_ebx_edx_ecx_order() {
         let inventory = decode_cpuid_snapshot(
-            registers(0, u32::from_le_bytes(*b"Genu"), u32::from_le_bytes(*b"ntel"), u32::from_le_bytes(*b"ineI")),
+            registers(
+                0,
+                u32::from_le_bytes(*b"Genu"),
+                u32::from_le_bytes(*b"ntel"),
+                u32::from_le_bytes(*b"ineI"),
+            ),
             None,
             None,
             registers(0, 0, 0, 0),
@@ -342,11 +356,24 @@ mod tests {
         let leaf1 = registers(
             0,
             0,
-            (1 << 0) | (1 << 9) | (1 << 12) | (1 << 19) | (1 << 20)
-                | (1 << 25) | (1 << 26) | (1 << 27) | (1 << 28) | (1 << 31),
+            (1 << 0)
+                | (1 << 9)
+                | (1 << 12)
+                | (1 << 19)
+                | (1 << 20)
+                | (1 << 25)
+                | (1 << 26)
+                | (1 << 27)
+                | (1 << 28)
+                | (1 << 31),
             (1 << 9) | (1 << 23) | (1 << 25) | (1 << 26),
         );
-        let leaf7 = registers(0, (1 << 3) | (1 << 5) | (1 << 8) | (1 << 18) | (1 << 19), 0, 0);
+        let leaf7 = registers(
+            0,
+            (1 << 3) | (1 << 5) | (1 << 8) | (1 << 18) | (1 << 19),
+            0,
+            0,
+        );
         let extended1 = registers(0, 0, (1 << 2), (1 << 20) | (1 << 29));
         let inventory = decode_cpuid_snapshot(
             registers(7, 0, 0, 0),

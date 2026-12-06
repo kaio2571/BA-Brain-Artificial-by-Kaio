@@ -42,14 +42,22 @@ pub fn run() -> Status {
 
     // Inspect UEFI Configuration Table GUIDs only; payload pointers are never
     // dereferenced, parsed, retained, or exposed in diagnostics.
-    let firmware_tables =
-        uefi::system::with_config_table(summarize_firmware_config_tables);
-    uefi::println!("UEFI configuration-table entries: {}", firmware_tables.entry_count);
+    let firmware_tables = uefi::system::with_config_table(summarize_firmware_config_tables);
+    uefi::println!(
+        "UEFI configuration-table entries: {}",
+        firmware_tables.entry_count
+    );
     uefi::println!("  ACPI 1.x RSDP entries: {:?}", firmware_tables.acpi_1_0);
     uefi::println!("  ACPI 2.0+ RSDP entries: {:?}", firmware_tables.acpi_2_0);
-    uefi::println!("  SMBIOS legacy entries: {:?}", firmware_tables.smbios_legacy);
+    uefi::println!(
+        "  SMBIOS legacy entries: {:?}",
+        firmware_tables.smbios_legacy
+    );
     uefi::println!("  SMBIOS 3.x entries: {:?}", firmware_tables.smbios_3);
-    uefi::println!("  Unknown GUID entries: {}", firmware_tables.unknown_entry_count);
+    uefi::println!(
+        "  Unknown GUID entries: {}",
+        firmware_tables.unknown_entry_count
+    );
     uefi::println!("  Table contents: not read or validated");
 
     let memory_map = match boot::memory_map(MemoryType::LOADER_DATA) {
@@ -730,8 +738,14 @@ fn print_x86_processor_inventory(inventory: &X86ProcessorInventory) {
     uefi::println!("");
     uefi::println!("--- Current x86_64 processor (CPUID) ---");
     uefi::println!("Vendor: {}", vendor);
-    uefi::println!("Maximum basic CPUID leaf: 0x{:08x}", inventory.max_basic_leaf);
-    uefi::println!("Maximum extended CPUID leaf: 0x{:08x}", inventory.max_extended_leaf);
+    uefi::println!(
+        "Maximum basic CPUID leaf: 0x{:08x}",
+        inventory.max_basic_leaf
+    );
+    uefi::println!(
+        "Maximum extended CPUID leaf: 0x{:08x}",
+        inventory.max_extended_leaf
+    );
     if let Some(signature) = inventory.signature {
         uefi::println!(
             "Family/model/stepping: {}/{}/{}",
