@@ -3,7 +3,7 @@
 Copyright (C) 2026 K410Sh4  
 SPDX-License-Identifier: GPL-3.0-only
 
-**Snapshot-base desta matriz:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` (baseline anterior à PR #32). As classificações originais abaixo descrevem esse snapshot. **Incremento posterior confirmado:** PR #42, merge commit `3f1b129a90e81ad4c0426c22c6325e4ebe294056`, integrou o ciclo adaptativo v1. O port BACKBONE abaixo permanece candidato em branch, não parte da `main`. Uma branch não integrada não conta como capacidade da `main`.
+**Snapshot-base desta matriz:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` (baseline anterior à PR #32). As classificações originais descrevem aquele snapshot. **Incrementos posteriores:** PR #42 integrou o ciclo adaptativo v1 (`3f1b129a...`); PR #43 integrou à `main` o BACKBONE UEFI Foundation, Hosted inventory H0.1 e Platform Discovery H0.2 (merge `e55407fd2b1ef33acc8aa05285784c9a783667d3`). A Draft PR #44 contém a próxima fatia H0.3, ainda não integrada.
 
 ## Critério de classificação
 
@@ -35,7 +35,7 @@ SPDX-License-Identifier: GPL-3.0-only
 | DevelopmentProgram | **Implemented** | `ba_core/src/development_program.rs`; teste `staged_prerequisites_require_independent_approval`, `worst_region_regression_rejects_candidate_despite_high_mean` e `rollback_discards_candidate_without_changing_active_identity` | Programa de estágios e gates; não implementa genoma, hereditariedade ou promoção automática |
 | Persistência e restore desenvolvimental P1/P2/P3 | **Implemented** | `ba-kba-bridge/src/developmental_snapshot.rs`, `developmental_restore.rs`; teste `restore_round_trip_rebuilds_validated_domains_without_mutating_active_candidate` | Restore detached/read-only; não ativa estado nem preenche campos ausentes |
 | NeuralDNA / NeuralStem | **SpecificationOnly** | Referências/versionamentos persistidos pelo Bridge; `developmental_snapshot.rs::persists_identity_memory_connectome_phenotype_and_manifest_as_linked_snapshots` | Não há genoma executável, hereditariedade ou diferenciação funcional demonstrados |
-| BA BACKBONE | **Only-in-another-branch** | Arquitetura H/S/N em `docs/BA_BACKBONE_PLATFORM_ARCHITECTURE.md`; aplicação EFI em `ba_backbone/`; inventory Hosted em `ba_core/src/linux_hardware_inventory.rs` | Port seletivo na branch `integration/ba-backbone-uefi-v0.1`; sem installer, Bootstrap/kernel handoff, Boot Manager/Recovery, supervisor/hypervisor ou validação física do fork |
+| BA BACKBONE — UEFI Foundation + Hosted Discovery H0.1/H0.2 | **Implemented — partial** | PR #43 merged em `e55407fd2b1ef33acc8aa05285784c9a783667d3`; `ba_backbone/`, `ba_core/src/linux_hardware_inventory.rs`; 63 testes da crate UEFI no code/test HEAD H0.2 e CI/QEMU/OVMF PASS no HEAD final da PR | Fundamento de discovery/UEFI, não sistema inicializável completo; sem installer, Bootstrap/kernel handoff, Boot Manager/Recovery, supervisor/hypervisor ou validação física no Zyphon |
 | NeuralPlugin | **Missing** | Nenhum gerenciador de plugins ou teste de instalação/isolamento identificado na árvore auditada | Contrato/nome em documentação não é runtime |
 | NeuralInjector / `.neuralinjector` | **Missing** | Nenhum parser, empacotador, validador ou teste NIP identificado na árvore auditada | Não há pacote portátil executável integrado |
 | NeuralMap | **Missing** | Nenhum editor/runtime de grafo ou teste de UI identificado na árvore auditada | Tipos Connectome/topologia não são NeuralMap |
@@ -100,11 +100,11 @@ SPDX-License-Identifier: GPL-3.0-only
 Full run IDs, exact SHA and limits: [BA_ADAPTIVE_CYCLE_VALIDATION_RECORD_2026-12-06.md](BA_ADAPTIVE_CYCLE_VALIDATION_RECORD_2026-12-06.md).
 
 
-## BACKBONE / HCIS — port seletivo em branch (não integrado à main)
+## BACKBONE / HCIS — estado integrado e lacunas remanescentes
 
 | Capacidade | Estado | Evidência candidata | Limite |
 |---|---|---|---|
 | BA BACKBONE Platform Architecture (H/S/N) | **SpecificationOnly** | `docs/BA_BACKBONE_PLATFORM_ARCHITECTURE.md`, importado seletivamente da upstream PR #73 | Define autoridade e modos; não implementa supervisor, kernel, hypervisor ou Operating Environment Manager |
-| UEFI Foundation A/B | **Only-in-another-branch** | `ba_backbone/`, BA Setup `no_std`, Device Path, Block I/O, PMBR/GPT parser e probe GPT read-only; fork CI no HEAD `7e4b00c` com 56 testes, PE/COFF e QEMU/OVMF smoke PASS | Validado em software/VM; sem instalação, Bootstrap, kernel handoff ou Boot Manager; Zyphon físico ainda NOT RUN |
-| Linux PCI/USB Hosted inventory H0.1 | **Only-in-another-branch** | `ba_core/src/linux_hardware_inventory.rs`, probe e fixtures; 389 testes BA Core em Rust stable/1.75 passaram, incluindo 8 testes do inventário | Read-only; topologia atual não é identidade permanente; não instala drivers nem prova compatibilidade; Zyphon físico ainda NOT RUN |
+| UEFI Foundation A/B + Platform Discovery H0.2 | **Implemented — partial** | PR #43; final PR HEAD `e6b166fb29b3ec7457d3b09cadee5d9a59932e3f`; 63 testes UEFI, build PE/COFF, Clippy e QEMU/OVMF; 7/7 workflows e 14/14 check-runs PASS | Software/VM only; sem installer, Bootstrap, kernel handoff, Boot Manager/Recovery ou cold boot no Zyphon; revisão independente dispensada |
+| Linux PCI/USB Hosted inventory H0.1 | **Implemented — read-only** | PR #43; `ba_core/src/linux_hardware_inventory.rs`; 389 testes BA Core em Rust stable/1.75 no HEAD de validação registrado pela PR | Read-only; topologia atual não é identidade permanente; não instala drivers nem prova compatibilidade; validação física desta integração no Zyphon não reivindicada |
 | HCIS v0.1 | **SpecificationOnly** | `docs/BA_HARDWARE_COMPATIBILITY_AND_INITIALIZATION.md` e auditoria histórica #104 | Sem resolver/instalar drivers, package transaction, offline recovery ou rollback |
