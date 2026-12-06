@@ -758,9 +758,9 @@ fn host_owns_configured_ledger_recovers_interrupted_work_and_exposes_read_only_p
     assert_eq!(second_reconciliation.interrupted_count, 0);
     assert_eq!(
         DecisionJournal
-        .list_page(&second_ledger, 0, 100)
-        .unwrap()
-        .events
+            .list_page(&second_ledger, 0, 100)
+            .unwrap()
+            .events
             .iter()
             .filter(|event| event.payload.kind == JournalEventKind::LeaseInterrupted)
             .count(),

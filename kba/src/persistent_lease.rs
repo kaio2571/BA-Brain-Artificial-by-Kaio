@@ -627,7 +627,10 @@ mod tests {
             DurableLeaseState::InterruptedAfterRestart
         );
         assert_eq!(
-            DecisionJournal.list_page(&ledger, 0, 100).unwrap().events
+            DecisionJournal
+                .list_page(&ledger, 0, 100)
+                .unwrap()
+                .events
                 .iter()
                 .filter(|event| event.payload.kind == JournalEventKind::LeaseInterrupted)
                 .count(),
