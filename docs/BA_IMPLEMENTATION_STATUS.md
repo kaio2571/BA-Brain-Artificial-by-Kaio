@@ -30,7 +30,7 @@ SPDX-License-Identifier: GPL-3.0-only
 - Branch de referência: `main`.
 - Baseline funcional auditada: `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`.
 - Snapshot de documentação/workflows verificado: `161309009e5f8eadf59c457859d83933ec80b75a`.
-- HEAD documental atual de `main`: `f9cd1281a9f4e5c17f9e39b64b7d1015b9172cb7`; CI pós-merge 5/5 workflows `success` nesse SHA.
+- HEAD atual de `main`: merge commit `404096ed483aa7e074d4507241b1c5162622e2dc`; CI pós-merge 5/5 workflows `success` nesse SHA.
 - Árvore da baseline funcional: 150 arquivos; 66 arquivos Rust; 9 arquivos Python; 6 scripts shell; 51 documentos em `docs/`.
 - `AGENTS.md`: não encontrado na árvore da baseline; os contratos IA Roadmap foram aplicados externamente e estão registrados nesta reconciliação.
 - Cargo: três crates independentes com manifestos locais; ainda não há workspace raiz nem `Cargo.lock`.
