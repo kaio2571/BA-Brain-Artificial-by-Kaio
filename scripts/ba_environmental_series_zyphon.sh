@@ -30,9 +30,9 @@ main() {
     report_error() {
         local stage="$1"
         local message="$2"
-        printf 'ERROR [BA-ENV-SERIES/%s]: %s\\n' "$stage" "$message" >&2
-        printf 'ERROR [BA-ENV-SERIES/%s]: %s\\n' "$stage" "$message" >>"$LOG"
-        printf 'LOG=%s\\n' "$LOG" >&2
+        printf 'ERROR [BA-ENV-SERIES/%s]: %s\n' "$stage" "$message" >&2
+        printf 'ERROR [BA-ENV-SERIES/%s]: %s\n' "$stage" "$message" >>"$LOG"
+        printf 'LOG=%s\n' "$LOG" >&2
     }
 
     SAMPLES="${1:-6}"
