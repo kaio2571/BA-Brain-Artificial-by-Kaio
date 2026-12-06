@@ -15,12 +15,15 @@ use ba_core::developmental_memory::{
     DevelopmentalPillarReference, PillarMaturity,
 };
 use ba_core::integrated_adaptive_loop::AdaptivePhenotype;
+use ba_core::environmental_series::EnvironmentalSeries;
 use kba_cognitive_runtime::{DomainSnapshot, ExecutionLedger, ExecutionLedgerError};
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::fmt::{Display, Formatter};
 
 const ORGANISM_STATE_SCHEMA_VERSION: u16 = 1;
+const ORGANISM_MANIFEST_SCHEMA_WITH_ENVIRONMENT: u16 = 2;
+const ENVIRONMENTAL_SERIES_ARCHIVE_SCHEMA_VERSION: u16 = 1;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OrganismStateRestoreError {
@@ -28,6 +31,7 @@ pub enum OrganismStateRestoreError {
     MissingSnapshot(String),
     InvalidManifest(String),
     InvalidReference(String),
+    EnvironmentalSeries(String),
     UnsupportedSchema(u64),
     InvalidArtifact {
         artifact_kind: String,
@@ -60,6 +64,8 @@ pub struct RestoredOrganismState {
     pub connectome: Connectome,
     pub candidate_connectome: Option<ConnectomeCandidate>,
     pub phenotypes: Vec<AdaptivePhenotype>,
+    pub environmental_series_snapshot_id: Option<String>,
+    pub environmental_series: Option<EnvironmentalSeries>,
 }
 
 /// Reconstruct one manifest and all referenced developmental artifacts.
@@ -80,7 +86,10 @@ pub fn restore_organism_state(
         })?;
     if manifest_snapshot.domain != "organism"
         || manifest_snapshot.artifact_kind != "organism_state_manifest"
-        || manifest_snapshot.schema_version != ORGANISM_STATE_SCHEMA_VERSION
+        || !matches!(
+            manifest_snapshot.schema_version,
+            ORGANISM_STATE_SCHEMA_VERSION | ORGANISM_MANIFEST_SCHEMA_WITH_ENVIRONMENT
+        )
     {
         return Err(OrganismStateRestoreError::InvalidManifest(
             "manifest envelope is incompatible".to_owned(),
@@ -88,7 +97,7 @@ pub fn restore_organism_state(
     }
 
     let manifest = decode_payload(&manifest_snapshot, "organism_state_manifest")?;
-    require_schema(&manifest, "organism_state_manifest")?;
+    require_manifest_schema(&manifest, manifest_snapshot.schema_version)?;
     let organism_id = string(&manifest, "organism_id", "organism_state_manifest")?;
     if organism_id != manifest_snapshot.organism_id {
         return Err(OrganismStateRestoreError::InvalidManifest(
@@ -133,7 +142,7 @@ pub fn restore_organism_state(
                 "organism_state_manifest",
             )?;
             let parent_value = decode_payload(&parent, "organism_state_manifest parent")?;
-            require_schema(&parent_value, "organism_state_manifest parent")?;
+            require_manifest_schema(&parent_value, parent.schema_version)?;
             if string(
                 &parent_value,
                 "organism_id",
@@ -147,6 +156,36 @@ pub fn restore_organism_state(
             Some(parent.snapshot_id)
         }
     };
+
+    let (environmental_series_snapshot_id, environmental_series) =
+        if manifest_snapshot.schema_version == ORGANISM_MANIFEST_SCHEMA_WITH_ENVIRONMENT {
+            let reference = manifest.get("environmental_series").ok_or_else(|| {
+                OrganismStateRestoreError::InvalidManifest(
+                    "v2 manifest is missing environmental_series".to_owned(),
+                )
+            })?;
+            if reference.is_null() {
+                (None, None)
+            } else {
+                let snapshot =
+                    load_environmental_series_reference(ledger, reference, organism_id)?;
+                let series = crate::environmental_archive::restore_environmental_series(
+                    ledger,
+                    &snapshot.snapshot_id,
+                )
+                .map_err(|error| {
+                    OrganismStateRestoreError::EnvironmentalSeries(error.to_string())
+                })?;
+                (Some(snapshot.snapshot_id), Some(series))
+            }
+        } else {
+            if manifest.get("environmental_series").is_some() {
+                return Err(OrganismStateRestoreError::InvalidManifest(
+                    "v1 manifest cannot contain environmental_series".to_owned(),
+                ));
+            }
+            (None, None)
+        };
 
     let identity_snapshot = load_receipt_reference(
         ledger,
@@ -314,6 +353,8 @@ pub fn restore_organism_state(
         connectome,
         candidate_connectome,
         phenotypes,
+        environmental_series_snapshot_id,
+        environmental_series,
     })
 }
 
@@ -362,7 +403,46 @@ fn load_snapshot_reference(
     domain: &str,
     artifact_kind: &str,
 ) -> Result<DomainSnapshot, OrganismStateRestoreError> {
-    load_receipt_value(ledger, reference, organism_id, domain, artifact_kind)
+    let snapshot_id = string(reference, "snapshot_id", "snapshot reference")?;
+    let snapshot = ledger
+        .get_domain_snapshot(snapshot_id)?
+        .ok_or_else(|| OrganismStateRestoreError::MissingSnapshot(snapshot_id.to_owned()))?;
+    if snapshot.organism_id != organism_id
+        || snapshot.domain != domain
+        || snapshot.artifact_kind != artifact_kind
+        || !matches!(
+            snapshot.schema_version,
+            ORGANISM_STATE_SCHEMA_VERSION | ORGANISM_MANIFEST_SCHEMA_WITH_ENVIRONMENT
+        )
+    {
+        return Err(OrganismStateRestoreError::InvalidReference(format!(
+            "parent manifest envelope mismatch for {snapshot_id}"
+        )));
+    }
+    compare_reference(reference, &snapshot)?;
+    Ok(snapshot)
+}
+
+fn load_environmental_series_reference(
+    ledger: &ExecutionLedger,
+    reference: &Value,
+    organism_id: &str,
+) -> Result<DomainSnapshot, OrganismStateRestoreError> {
+    let snapshot_id = string(reference, "snapshot_id", "environmental_series reference")?;
+    let snapshot = ledger
+        .get_domain_snapshot(snapshot_id)?
+        .ok_or_else(|| OrganismStateRestoreError::MissingSnapshot(snapshot_id.to_owned()))?;
+    if snapshot.organism_id != organism_id
+        || snapshot.domain != "environment"
+        || snapshot.artifact_kind != "environmental_series"
+        || snapshot.schema_version != ENVIRONMENTAL_SERIES_ARCHIVE_SCHEMA_VERSION
+    {
+        return Err(OrganismStateRestoreError::InvalidReference(format!(
+            "EnvironmentalSeries envelope mismatch for {snapshot_id}"
+        )));
+    }
+    compare_reference(reference, &snapshot)?;
+    Ok(snapshot)
 }
 
 fn compare_reference(
@@ -806,6 +886,22 @@ fn maturity_name(maturity: PillarMaturity) -> &'static str {
 fn require_schema(value: &Value, artifact_kind: &str) -> Result<(), OrganismStateRestoreError> {
     let schema = number_u64(value, "schema_version", artifact_kind)?;
     if schema != u64::from(ORGANISM_STATE_SCHEMA_VERSION) {
+        return Err(OrganismStateRestoreError::UnsupportedSchema(schema));
+    }
+    Ok(())
+}
+
+fn require_manifest_schema(
+    value: &Value,
+    expected_envelope_schema: u16,
+) -> Result<(), OrganismStateRestoreError> {
+    let schema = number_u64(value, "schema_version", "organism_state_manifest")?;
+    if schema != u64::from(expected_envelope_schema)
+        || !matches!(
+            expected_envelope_schema,
+            ORGANISM_STATE_SCHEMA_VERSION | ORGANISM_MANIFEST_SCHEMA_WITH_ENVIRONMENT
+        )
+    {
         return Err(OrganismStateRestoreError::UnsupportedSchema(schema));
     }
     Ok(())

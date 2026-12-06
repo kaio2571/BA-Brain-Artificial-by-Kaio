@@ -27,6 +27,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{Display, Formatter};
 
 const SNAPSHOT_SCHEMA_VERSION: u16 = 1;
+const ORGANISM_MANIFEST_SCHEMA_WITH_ENVIRONMENT: u16 = 2;
 const MAX_CAPTURE_ID_LENGTH: usize = 100;
 const MAX_ORGANISM_CAPTURE_BYTES: usize = 32 * 1024 * 1024;
 
@@ -44,6 +45,7 @@ pub enum OrganismStateArchiveError {
     InvalidCandidate(String),
     MissingEpisodeJournalRecord(String),
     InvalidParentManifest(String),
+    InvalidEnvironmentalSeriesSnapshot(String),
     Serialization(String),
     Archive {
         artifact_kind: String,
@@ -91,6 +93,25 @@ pub struct OrganismStateArchiveReceipt {
 pub fn persist_organism_state(
     ledger: &mut ExecutionLedger,
     capture: OrganismStateCapture<'_>,
+) -> Result<OrganismStateArchiveReceipt, OrganismStateArchiveError> {
+    persist_organism_state_inner(ledger, capture, None)
+}
+
+/// Persist an organism capture linked to a previously committed EnvironmentalSeries
+/// snapshot for the same organism. Only the manifest moves to schema v2; existing
+/// developmental artefacts and environmental archive remain schema v1.
+pub fn persist_organism_state_with_environment(
+    ledger: &mut ExecutionLedger,
+    capture: OrganismStateCapture<'_>,
+    environmental_series_snapshot_id: &str,
+) -> Result<OrganismStateArchiveReceipt, OrganismStateArchiveError> {
+    persist_organism_state_inner(ledger, capture, Some(environmental_series_snapshot_id))
+}
+
+fn persist_organism_state_inner(
+    ledger: &mut ExecutionLedger,
+    capture: OrganismStateCapture<'_>,
+    environmental_series_snapshot_id: Option<&str>,
 ) -> Result<OrganismStateArchiveReceipt, OrganismStateArchiveError> {
     if !valid_capture_id(capture.capture_id) {
         return Err(OrganismStateArchiveError::InvalidCaptureId);
@@ -156,6 +177,41 @@ pub fn persist_organism_state(
         .map_err(|error| archive_error("preflight", Vec::new(), error))?;
     validate_episode_journal_provenance(ledger, capture.memory)?;
 
+    let environmental_series_reference = match environmental_series_snapshot_id {
+        Some(snapshot_id) => {
+            let snapshot = ledger
+                .get_domain_snapshot(snapshot_id)
+                .map_err(|error| {
+                    OrganismStateArchiveError::InvalidEnvironmentalSeriesSnapshot(error.to_string())
+                })?
+                .ok_or_else(|| {
+                    OrganismStateArchiveError::InvalidEnvironmentalSeriesSnapshot(
+                        "snapshot does not exist".to_owned(),
+                    )
+                })?;
+            if snapshot.organism_id != identity.identity_id
+                || snapshot.domain != "environment"
+                || snapshot.artifact_kind != "environmental_series"
+                || snapshot.schema_version != SNAPSHOT_SCHEMA_VERSION
+            {
+                return Err(OrganismStateArchiveError::InvalidEnvironmentalSeriesSnapshot(
+                    "snapshot envelope does not match this organism's EnvironmentalSeries v1".to_owned(),
+                ));
+            }
+            crate::environmental_archive::restore_environmental_series(ledger, snapshot_id)
+                .map_err(|error| {
+                    OrganismStateArchiveError::InvalidEnvironmentalSeriesSnapshot(error.to_string())
+                })?;
+            Some(snapshot_reference(&snapshot))
+        }
+        None => None,
+    };
+    let manifest_schema_version = if environmental_series_reference.is_some() {
+        ORGANISM_MANIFEST_SCHEMA_WITH_ENVIRONMENT
+    } else {
+        SNAPSHOT_SCHEMA_VERSION
+    };
+
     let parent_manifest = match capture.parent_manifest_snapshot_id {
         Some(parent_id) => {
             let parent = ledger
@@ -171,7 +227,7 @@ pub fn persist_organism_state(
             if parent.organism_id != identity.identity_id
                 || parent.domain != "organism"
                 || parent.artifact_kind != "organism_state_manifest"
-                || parent.schema_version != SNAPSHOT_SCHEMA_VERSION
+                || !matches!(parent.schema_version, SNAPSHOT_SCHEMA_VERSION | ORGANISM_MANIFEST_SCHEMA_WITH_ENVIRONMENT)
             {
                 return Err(OrganismStateArchiveError::InvalidParentManifest(
                     "parent is not a compatible manifest for this organism".to_owned(),
@@ -180,7 +236,7 @@ pub fn persist_organism_state(
             let parent_value: Value = serde_json::from_slice(&parent.payload).map_err(|error| {
                 OrganismStateArchiveError::InvalidParentManifest(error.to_string())
             })?;
-            if parent_value["schema_version"].as_u64() != Some(u64::from(SNAPSHOT_SCHEMA_VERSION))
+            if parent_value["schema_version"].as_u64() != Some(u64::from(parent.schema_version))
                 || parent_value["organism_id"].as_str() != Some(identity.identity_id.as_str())
             {
                 return Err(OrganismStateArchiveError::InvalidParentManifest(
@@ -245,6 +301,7 @@ pub fn persist_organism_state(
     let identity_receipt = store_artifact(
         ledger,
         ArtifactWrite {
+            schema_version: SNAPSHOT_SCHEMA_VERSION,
             organism_id: identity.identity_id.as_str(),
             capture_id,
             suffix: "identity",
@@ -258,6 +315,7 @@ pub fn persist_organism_state(
     let memory_receipt = store_artifact(
         ledger,
         ArtifactWrite {
+            schema_version: SNAPSHOT_SCHEMA_VERSION,
             organism_id: identity.identity_id.as_str(),
             capture_id,
             suffix: "memory",
@@ -271,6 +329,7 @@ pub fn persist_organism_state(
     let connectome_receipt = store_artifact(
         ledger,
         ArtifactWrite {
+            schema_version: SNAPSHOT_SCHEMA_VERSION,
             organism_id: identity.identity_id.as_str(),
             capture_id,
             suffix: "connectome",
@@ -285,6 +344,7 @@ pub fn persist_organism_state(
         Some(store_artifact(
             ledger,
             ArtifactWrite {
+                schema_version: SNAPSHOT_SCHEMA_VERSION,
                 organism_id: identity.identity_id.as_str(),
                 capture_id,
                 suffix: "candidate-connectome",
@@ -301,6 +361,7 @@ pub fn persist_organism_state(
     let phenotype_receipt = store_artifact(
         ledger,
         ArtifactWrite {
+            schema_version: SNAPSHOT_SCHEMA_VERSION,
             organism_id: identity.identity_id.as_str(),
             capture_id,
             suffix: "phenotype",
@@ -312,8 +373,8 @@ pub fn persist_organism_state(
         &mut committed,
     )?;
 
-    let manifest = json!({
-        "schema_version": SNAPSHOT_SCHEMA_VERSION,
+    let mut manifest = json!({
+        "schema_version": manifest_schema_version,
         "organism_id": identity.identity_id,
         "capture_id": capture_id,
         "parent_manifest": parent_manifest,
@@ -336,11 +397,15 @@ pub fn persist_organism_state(
         "host_resource_mutations": "none",
         "capture_scope": "developmental_connectome_phenotype"
     });
+    if let Some(reference) = environmental_series_reference {
+        manifest["environmental_series"] = json!(reference);
+    }
     let manifest_payload = serde_json::to_vec(&manifest)
         .map_err(|error| archive_error("organism_state_manifest", committed.clone(), error))?;
     let manifest_receipt = store_artifact(
         ledger,
         ArtifactWrite {
+            schema_version: manifest_schema_version,
             organism_id: identity.identity_id.as_str(),
             capture_id,
             suffix: "organism-manifest",
@@ -368,6 +433,7 @@ pub fn persist_organism_state(
 }
 
 struct ArtifactWrite<'a> {
+    schema_version: u16,
     organism_id: &'a str,
     capture_id: &'a str,
     suffix: &'a str,
@@ -393,7 +459,7 @@ fn store_artifact(
     details.insert("organism_id".to_owned(), write.organism_id.to_owned());
     details.insert(
         "schema_version".to_owned(),
-        SNAPSHOT_SCHEMA_VERSION.to_string(),
+        write.schema_version.to_string(),
     );
     let event = JournalEventInput {
         subject_id: snapshot_id.clone(),
@@ -406,7 +472,7 @@ fn store_artifact(
         organism_id: write.organism_id.to_owned(),
         domain: write.domain.to_owned(),
         artifact_kind: write.artifact_kind.to_owned(),
-        schema_version: SNAPSHOT_SCHEMA_VERSION,
+        schema_version: write.schema_version,
         source_revision: write.capture_id.to_owned(),
         parent_snapshot_id: write.parent_snapshot_id.map(str::to_owned),
         payload: write.payload,
