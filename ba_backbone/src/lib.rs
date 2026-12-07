@@ -13,8 +13,8 @@ pub mod device_identity;
 pub mod firmware_memory;
 pub mod firmware_tables;
 pub mod gpt;
-pub mod physical_memory;
 pub mod pci_discovery;
+pub mod physical_memory;
 pub mod platform_discovery;
 
 #[cfg(target_os = "uefi")]
