@@ -187,7 +187,7 @@ Esta seção atualiza o estado do fork após a auditoria pré-merge acima, prese
 
 O Hosted, Sovereign e Native continuam sendo modos com fronteiras de autoridade distintas. O Hosted está em descoberta read-only; Sovereign e Native continuam especificações, não runtimes instalados.
 
-## 9. Reconciliation H0.3/H0.4 — exact candidate HEAD (2026-12-07)
+## 9. Histórico pré-merge — candidato H0.3/H0.4 (snapshot 2026-12-07, supersedido pela seção 10)
 
 **PR:** https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/44  
 **Branch:** integration/ba-backbone-firmware-tables-h0.3  
@@ -225,3 +225,35 @@ O Hosted, Sovereign e Native continuam sendo modos com fronteiras de autoridade 
 5. Bootstrap, boot-information ABI and ExitBootServices() remain separate later milestones; installer, Boot Manager, Recovery, Sovereign supervisor and Native kernel remain unimplemented.
 
 Hosted/Sovereign/Native remain distinct modes. H0.1/H0.2 in `main` are partial Hosted/UEFI discovery. The PR #44 candidate does not install BACKBONE on a physical machine.
+
+
+## 10. Reconciliação pós-merge — PR #44 e baseline do BACKBONE
+
+**Estado Git verificado:** fork `main` no merge commit `db43b999bdbfcfe008428cc8949694cfc10d3010`; base `e55407fd2b1ef33acc8aa05285784c9a783667d3`. PR [#44](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/44) está merged. A branch antiga `integration/ba-backbone-firmware-tables-h0.3` fica preservada como proveniência histórica; não deve ser reutilizada como nova base porque é divergente e seu conteúdo já foi squash-merged.
+
+### O que passa a estar integrado
+
+- PR #43: UEFI Foundation, BA Setup, Hosted PCI/USB H0.1, Platform Discovery H0.2 e documentos de arquitetura/HCIS.
+- PR #44: `firmware_tables.rs` H0.3 (parsers puros, bounded e sem `unsafe` sobre slices fornecidos) e `firmware_memory.rs` H0.4 (validação da cobertura de intervalos das entry points no snapshot UEFI Memory Map).
+- H0.4 usa allowlists distintas para ACPI e SMBIOS, valida intervalo completo em um único descritor, recusa duplicidade/overlap, overflow, descritor inválido, fronteira e quantidade excessiva. O resultado é metadado de cobertura — não uma capacidade de mapeamento/dereferência.
+- A arquitetura H/S/N, HCIS e os limites de autoridade continuam sendo especificação de plataforma. Nenhum supervisor, hypervisor, kernel Native ou instalador foi integrado por esses incrementos.
+
+### Validação e decisão de revisão
+
+- Code/test SHA `e24a7523e6251b8d33f21e630e5593b6dd0eeb81`: 6/6 workflows de PR PASS; UEFI 94/94 testes, fmt, Clippy, build PE/COFF e QEMU/OVMF; Core, K.BA, Bridge, RAPL e License Policy PASS.
+- PR/documentation HEAD `888c1a469caa5274d41e29b132889995edc77559`: seis workflows repetidos em PASS.
+- Merge SHA `db43b999bdbfcfe008428cc8949694cfc10d3010`: seis workflows de push pós-merge PASS.
+- A revisão independente foi dispensada mediante autorização explícita do proprietário. **Não houve parecer independente** e os resultados de CI não devem ser descritos como substitutos de revisão.
+- O OVMF/QEMU continua sendo validação virtual. BACKBONE/UEFI cold boot, instalação e handoff físico no Zyphon permanecem **NOT RUN**.
+
+### Próximos gates, preservando ownership
+
+1. **H0.4.1 — mapeamento/lifecycle:** especificar quem possui a memória, em qual fase de boot, como o mapeamento é estabelecido e invalidado, como se preserva o snapshot do Memory Map e como o contrato termina no handoff. Não converter endereço físico em slice Rust no BA Setup sem prova de mapeamento, ownership e lifetime.
+2. **H0.5 — parsers de topologia ACPI:** MADT/SRAT/SLIT/MCFG sobre buffers fornecidos, com comprimentos, limites, checksums, tipos de registros, campos reservados e casos adversariais. Isso não requer nem implica leitura física; os bytes podem ser fixtures controladas.
+3. **H0.6 — reconciliação de topologia:** cruzar registros ACPI, CPUID do processador corrente, inventário e dados de firmware somente quando identidade/escopo forem compatíveis. Não extrapolar CPUID do processador atual para todos os núcleos.
+4. **Gates C–F:** installer apenas para mídia virtual descartável e alvo explicitamente autorizado; depois Bootstrap e boot-information ABI; em seguida Boot Manager/Recovery; por último ciclo end-to-end com cold boot em VM e validação física separada.
+5. **P3–P5:** decisão arquitetural comparativa sobre supervisor/isolation; ambiente Native; integração progressiva de autoridade. Não escolher hipervisor ou kernel sem ADR, matriz de testes e evidência de isolamento.
+
+### Distinção das linhas upstream
+
+As PRs upstream #63, #73, #104 e #105 já foram portadas seletivamente no fork por #43 e documentação/linhas correlatas. A PR upstream #68 continua uma linha documental original separada; seu mapa mestre não foi presumido como merge. A cadeia upstream #131/#132 (executor de memória bounded em K.BA/Linux/cgroup) tem escopo diferente de H0.4.1: ela prova alocação sob limites do host e não mapeamento/leitura de tabelas firmware via UEFI. PRs upstream abertas ou branches remotas não representam código integrado ao fork sem port, CI e merge próprios.
