@@ -595,7 +595,24 @@ mod tests {
 
     #[test]
     fn table_window_never_exceeds_the_documented_global_limit() {
-        let request = request(TEST_START + 1, MAX_ACPI_TABLE_BYTES);
+        let descriptor = [FirmwareMemoryRegion::new(
+            TEST_START,
+            (MAX_ACPI_TABLE_BYTES as u64 / UEFI_PAGE_SIZE_BYTES) + 2,
+            crate::firmware_memory::EFI_MEMORY_TYPE_ACPI_RECLAIM,
+        )];
+        let request = prepare_read_only_mapping(
+            TEST_START + 1,
+            MAX_ACPI_TABLE_BYTES,
+            FirmwareRangePurpose::AcpiTable,
+            MemoryMapRevision::new(TEST_REVISION).unwrap(),
+            descriptor,
+        )
+        .unwrap();
+
+        assert_eq!(
+            request.window_length(),
+            MAX_ACPI_TABLE_BYTES + UEFI_PAGE_SIZE_BYTES as usize - 1
+        );
         assert!(request.window_length() <= MAX_FIRMWARE_MAPPING_WINDOW_BYTES);
     }
 
