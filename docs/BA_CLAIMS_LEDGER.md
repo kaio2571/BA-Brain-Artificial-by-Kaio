@@ -5,7 +5,7 @@ SPDX-License-Identifier: GPL-3.0-only
 
 **Snapshot funcional de código:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`  
 **Snapshot Stage 0 de documentação/workflows e CI:** `161309009e5f8eadf59c457859d83933ec80b75a`  
-**Último incremento funcional do BACKBONE:** PR #45, squash merge `b0b76d1debc626bea00e65b0ca85bf81cca3b9e4`, integrando H0.5 e o mapa arquitetural mestre; PR #44 integrou H0.3/H0.4 e PR #43 integrou UEFI Foundation/H0.1/H0.2. O HEAD corrente de `main` é dinâmico e deve ser obtido do Git.
+**Último incremento funcional do BACKBONE:** PR #47, squash merge `ddd21b3d59682df1716ecd5ccf029b14b00ccb64`, integrando H0.6 PCI config discovery read-only; PR #46 integrou H0.4.1; PR #45 integrou H0.5/mapa mestre; PR #44 integrou H0.3/H0.4 e PR #43 integrou UEFI Foundation/H0.1/H0.2. O HEAD corrente de `main` é dinâmico e deve ser obtido do Git.
 **Branch:** `main`  
 **Data desta reconciliação:** 2026-12-06
 
@@ -257,6 +257,20 @@ Todos os 7 workflows de pull request terminaram em sucesso no HEAD `7e4b00cce9ff
 | H0.5 valida tabelas de topologia ACPI | `ba_backbone/src/acpi_topology.rs` | Parsers bounded MADT/SRAT/SLIT/MCFG sobre slices fornecidos; testes de registros válidos/desconhecidos, truncamento, reserved fields, overflow, ECAM windows e limites | **INTEGRATED; parser-only**; não lê tabelas vivas, não faz APIC programming, MMIO ou PCI config access |
 | Revisão independente da PR #45 | PR #45 e decisão explícita do proprietário | Nenhuma review submission ou inline thread registrada; a revisão foi dispensada pelo mantenedor | **WAIVED BY OWNER**; não apresentar como aprovação independente |
 | H0.4.1 mapping-contract | PR [#46](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio), squash merge `8178803af1c7872b020d1556a83134907e185805`; code/test SHA `2b2d370866a3c57c06135d45f658ef4c137486d7`; `physical_memory.rs` | Requests não falsificáveis e page-aligned, revisão do snapshot, provider read-only unsafe trait, lease RAII; 138/138 testes UEFI; rustfmt, Clippy default/QEMU, build PE/COFF e QEMU/OVMF; seis workflows de PR + seis pós-merge | **INTEGRATED / PASS 6+6**; não implementa mapper físico |
-| Payloads ACPI/SMBIOS lidos fisicamente, PCIe enumerado, installer/Bootstrap/Supervisor/Native | Nenhum provider ou recibo físico ligado ao merge #45 | PR #45 limita H0.5 a slices; PR #46 é somente a camada de contrato de mapping | **NOT IMPLEMENTED / NOT RUN** |
+| Payloads ACPI/SMBIOS lidos fisicamente, PCIe BAR/MMIO/driver control, installer/Bootstrap/Supervisor/Native | Nenhum provider físico, BAR sizing, driver adapter ou recibo de Zyphon cold boot | H0.5 continua slice-parser; H0.4.1 é contract-only; H0.6 é PCI config read-only por root bridge | **NOT IMPLEMENTED / NOT RUN** |
 
 **Regra de promoção:** a camada H0.4.1 está integrada após CI no SHA de código e CI pós-merge na main. O backend físico só poderá ser declarado após implementação de provider com ownership de memória, validação real do map generation e testes de lifecycle/handoff; a interface por si só não comprova mapeamento.
+
+
+## BA BACKBONE — H0.6 PCI Configuration Discovery integrado (2026-12-07)
+
+| Alegação | Referência exata | Evidência | Estado / limite |
+|---|---|---|---|
+| PR #47 integrou H0.6 | PR [#47](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/47); squash `ddd21b3d59682df1716ecd5ccf029b14b00ccb64`; code/test SHA `45b62e6f13b2beb7eb89faa4f614f011868a3974` | UEFI workflow [47743442486](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47743442486): 160/160 testes, rustfmt, Clippy default/QEMU, locked metadata, release UEFI, PE/COFF, QEMU/OVMF; License [47743442425](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47743442425) PASS | **INTEGRATED / SOFTWARE-VALIDATED**; não comprova cold boot físico |
+| Resource descriptors por root bridge | `pci_discovery.rs` e adapter UEFI `hardware_discovery.rs` | QWORD resource list parser: 32 descriptors, 8 bus windows/root; End Tag e validação de tipo/len/range/overlap | **INTEGRATED / BOUNDED**; resource types memory/I/O são ignorados para enumeração, somente Bus Number ranges são retidos |
+| PCI configuration inventory | `scan_pci_root_bridge`, `PciConfigAccess`, `RawPciRootBridgeIo` | Até 8 root bridges, 512 funções/root, 32.768 reads/root; offsets DWORD `0x00`, `0x08`, `0x0C`, `0x18`; 160 testes incluem multifunction gating, limites e fail-closed | **INTEGRATED / READ-ONLY**; sem writes, BAR, MMIO, port I/O, DMA, interrupts ou driver binding |
+| Smoke exercita H0.6 em firmware virtual | Script `scripts/ba_backbone_qemu_smoke.sh`; run [47743442486](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47743442486) | O smoke exige `BA_BACKBONE_PCI_ROOT_BRIDGE_OK`, emitido após config read bem-sucedido por root bridge | **PASS / QEMU-OVMF**; não é validação física no Zyphon |
+| Identidade/compatibilidade PCI global | PR #47 e limites registrados no diff | BDF é root/segment/snapshot scoped; não há dedupe global entre root bridges/boots nem inferência de driver safety | **PARTIAL / NOT IMPLEMENTED** |
+| BAR/MMIO/DMA/interrupts/driver binding e hardware físico | Nenhum scanner/adapter dessas operações ou recibo físico | H0.6 apenas reads de config listados; nenhuma escrita ou operação de função | **NOT IMPLEMENTED / NOT RUN** |
+
+**Regra de promoção:** H0.6 pode ser chamada de descoberta read-only parcial no UEFI/OVMF. Não promover para enumeração PCIe completa, compatibilidade de driver, controle de dispositivo ou suporte físico até novos contratos, implementação e evidência própria.
