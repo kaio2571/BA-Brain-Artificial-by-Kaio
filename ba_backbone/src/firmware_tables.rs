@@ -451,9 +451,9 @@ pub fn validate_smbios_table(
     let mut structure_count = 0_usize;
     let mut cursor = 0_usize;
     let mut maximum_structure_bytes = 0_usize;
-    let legacy_smbios_21 = entry_point.kind == SmbiosEntryPointKind::V2_32Bit
-        && entry_point.major_version == 2
-        && entry_point.minor_version == 1;
+    let legacy_smbios_pre_22 = entry_point.kind == SmbiosEntryPointKind::V2_32Bit
+        && (entry_point.major_version < 2
+            || (entry_point.major_version == 2 && entry_point.minor_version < 2));
 
     while cursor < scan_limit {
         if scan_limit - cursor < 4 {
@@ -513,7 +513,7 @@ pub fn validate_smbios_table(
         structure_count += 1;
 
         cursor = string_end;
-        if structure_type == 127 && !legacy_smbios_21 {
+        if structure_type == 127 && !legacy_smbios_pre_22 {
             if let Some(expected_count) = entry_point.structure_count {
                 if usize::from(expected_count) != structure_count {
                     return Err(FirmwareTableError::StructureCountMismatch);
@@ -537,7 +537,7 @@ pub fn validate_smbios_table(
         }
     }
 
-    if legacy_smbios_21 {
+    if legacy_smbios_pre_22 {
         let expected_count = entry_point
             .structure_count
             .ok_or(FirmwareTableError::StructureCountMismatch)?;
@@ -873,21 +873,23 @@ mod tests {
     }
 
     #[test]
-    fn smbios_2_1_uses_declared_count_and_length_without_type_127() {
+    fn smbios_2_0_and_2_1_use_declared_count_and_length_without_type_127() {
         let table = vec![0x04, 0x04, 0x00, 0x03, 0x00, 0x00];
-        let mut eps = make_smbios_v2_entry(u16::try_from(table.len()).unwrap(), 1);
-        eps[6] = 2;
-        eps[7] = 1;
-        let eps_len = eps.len();
-        set_checksum(&mut eps, 4, 0..eps_len);
-        let parsed = parse_smbios_entry_point(&eps).expect("valid SMBIOS 2.1 EPS");
-        let summary = validate_smbios_table(&table, &parsed)
-            .expect("SMBIOS 2.1 predates the type-127 end marker");
+        for minor_version in [0, 1] {
+            let mut eps = make_smbios_v2_entry(u16::try_from(table.len()).unwrap(), 1);
+            eps[6] = 2;
+            eps[7] = minor_version;
+            let eps_len = eps.len();
+            set_checksum(&mut eps, 4, 0..eps_len);
+            let parsed = parse_smbios_entry_point(&eps).expect("valid pre-2.2 SMBIOS EPS");
+            let summary = validate_smbios_table(&table, &parsed)
+                .expect("SMBIOS versions before 2.2 predate the type-127 end marker");
 
-        assert_eq!(summary.structure_count, 1);
-        assert_eq!(summary.consumed_bytes as usize, table.len());
-        assert_eq!(summary.trailing_bytes, 0);
-        assert!(!summary.end_marker_present);
+            assert_eq!(summary.structure_count, 1);
+            assert_eq!(summary.consumed_bytes as usize, table.len());
+            assert_eq!(summary.trailing_bytes, 0);
+            assert!(!summary.end_marker_present);
+        }
     }
 
     #[test]
