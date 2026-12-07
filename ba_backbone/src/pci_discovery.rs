@@ -954,14 +954,15 @@ mod tests {
 
     #[test]
     fn rejects_bridge_ranges_with_wrong_primary_or_outside_the_root_window() {
-        let functions = [
-            bridge(0, 1, 1, 2, 3),
-            bridge(0, 2, 0, 4, 5),
-        ];
+        let functions = [bridge(0, 1, 1, 2, 3), bridge(0, 2, 0, 4, 5)];
         let mut fake = FakePciConfig::new(&functions);
-        let snapshot =
-            scan_pci_root_bridge(&mut fake, SEGMENT, windows(0, 3), PciDiscoveryPolicy::DEFAULT)
-                .unwrap();
+        let snapshot = scan_pci_root_bridge(
+            &mut fake,
+            SEGMENT,
+            windows(0, 3),
+            PciDiscoveryPolicy::DEFAULT,
+        )
+        .unwrap();
 
         assert_eq!(snapshot.invalid_bridge_range_count(), 2);
         assert_eq!(snapshot.records()[0].bridge_bus_range, None);
@@ -994,9 +995,13 @@ mod tests {
     fn root_bus_functions_have_no_parent_bridge() {
         let functions = [endpoint(0, 1, 0, 0x1002, 0x731F)];
         let mut fake = FakePciConfig::new(&functions);
-        let snapshot =
-            scan_pci_root_bridge(&mut fake, SEGMENT, windows(0, 0), PciDiscoveryPolicy::DEFAULT)
-                .unwrap();
+        let snapshot = scan_pci_root_bridge(
+            &mut fake,
+            SEGMENT,
+            windows(0, 0),
+            PciDiscoveryPolicy::DEFAULT,
+        )
+        .unwrap();
 
         assert_eq!(
             snapshot.parent_of(PciBdf::new(0, 0, 1, 0)),
