@@ -231,7 +231,7 @@ Detailed workflow/run provenance and limits: [BA_ADAPTIVE_CYCLE_VALIDATION_RECOR
 
 ## BA BACKBONE — H0.1–H0.6 + H0.4.1 integrados (2026-12-07)
 
-**HEAD de `main` verificado:** `ddd21b3d59682df1716ecd5ccf029b14b00ccb64` — PR [#47](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/47), squash merge. A PR #47 integrou a primeira camada H0.6 de descoberta PCI/PCIe read-only por root bridge UEFI. Code/test SHA `45b62e6f13b2beb7eb89faa4f614f011868a3974`; 160/160 testes, Clippy default/QEMU, PE/COFF e QEMU/OVMF passaram.
+**HEAD de `main` verificado:** `ddd21b3d59682df1716ecd5ccf029b14b00ccb64` — PR [#47](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/47), squash merge. A PR #47 integrou a primeira camada H0.6 de descoberta PCI/PCIe read-only por root bridge UEFI. Code/test SHA `45b62e6f13b2beb7eb89faa4f614f011868a3974`; 160/160 testes, rustfmt, Clippy default/QEMU, PE/COFF e QEMU/OVMF passaram. PR UEFI [47743442486](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47743442486), PR License [47743442425](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47743442425), pós-merge UEFI [47743791744](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47743791744) e License [47743791702](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47743791702) passaram.
 
 - **Gate A / UEFI Foundation:** BA Setup EFI `no_std`, build PE/COFF e smoke QEMU/OVMF. A evidência é software/VM, não cold boot físico no Zyphon.
 - **H0.1 / Hosted inventory:** inventário Linux PCI/USB read-only no BA Core.
