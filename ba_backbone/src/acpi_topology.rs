@@ -10,7 +10,6 @@
 
 use crate::firmware_tables::{
     parse_acpi_table_header, AcpiTableHeader, FirmwareTableError, ACPI_SDT_HEADER_LEN,
-    MAX_ACPI_TABLE_BYTES,
 };
 
 pub const MADT_FIXED_LEN: usize = ACPI_SDT_HEADER_LEN + 8;
@@ -697,6 +696,7 @@ pub fn parse_mcfg(bytes: &[u8]) -> Result<McfgTable<'_>, FirmwareTableError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::vec;
     use std::vec::Vec;
 
     fn make_table(signature: [u8; 4], revision: u8, body: &[u8]) -> Vec<u8> {
@@ -766,7 +766,8 @@ mod tests {
         entries.extend_from_slice(&x2apic);
         entries.extend_from_slice(&[0xfe, 2]);
 
-        let parsed = parse_madt(&madt(&entries, 0xfee0_0000)).unwrap();
+        let table = madt(&entries, 0xfee0_0000);
+        let parsed = parse_madt(&table).unwrap();
         assert_eq!(parsed.summary.local_apic_processor_count, 1);
         assert_eq!(parsed.summary.io_apic_count, 1);
         assert_eq!(parsed.summary.x2apic_processor_count, 1);
@@ -778,7 +779,8 @@ mod tests {
     fn madt_accepts_zero_legacy_apic_address_only_with_one_override() {
         let mut override_record = record(5, 12);
         override_record[4..12].copy_from_slice(&0x1_0000_0000_u64.to_le_bytes());
-        let parsed = parse_madt(&madt(&override_record, 0)).unwrap();
+        let table = madt(&override_record, 0);
+        let parsed = parse_madt(&table).unwrap();
         assert_eq!(
             parsed.summary.local_apic_address_override,
             Some(0x1_0000_0000)
@@ -865,7 +867,8 @@ mod tests {
         x2apic[12..16].copy_from_slice(&1_u32.to_le_bytes());
         entries.extend_from_slice(&x2apic);
 
-        let parsed = parse_srat(&srat(&entries)).unwrap();
+        let table = srat(&entries);
+        let parsed = parse_srat(&table).unwrap();
         assert_eq!(parsed.summary.processor_local_apic_affinity_count, 1);
         assert_eq!(parsed.summary.memory_affinity_count, 1);
         assert_eq!(parsed.summary.processor_x2apic_affinity_count, 1);
@@ -935,7 +938,8 @@ mod tests {
     #[test]
     fn srat_skips_bounded_unknown_records() {
         let entries = [0xee, 3, 0xaa];
-        let parsed = parse_srat(&srat(&entries)).unwrap();
+        let table = srat(&entries);
+        let parsed = parse_srat(&table).unwrap();
         assert_eq!(parsed.summary.unknown_subtable_count, 1);
         assert_eq!(parsed.subtables().count(), 1);
     }
@@ -954,7 +958,8 @@ mod tests {
 
     #[test]
     fn slit_preserves_asymmetric_distances_and_unreachable_values() {
-        let parsed = parse_slit(&slit(3, &[10, 20, 255, 21, 10, 30, 40, 31, 10])).unwrap();
+        let table = slit(3, &[10, 20, 255, 21, 10, 30, 40, 31, 10]);
+        let parsed = parse_slit(&table).unwrap();
         assert_eq!(parsed.locality_count, 3);
         assert_eq!(parsed.relative_distance(0, 1), Some(20));
         assert_eq!(parsed.relative_distance(1, 0), Some(21));
@@ -1017,7 +1022,8 @@ mod tests {
     fn mcfg_validates_and_exposes_allocation_metadata_without_ecam_access() {
         let mut entries = mcfg_record(0xe000_0000, 0, 0, 63);
         entries.extend_from_slice(&mcfg_record(0xe100_0000, 1, 0, 15));
-        let parsed = parse_mcfg(&mcfg(&entries)).unwrap();
+        let table = mcfg(&entries);
+        let parsed = parse_mcfg(&table).unwrap();
         assert_eq!(parsed.allocation_count, 2);
         assert_eq!(
             parsed.allocation(0),
