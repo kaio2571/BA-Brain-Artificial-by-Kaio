@@ -282,7 +282,7 @@ pub struct PciBridgeBusRange {
 impl PciBridgeBusRange {
     #[must_use]
     pub const fn span(self) -> u16 {
-        self.subordinate_bus as u16 - self.secondary_bus as u16
+        (self.subordinate_bus as u16).saturating_sub(self.secondary_bus as u16)
     }
 
     #[must_use]
@@ -367,6 +367,7 @@ pub enum PciDiscoveryError<E> {
 }
 
 /// Fixed-capacity PCI snapshot for one root bridge only.
+#[derive(Debug, PartialEq, Eq)]
 pub struct PciInventorySnapshot {
     segment: u32,
     bus_windows: PciBusWindows,
@@ -503,7 +504,8 @@ pub fn scan_pci_root_bridge<A: PciConfigAccess>(
         invalid_bridge_range_count: 0,
     };
 
-    for window in snapshot.bus_windows.as_slice() {
+    let scan_windows = snapshot.bus_windows;
+    for window in scan_windows.as_slice() {
         let mut bus = window.first_bus;
         loop {
             for device in 0_u8..32 {
@@ -621,11 +623,6 @@ mod tests {
     use super::*;
 
     const SEGMENT: u32 = 0;
-    const ROOT_WINDOW: PciBusWindow = PciBusWindow {
-        first_bus: 0,
-        last_bus: 3,
-    };
-
     #[derive(Debug, Clone, Copy)]
     struct FixtureFunction {
         address: PciBdf,
