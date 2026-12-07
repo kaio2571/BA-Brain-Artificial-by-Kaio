@@ -24,7 +24,7 @@ pub const MAX_MCFG_ALLOCATIONS: usize = 256;
 
 const MPS_INTI_FLAGS_MASK: u16 = 0x000f;
 const MCFG_BUS_WINDOW_BYTES: u128 = 1 << 20;
-const U64_ADDRESS_SPACE_END: u128 = u128::from(u64::MAX) + 1;
+const U64_ADDRESS_SPACE_END: u128 = u64::MAX as u128 + 1;
 
 fn read_u16(bytes: &[u8], offset: usize) -> Result<u16, FirmwareTableError> {
     let end = offset
@@ -569,9 +569,11 @@ pub fn parse_slit(bytes: &[u8]) -> Result<SlitTable<'_>, FirmwareTableError> {
         return Err(FirmwareTableError::InvalidLength);
     }
     let distances = &table[SLIT_FIXED_LEN..];
-    for row in 0..usize::try_from(locality_count).map_err(|_| FirmwareTableError::LengthLimitExceeded)? {
-        for column in 0..usize::try_from(locality_count).map_err(|_| FirmwareTableError::LengthLimitExceeded)? {
-            let value = distances[row * usize::try_from(locality_count).unwrap_or(0) + column];
+    let locality_count_usize =
+        usize::try_from(locality_count).map_err(|_| FirmwareTableError::LengthLimitExceeded)?;
+    for row in 0..locality_count_usize {
+        for column in 0..locality_count_usize {
+            let value = distances[row * locality_count_usize + column];
             if row == column {
                 if value != 10 {
                     return Err(FirmwareTableError::InvalidReservedField);
