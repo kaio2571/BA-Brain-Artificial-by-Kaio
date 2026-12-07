@@ -804,7 +804,8 @@ mod tests {
     fn madt_rejects_duplicate_address_overrides() {
         let mut entries = record(5, 12);
         entries[4..12].copy_from_slice(&0xfee0_0000_u64.to_le_bytes());
-        entries.extend_from_slice(&entries.clone());
+        let duplicate = entries.clone();
+        entries.extend_from_slice(&duplicate);
         assert_eq!(
             parse_madt(&madt(&entries, 0xfee0_0000)).unwrap_err(),
             FirmwareTableError::InvalidStructureLength
@@ -820,10 +821,10 @@ mod tests {
             FirmwareTableError::InvalidReservedField
         );
 
-        let mut override = record(2, 10);
-        override[8..10].copy_from_slice(&2_u16.to_le_bytes());
+        let mut interrupt_override = record(2, 10);
+        interrupt_override[8..10].copy_from_slice(&2_u16.to_le_bytes());
         assert_eq!(
-            parse_madt(&madt(&override, 0xfee0_0000)).unwrap_err(),
+            parse_madt(&madt(&interrupt_override, 0xfee0_0000)).unwrap_err(),
             FirmwareTableError::InvalidReservedField
         );
     }
