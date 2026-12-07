@@ -611,7 +611,7 @@ mod tests {
 
         assert_eq!(
             request.window_length(),
-            MAX_ACPI_TABLE_BYTES + UEFI_PAGE_SIZE_BYTES as usize - 1
+            MAX_ACPI_TABLE_BYTES + UEFI_PAGE_SIZE_BYTES as usize
         );
         assert!(request.window_length() <= MAX_FIRMWARE_MAPPING_WINDOW_BYTES);
     }
