@@ -172,6 +172,12 @@ if ! grep -Fq "BA_BACKBONE_SETUP_QEMU_SMOKE_OK" "$DEBUG_LOG"; then
   exit 1
 fi
 
+if ! grep -Fq "BA_BACKBONE_PCI_ROOT_BRIDGE_OK" "$DEBUG_LOG"; then
+  echo "BA Setup did not complete a read-only PCI configuration scan through a UEFI root bridge" >&2
+  [[ -f "$DEBUG_LOG" ]] && cat "$DEBUG_LOG" >&2
+  exit 1
+fi
+
 if ! grep -Fq "BA_BACKBONE_GPT_PARTITION_GUID_OK" "$DEBUG_LOG"; then
   echo "BA Setup did not validate a disposable GPT Disk GUID and partition GUID" >&2
   [[ -f "$DEBUG_LOG" ]] && cat "$DEBUG_LOG" >&2
