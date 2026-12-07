@@ -216,11 +216,7 @@ fn discover_pci_root_bridges() {
     let mut incomplete_roots = 0_u32;
     let mut total_functions = 0_u32;
 
-    for (ordinal, handle) in handles
-        .iter()
-        .take(MAX_PCI_ROOT_BRIDGES)
-        .enumerate()
-    {
+    for (ordinal, handle) in handles.iter().take(MAX_PCI_ROOT_BRIDGES).enumerate() {
         let params = OpenProtocolParams {
             handle: *handle,
             agent: boot::image_handle(),
@@ -289,6 +285,10 @@ fn discover_pci_root_bridges() {
 
         complete_roots = complete_roots.saturating_add(1);
         total_functions = total_functions.saturating_add(snapshot.function_count() as u32);
+        #[cfg(all(feature = "gpt-probe", feature = "qemu-smoke"))]
+        if snapshot.config_reads() > 0 {
+            write_qemu_pci_root_bridge_marker();
+        }
         print_pci_inventory(ordinal, &snapshot);
     }
 
@@ -1069,6 +1069,11 @@ fn write_qemu_debugcon_marker(marker: &[u8]) {
             );
         }
     }
+}
+
+#[cfg(all(feature = "gpt-probe", feature = "qemu-smoke"))]
+fn write_qemu_pci_root_bridge_marker() {
+    write_qemu_debugcon_marker(b"BA_BACKBONE_PCI_ROOT_BRIDGE_OK\r\n");
 }
 
 #[cfg(all(feature = "gpt-probe", feature = "qemu-smoke"))]
