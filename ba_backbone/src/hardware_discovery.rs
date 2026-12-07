@@ -143,11 +143,16 @@ impl RawPciRootBridgeIo {
                 return Err(RootBridgeConfigError::DescriptorLimitExceeded);
             }
 
-            for index in offset..descriptor_end {
+            for (index, destination) in copied
+                .iter_mut()
+                .enumerate()
+                .take(descriptor_end)
+                .skip(offset)
+            {
                 // SAFETY: The firmware contract guarantees each QWORD
                 // descriptor is readable. Its size was validated and the
                 // copy is bounded by the fixed local buffer.
-                copied[index] = unsafe { ptr::read(base.add(index)) };
+                *destination = unsafe { ptr::read(base.add(index)) };
             }
             offset = descriptor_end;
         }
