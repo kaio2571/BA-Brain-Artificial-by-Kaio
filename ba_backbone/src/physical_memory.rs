@@ -20,7 +20,7 @@ use crate::UEFI_PAGE_SIZE_BYTES;
 /// Maximum page-aligned mapping size, including the largest firmware table
 /// and its worst-case leading page offset.
 pub const MAX_FIRMWARE_MAPPING_WINDOW_BYTES: usize =
-    MAX_SMBIOS_TABLE_BYTES + UEFI_PAGE_SIZE_BYTES as usize - 1;
+    MAX_SMBIOS_TABLE_BYTES + UEFI_PAGE_SIZE_BYTES as usize;
 
 /// Identifies one immutable UEFI memory-map snapshot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -596,6 +596,29 @@ mod tests {
     #[test]
     fn table_window_never_exceeds_the_documented_global_limit() {
         let request = request(TEST_START + 1, MAX_ACPI_TABLE_BYTES);
+        assert!(request.window_length() <= MAX_FIRMWARE_MAPPING_WINDOW_BYTES);
+    }
+
+    #[test]
+    fn largest_smbios_table_at_last_page_offset_fits_the_window_limit() {
+        let descriptor = [FirmwareMemoryRegion::new(
+            TEST_START,
+            (MAX_SMBIOS_TABLE_BYTES as u64 / UEFI_PAGE_SIZE_BYTES) + 1,
+            crate::firmware_memory::EFI_MEMORY_TYPE_BOOT_SERVICES_DATA,
+        )];
+        let request = prepare_read_only_mapping(
+            TEST_START + UEFI_PAGE_SIZE_BYTES - 1,
+            MAX_SMBIOS_TABLE_BYTES,
+            FirmwareRangePurpose::SmbiosTable,
+            MemoryMapRevision::new(TEST_REVISION).unwrap(),
+            descriptor,
+        )
+        .unwrap();
+
+        assert_eq!(
+            request.window_length(),
+            MAX_SMBIOS_TABLE_BYTES + UEFI_PAGE_SIZE_BYTES as usize
+        );
         assert!(request.window_length() <= MAX_FIRMWARE_MAPPING_WINDOW_BYTES);
     }
 
