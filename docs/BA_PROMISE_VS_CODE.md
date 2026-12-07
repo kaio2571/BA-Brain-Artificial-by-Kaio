@@ -3,7 +3,7 @@
 Copyright (C) 2026 K410Sh4  
 SPDX-License-Identifier: GPL-3.0-only
 
-**Snapshot-base desta matriz:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` (baseline anterior à PR #32). As classificações originais descrevem aquele snapshot. **Incrementos posteriores:** PR #42 integrou o ciclo adaptativo v1 (`3f1b129a...`); PR #43 integrou UEFI Foundation, H0.1 e H0.2; PR #44 integrou H0.3/H0.4 no merge `db43b999bdbfcfe008428cc8949694cfc10d3010`; PR #45 integrou H0.5 e o mapa arquitetural mestre no merge `b0b76d1debc626bea00e65b0ca85bf81cca3b9e4`. O H0.4.1 mapping-contract está em Draft PR #46 e ainda não integra a main.
+**Snapshot-base desta matriz:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` (baseline anterior à PR #32). As classificações originais descrevem aquele snapshot. **Incrementos posteriores:** PR #42 integrou o ciclo adaptativo v1 (`3f1b129a...`); PR #43 integrou UEFI Foundation, H0.1 e H0.2; PR #44 integrou H0.3/H0.4 no merge `db43b999bdbfcfe008428cc8949694cfc10d3010`; PR #45 integrou H0.5 e o mapa arquitetural mestre no merge `b0b76d1debc626bea00e65b0ca85bf81cca3b9e4`. O H0.4.1 mapping-contract foi implementado e passou 138 testes UEFI + 6/6 workflows no code/test SHA `${codeSha}` da PR #46; o merge ainda está pendente neste snapshot.
 
 ## Critério de classificação
 
@@ -116,5 +116,5 @@ Full run IDs, exact SHA and limits: [BA_ADAPTIVE_CYCLE_VALIDATION_RECORD_2026-12
 | Capacidade | Classificação | Evidência | Limite |
 |---|---|---|---|
 | ACPI topology parsers H0.5 | **Implemented — merged, parser-only** | PR #45, merge `b0b76d1debc626bea00e65b0ca85bf81cca3b9e4`; 123 testes UEFI e 6/6 workflows no HEAD `0f531e4106beba1da701a5c7b9345b8228c2f689` | MADT/SRAT/SLIT/MCFG recebem slices fornecidos; não leem firmware físico nem acessam PCI config space |
-| H0.4.1 mapping lifecycle contract | **Candidate — Draft** | PR #46, `physical_memory.rs`, HEAD inicial `2f93201c417e4925d0ed819c941514f4419ac33e` | Provider interface + lease RAII; CI pendente no snapshot; sem mapper físico ou page-table implementation |
+| H0.4.1 mapping lifecycle contract | **Implemented — candidate validated; merge pending** | PR #46, `physical_memory.rs`, code/test SHA `2b2d370866a3c57c06135d45f658ef4c137486d7`; 138 UEFI tests and six PR workflows PASS | Provider interface + lease RAII; no physical mapper or page-table implementation |
 | Installer / Bootstrap / Recovery / Supervisor / Native | **Not implemented** | Gates C–F e P3–P5 documentados | Não declarar BACKBONE instalado, soberano ou nativo |
