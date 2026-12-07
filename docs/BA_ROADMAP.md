@@ -15,12 +15,12 @@ O BACKBONE é a infraestrutura basal de sustentação, autoridade e continuidade
 - **Sovereign (S):** um supervisor BACKBONE controla domínios isolados, condicionado a provas de IOMMU/DMA, interrupt isolation e ownership.
 - **Native (N):** BACKBONE inicia um ambiente operacional nativo ou selecionado, com kernel, ABI e stack de drivers compatíveis.
 
-**Estado no fork:** arquitetura H/S/N especificada; UEFI Foundation, inventário Hosted PCI/USB H0.1 e Platform Discovery H0.2 foram integrados à `main` pela PR #43 (merge `e55407fd2b1ef33acc8aa05285784c9a783667d3`). H0.2 observa apenas o processador corrente via CPUID e a presença de GUIDs ACPI/SMBIOS; não analisa payloads nem enumera topologia completa. A Draft PR #44 implementa H0.3 como parser puro/bounded ACPI/SMBIOS sobre slices fornecidos; não lê ponteiros físicos, passou 76/76 testes e o pipeline UEFI/OVMF no code/test SHA `d12b1bd`, e ainda não integra à `main` enquanto aguarda revisão independente.
+**Estado no fork:** arquitetura H/S/N especificada; UEFI Foundation, inventário Hosted PCI/USB H0.1 e Platform Discovery H0.2 foram integrados à `main` pela PR #43 (merge `e55407fd2b1ef33acc8aa05285784c9a783667d3`). H0.2 observa apenas o processador corrente via CPUID e a presença de GUIDs ACPI/SMBIOS; não analisa payloads nem enumera topologia completa. A Draft PR #44 implementa H0.3 (parsers ACPI/SMBIOS sobre slices fornecidos) e H0.4 (verificação do intervalo mínimo das entry points contra o UEFI Memory Map, sem mapear/dereferenciar payloads). O code/test HEAD `71ab1f0bebb21cbb5156a4a9d57a8923df5a7a6b` passou 94 testes da crate e os seis workflows de PR, incluindo QEMU/OVMF; ainda está fora da `main` e aguarda revisão independente.
 
 | Gate | Objetivo | Condição de saída |
 |---|---|---|
 | A — UEFI Foundation | Build EFI e lançamento BA Setup sob OVMF | artefato PE/COFF correto; CI exata e QEMU/OVMF smoke |
-| B — Platform Discovery | memória/firmware, Block I/O, Device Path/GPT read-only; CPUID do logical processor corrente; presença ACPI/SMBIOS; inventário Hosted separado; H0.3 validado em software na Draft PR #44 | H0.4: range/mapping seguro contra UEFI memory map; depois MADT/SRAT/SLIT/MCFG e topologia multi-CPU/NUMA/PCIe; CI/smoke e revisão no SHA exato |
+| B — Platform Discovery | memória/firmware, Block I/O, Device Path/GPT read-only; CPUID do logical processor corrente; H0.3 parser ACPI/SMBIOS e H0.4 UEFI prefix-range contract na Draft PR #44 | revisão independente + decisão de merge; depois mapping/lifecycle e leitura física separada, parsers MADT/SRAT/SLIT/MCFG e topologia multi-CPU/NUMA/PCIe |
 | C — Install | instalação somente em mídia descartável após seleção explícita do alvo | revalidação imediatamente antes da escrita, integridade, autorização e rollback demonstrado |
 | D — Bootstrap | loader, kernel image contract, boot-information ABI e handoff | memory map estável, política/retry limitado de `ExitBootServices()`, recuperação após falha |
 | E — Boot Manager & Recovery | entradas versionadas, last-known-good e recuperação | atualização atômica, recuperação offline e retorno testado |
@@ -28,7 +28,7 @@ O BACKBONE é a infraestrutura basal de sustentação, autoridade e continuidade
 
 O H0.1 Linux inventory é um adapter de descoberta do modo Hosted; não é telemetria, não resolve drivers e não concede autoridade de instalação. HCIS coordena evidência e compatibilidade; o SO, guest, service domain ou kernel nativo continua sendo a autoridade de execução do driver.
 
-**Dependências não satisfeitas:** aquisição/mapeamento seguro dos payloads ACPI/SMBIOS físicos (H0.4), parsers MADT/SRAT/SLIT/MCFG e enumeração multiprocessador/cache/NUMA/PCIe, Secure Boot/trust chain própria, Boot Manager, Recovery, installer e rollback, Bootstrap/kernel handoff, supervisor de plataforma, hypervisor e isolamento IOMMU/DMA. H0.3 passou CI de software/VM mas só será classificado como integrado após revisão e merge; parsers puros não validam o acesso físico.
+**Dependências não satisfeitas:** mapping/lifecycle e leitura física dos payloads ACPI/SMBIOS; parsers MADT/SRAT/SLIT/MCFG e enumeração multiprocessador/cache/NUMA/PCIe; Secure Boot/trust chain própria; Boot Manager, Recovery, installer/rollback, Bootstrap/kernel handoff, supervisor de plataforma, hypervisor e isolamento IOMMU/DMA. H0.3/H0.4 passaram CI de software/VM na Draft PR #44, mas só serão integrados após revisão independente e merge; range coverage não valida conteúdo físico.
 
 **Referências:** [BACKBONE Platform Architecture](BA_BACKBONE_PLATFORM_ARCHITECTURE.md), [UEFI Foundation](BA_BACKBONE_UEFI_FOUNDATION.md), [HCIS](BA_HARDWARE_COMPATIBILITY_AND_INITIALIZATION.md), [integration audit](BA_BACKBONE_INTEGRATION_AUDIT_2026-12-06.md).
 
