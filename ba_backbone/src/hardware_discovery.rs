@@ -8,6 +8,11 @@ use crate::device_identity::{
     MAX_DISK_CANDIDATES, MAX_PARTITION_CANDIDATES,
 };
 use crate::firmware_memory::{validate_firmware_memory_range, FirmwareMemoryRegion};
+use crate::pci_discovery::{
+    parse_pci_root_bridge_resources, scan_pci_root_bridge, PciBusWindows,
+    PciConfigAccess, PciDiscoveryPolicy, PciInventorySnapshot, PciResourceListError,
+    MAX_ROOT_RESOURCE_DESCRIPTORS,
+};
 #[cfg(target_arch = "x86_64")]
 use crate::platform_discovery::{discover_current_processor, X86ProcessorInventory};
 use crate::platform_discovery::{
@@ -21,7 +26,349 @@ use uefi::boot::{self, OpenProtocolAttributes, OpenProtocolParams, SearchType};
 use uefi::mem::memory_map::{MemoryMap, MemoryType};
 use uefi::proto::device_path::DevicePath;
 use uefi::proto::media::block::BlockIO;
+use uefi::proto::pci::PciIoAddress;
+use uefi::proto::unsafe_protocol;
+use uefi::StatusExt;
+use uefi_raw::protocol::pci::root_bridge::{
+    PciRootBridgeIoProtocol, PciRootBridgeIoProtocolWidth,
+};
+use core::ffi::c_void;
+use core::ptr;
 use uefi::{Handle, Status};
+
+
+
+const MAX_ROOT_RESOURCE_BYTES: usize =
+    MAX_ROOT_RESOURCE_DESCRIPTORS * (3 + 0x2B) + 2;
+
+/// Local typed view of EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL.
+///
+/// The upstream PciRootBridgeIo::enumerate helper currently trusts the
+/// firmware resource list's End Tag while measuring its size. This adapter
+/// copies at most MAX_ROOT_RESOURCE_DESCRIPTORS QWORD descriptors plus the
+/// End Tag, validates every descriptor length, and then uses only the PCI
+/// configuration read function.
+#[repr(transparent)]
+#[unsafe_protocol("2f707ebb-4a1a-11d4-9a38-0090273fc14d")]
+struct RawPciRootBridgeIo(PciRootBridgeIoProtocol);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RootBridgeConfigError {
+    FirmwareStatus(Status),
+    NullResourceList,
+    ResourceList(PciResourceListError),
+    DescriptorLimitExceeded,
+}
+
+impl RawPciRootBridgeIo {
+    fn segment_number(&self) -> u32 {
+        self.0.segment_number
+    }
+
+    fn read_bus_windows(&self) -> Result<PciBusWindows, RootBridgeConfigError> {
+        const QWORD_TAG: u8 = 0x8A;
+        const END_TAG: u8 = 0x79;
+        const QWORD_PAYLOAD_LENGTH: usize = 0x2B;
+        const QWORD_TOTAL_LENGTH: usize = 3 + QWORD_PAYLOAD_LENGTH;
+
+        let mut resources: *const c_void = ptr::null();
+        // SAFETY: The protocol interface is owned by the scoped GetProtocol
+        // reference. The firmware contract returns a resource-descriptor list
+        // ending in an End Tag; we do not retain its pointer after this call.
+        let status = unsafe { (self.0.configuration)(&self.0, &mut resources) };
+        status
+            .to_result()
+            .map_err(|error| RootBridgeConfigError::FirmwareStatus(error.status()))?;
+
+        if resources.is_null() {
+            return Err(RootBridgeConfigError::NullResourceList);
+        }
+
+        let base = resources.cast::<u8>();
+        let mut copied = [0_u8; MAX_ROOT_RESOURCE_BYTES];
+        let mut offset = 0_usize;
+        let mut descriptor_count = 0_usize;
+
+        loop {
+            if offset >= copied.len() {
+                return Err(RootBridgeConfigError::DescriptorLimitExceeded);
+            }
+
+            // SAFETY: EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL.Configuration returns
+            // a firmware-owned resource list terminated by End Tag. Reads are
+            // byte-aligned and capped by a fixed buffer and descriptor count.
+            let tag = unsafe { ptr::read(base.add(offset)) };
+
+            if tag == END_TAG {
+                let end = offset
+                    .checked_add(2)
+                    .ok_or(RootBridgeConfigError::DescriptorLimitExceeded)?;
+                if end > copied.len() {
+                    return Err(RootBridgeConfigError::DescriptorLimitExceeded);
+                }
+                copied[offset] = tag;
+                // SAFETY: The End Tag is a two-byte ACPI resource descriptor.
+                copied[offset + 1] = unsafe { ptr::read(base.add(offset + 1)) };
+                offset = end;
+                break;
+            }
+
+            if tag != QWORD_TAG {
+                return Err(RootBridgeConfigError::ResourceList(
+                    PciResourceListError::UnknownDescriptorTag,
+                ));
+            }
+
+            let header_end = offset
+                .checked_add(3)
+                .ok_or(RootBridgeConfigError::DescriptorLimitExceeded)?;
+            if header_end > copied.len() {
+                return Err(RootBridgeConfigError::DescriptorLimitExceeded);
+            }
+
+            // SAFETY: The first three bytes contain the descriptor tag and
+            // the little-endian payload length.
+            let low = unsafe { ptr::read(base.add(offset + 1)) };
+            let high = unsafe { ptr::read(base.add(offset + 2)) };
+            let payload_length = u16::from_le_bytes([low, high]) as usize;
+            if payload_length != QWORD_PAYLOAD_LENGTH {
+                return Err(RootBridgeConfigError::ResourceList(
+                    PciResourceListError::InvalidDescriptorLength,
+                ));
+            }
+
+            descriptor_count += 1;
+            if descriptor_count > MAX_ROOT_RESOURCE_DESCRIPTORS {
+                return Err(RootBridgeConfigError::DescriptorLimitExceeded);
+            }
+
+            let descriptor_end = offset
+                .checked_add(QWORD_TOTAL_LENGTH)
+                .ok_or(RootBridgeConfigError::DescriptorLimitExceeded)?;
+            if descriptor_end > copied.len() {
+                return Err(RootBridgeConfigError::DescriptorLimitExceeded);
+            }
+
+            for index in offset..descriptor_end {
+                // SAFETY: The firmware contract guarantees each QWORD
+                // descriptor is readable. Its size was validated and the
+                // copy is bounded by the fixed local buffer.
+                copied[index] = unsafe { ptr::read(base.add(index)) };
+            }
+            offset = descriptor_end;
+        }
+
+        parse_pci_root_bridge_resources(&copied[..offset])
+            .map_err(RootBridgeConfigError::ResourceList)
+    }
+}
+
+impl PciConfigAccess for RawPciRootBridgeIo {
+    type Error = Status;
+
+    fn read_config_u32(
+        &mut self,
+        address: crate::pci_discovery::PciBdf,
+        register_offset: u8,
+    ) -> Result<u32, Self::Error> {
+        let config_address: u64 = PciIoAddress::new(
+            address.bus,
+            address.device,
+            address.function,
+        )
+        .with_register(register_offset)
+        .into();
+        let mut value = 0_u32;
+
+        // SAFETY: The scoped firmware protocol is valid for this synchronous
+        // call. We invoke only the PCI configuration read function with an
+        // aligned DWORD offset and a live output buffer. The paired protocol
+        // write function and all memory/I/O-space functions are never called.
+        let status = unsafe {
+            (self.0.pci.read)(
+                &mut self.0,
+                PciRootBridgeIoProtocolWidth::UINT32,
+                config_address,
+                1,
+                (&mut value as *mut u32).cast::<c_void>(),
+            )
+        };
+        status
+            .to_result()
+            .map_err(|error| error.status())?;
+        Ok(value)
+    }
+}
+
+fn discover_pci_root_bridges() {
+    uefi::println!("");
+    uefi::println!("--- PCIe / PCI configuration discovery (H0.6, read-only) ---");
+
+    let handles = match boot::locate_handle_buffer(SearchType::from_proto::<RawPciRootBridgeIo>()) {
+        Ok(handles) => handles,
+        Err(error) if error.status() == Status::NOT_FOUND => {
+            uefi::println!("PCI root bridge handles: 0");
+            uefi::println!("No EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL instances were found.");
+            return;
+        }
+        Err(error) => {
+            uefi::println!("PCI root bridge enumeration failed: {:?}", error.status());
+            return;
+        }
+    };
+
+    uefi::println!("PCI root bridge handles: {}", handles.len());
+    let mut complete_roots = 0_u32;
+    let mut incomplete_roots = 0_u32;
+    let mut total_functions = 0_u32;
+
+    for (ordinal, handle) in handles.iter().enumerate() {
+        let params = OpenProtocolParams {
+            handle: *handle,
+            agent: boot::image_handle(),
+            controller: None,
+        };
+
+        // SAFETY: GetProtocol is non-exclusive. The protocol is used only for
+        // bounded configuration metadata reads and is closed at loop exit.
+        let mut opened = match unsafe {
+            boot::open_protocol::<RawPciRootBridgeIo>(
+                params,
+                OpenProtocolAttributes::GetProtocol,
+            )
+        } {
+            Ok(protocol) => protocol,
+            Err(error) => {
+                incomplete_roots = incomplete_roots.saturating_add(1);
+                uefi::println!(
+                    "Root bridge {} could not be opened: {:?}",
+                    ordinal + 1,
+                    error.status()
+                );
+                continue;
+            }
+        };
+
+        let Some(root) = opened.get_mut() else {
+            incomplete_roots = incomplete_roots.saturating_add(1);
+            uefi::println!("Root bridge {} exposed a null protocol.", ordinal + 1);
+            continue;
+        };
+
+        let segment = root.segment_number();
+        let windows = match root.read_bus_windows() {
+            Ok(windows) => windows,
+            Err(error) => {
+                incomplete_roots = incomplete_roots.saturating_add(1);
+                uefi::println!(
+                    "Root bridge {} segment {} resource list rejected: {:?}",
+                    ordinal + 1,
+                    segment,
+                    error
+                );
+                continue;
+            }
+        };
+
+        uefi::println!(
+            "Root bridge {} segment {} bus windows: {:?}",
+            ordinal + 1,
+            segment,
+            windows.as_slice()
+        );
+
+        let snapshot = match scan_pci_root_bridge(
+            root,
+            segment,
+            windows,
+            PciDiscoveryPolicy::DEFAULT,
+        ) {
+            Ok(snapshot) => snapshot,
+            Err(error) => {
+                incomplete_roots = incomplete_roots.saturating_add(1);
+                uefi::println!(
+                    "Root bridge {} segment {} inventory incomplete: {:?}",
+                    ordinal + 1,
+                    segment,
+                    error
+                );
+                continue;
+            }
+        };
+
+        complete_roots = complete_roots.saturating_add(1);
+        total_functions =
+            total_functions.saturating_add(snapshot.function_count() as u32);
+        print_pci_inventory(ordinal, &snapshot);
+    }
+
+    uefi::println!(
+        "PCI discovery result: complete_root_bridges={} incomplete_root_bridges={} functions={}",
+        complete_roots,
+        incomplete_roots,
+        total_functions
+    );
+    uefi::println!(
+        "PCI discovery is configuration-read-only; no BAR sizing, MMIO, port I/O, DMA, interrupt setup, or configuration writes were performed."
+    );
+}
+
+fn print_pci_inventory(root_ordinal: usize, snapshot: &PciInventorySnapshot) {
+    uefi::println!(
+        "Root bridge {} segment {}: functions={} bridges={} config_reads={} invalid_vendor={} invalid_bridge_ranges={}",
+        root_ordinal + 1,
+        snapshot.segment(),
+        snapshot.function_count(),
+        snapshot.bridge_count(),
+        snapshot.config_reads(),
+        snapshot.invalid_vendor_id_count(),
+        snapshot.invalid_bridge_range_count()
+    );
+
+    const MAX_PRINTED_FUNCTIONS: usize = 24;
+    let records = snapshot.records();
+    for record in records.iter().take(MAX_PRINTED_FUNCTIONS) {
+        let parent = snapshot.parent_of(record.address);
+        if let Some(range) = record.bridge_bus_range {
+            uefi::println!(
+                "  {:08x}:{:02x}:{:02x}.{} {:04x}:{:04x} class={:02x}:{:02x}:{:02x} bridge={}..{} parent={:?}",
+                snapshot.segment(),
+                record.address.bus,
+                record.address.device,
+                record.address.function,
+                record.vendor_id,
+                record.device_id,
+                record.class_code,
+                record.subclass_code,
+                record.programming_interface,
+                range.secondary_bus,
+                range.subordinate_bus,
+                parent
+            );
+        } else {
+            uefi::println!(
+                "  {:08x}:{:02x}:{:02x}.{} {:04x}:{:04x} class={:02x}:{:02x}:{:02x} parent={:?}",
+                snapshot.segment(),
+                record.address.bus,
+                record.address.device,
+                record.address.function,
+                record.vendor_id,
+                record.device_id,
+                record.class_code,
+                record.subclass_code,
+                record.programming_interface,
+                parent
+            );
+        }
+    }
+    if records.len() > MAX_PRINTED_FUNCTIONS {
+        uefi::println!(
+            "  ... {} additional PCI functions omitted from console output; retained in bounded snapshot only",
+            records.len() - MAX_PRINTED_FUNCTIONS
+        );
+    }
+}
+
 
 pub fn run() -> Status {
     uefi::println!("--- BA Hardware Discovery (read-only) ---");
@@ -42,6 +389,11 @@ pub fn run() -> Status {
         let processor = discover_current_processor();
         print_x86_processor_inventory(&processor);
     }
+
+    // H0.6 enumerates PCI functions through each firmware root bridge.
+    // Only bounded PCI configuration DWORD reads are issued; no BAR, MMIO,
+    // port-I/O, DMA, interrupt, or configuration writes are performed.
+    discover_pci_root_bridges();
 
     // Snapshot the UEFI Configuration Table and memory map together.
     // The range validator checks addresses only; it never dereferences them.
