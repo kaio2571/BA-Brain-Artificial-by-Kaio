@@ -112,7 +112,9 @@ impl PciBusWindows {
     pub fn total_bus_count(&self) -> u16 {
         self.entries[..self.len]
             .iter()
-            .fold(0_u16, |total, window| total.saturating_add(window.bus_count()))
+            .fold(0_u16, |total, window| {
+                total.saturating_add(window.bus_count())
+            })
     }
 }
 
@@ -185,8 +187,7 @@ pub fn parse_pci_root_bridge_resources(
             return Err(PciResourceListError::TruncatedDescriptor);
         }
 
-        let payload_length =
-            u16::from_le_bytes([bytes[offset + 1], bytes[offset + 2]]) as usize;
+        let payload_length = u16::from_le_bytes([bytes[offset + 1], bytes[offset + 2]]) as usize;
         if payload_length != QWORD_PAYLOAD_LENGTH {
             return Err(PciResourceListError::InvalidDescriptorLength);
         }
@@ -210,10 +211,7 @@ pub fn parse_pci_root_bridge_resources(
             let last = read_u64_le(descriptor, 22)?;
             let length = read_u64_le(descriptor, 38)?;
 
-            if first > u64::from(u8::MAX)
-                || last > u64::from(u8::MAX)
-                || first > last
-            {
+            if first > u64::from(u8::MAX) || last > u64::from(u8::MAX) || first > last {
                 return Err(PciResourceListError::InvalidBusWindow);
             }
 
@@ -327,9 +325,7 @@ impl PciFunctionRecord {
 
     #[must_use]
     pub const fn is_pci_to_pci_bridge(self) -> bool {
-        self.class_code == 0x06
-            && self.subclass_code == 0x04
-            && self.header_type & 0x7F == 0x01
+        self.class_code == 0x06 && self.subclass_code == 0x04 && self.header_type & 0x7F == 0x01
     }
 }
 
@@ -352,11 +348,8 @@ impl PciDiscoveryPolicy {
 pub trait PciConfigAccess {
     type Error;
 
-    fn read_config_u32(
-        &mut self,
-        address: PciBdf,
-        register_offset: u8,
-    ) -> Result<u32, Self::Error>;
+    fn read_config_u32(&mut self, address: PciBdf, register_offset: u8)
+        -> Result<u32, Self::Error>;
 }
 
 /// Explicit failure causes. A partial inventory is never returned as complete.
@@ -772,7 +765,9 @@ mod tests {
 
     fn windows(first: u8, last: u8) -> PciBusWindows {
         let mut ranges = PciBusWindows::default();
-        ranges.push(PciBusWindow::new(first, last).unwrap()).unwrap();
+        ranges
+            .push(PciBusWindow::new(first, last).unwrap())
+            .unwrap();
         ranges
     }
 
@@ -783,9 +778,7 @@ mod tests {
         bytes[3] = resource_type;
         bytes[14..22].copy_from_slice(&first.to_le_bytes());
         bytes[22..30].copy_from_slice(&last.to_le_bytes());
-        bytes[38..46].copy_from_slice(
-            &last.saturating_sub(first).saturating_add(1).to_le_bytes(),
-        );
+        bytes[38..46].copy_from_slice(&last.saturating_sub(first).saturating_add(1).to_le_bytes());
         bytes
     }
 
@@ -875,10 +868,7 @@ mod tests {
 
     #[test]
     fn rejects_overlapping_bus_windows() {
-        let descriptors = [
-            qword_descriptor(2, 0, 127),
-            qword_descriptor(2, 64, 255),
-        ];
+        let descriptors = [qword_descriptor(2, 0, 127), qword_descriptor(2, 64, 255)];
         assert_eq!(
             parse_pci_root_bridge_resources(&resource_list(&descriptors)),
             Err(PciResourceListError::OverlappingBusWindows)
@@ -904,9 +894,13 @@ mod tests {
             endpoint(1, 2, 0, 0x8086, 0x1234),
         ];
         let mut fake = FakePciConfig::new(&functions);
-        let snapshot =
-            scan_pci_root_bridge(&mut fake, SEGMENT, windows(0, 1), PciDiscoveryPolicy::DEFAULT)
-                .unwrap();
+        let snapshot = scan_pci_root_bridge(
+            &mut fake,
+            SEGMENT,
+            windows(0, 1),
+            PciDiscoveryPolicy::DEFAULT,
+        )
+        .unwrap();
 
         assert_eq!(snapshot.function_count(), 2);
         assert_eq!(snapshot.records()[0].address, PciBdf::new(0, 0, 1, 0));
@@ -923,9 +917,13 @@ mod tests {
             endpoint(0, 1, 1, 0x1002, 0x731F),
         ];
         let mut fake = FakePciConfig::new(&functions);
-        let snapshot =
-            scan_pci_root_bridge(&mut fake, SEGMENT, windows(0, 0), PciDiscoveryPolicy::DEFAULT)
-                .unwrap();
+        let snapshot = scan_pci_root_bridge(
+            &mut fake,
+            SEGMENT,
+            windows(0, 0),
+            PciDiscoveryPolicy::DEFAULT,
+        )
+        .unwrap();
 
         assert_eq!(snapshot.function_count(), 2);
         assert_eq!(snapshot.records()[1].address.function, 1);
@@ -939,9 +937,13 @@ mod tests {
             endpoint(2, 3, 0, 0x8086, 0x1234),
         ];
         let mut fake = FakePciConfig::new(&functions);
-        let snapshot =
-            scan_pci_root_bridge(&mut fake, SEGMENT, windows(0, 3), PciDiscoveryPolicy::DEFAULT)
-                .unwrap();
+        let snapshot = scan_pci_root_bridge(
+            &mut fake,
+            SEGMENT,
+            windows(0, 3),
+            PciDiscoveryPolicy::DEFAULT,
+        )
+        .unwrap();
 
         assert_eq!(snapshot.bridge_count(), 2);
         assert_eq!(
@@ -962,14 +964,8 @@ mod tests {
                 .unwrap();
 
         assert_eq!(snapshot.invalid_bridge_range_count(), 2);
-        assert_eq!(
-            snapshot.records()[0].bridge_bus_range,
-            None
-        );
-        assert_eq!(
-            snapshot.records()[1].bridge_bus_range,
-            None
-        );
+        assert_eq!(snapshot.records()[0].bridge_bus_range, None);
+        assert_eq!(snapshot.records()[1].bridge_bus_range, None);
     }
 
     #[test]
@@ -980,9 +976,13 @@ mod tests {
             endpoint(1, 3, 0, 0x8086, 0x1234),
         ];
         let mut fake = FakePciConfig::new(&functions);
-        let snapshot =
-            scan_pci_root_bridge(&mut fake, SEGMENT, windows(0, 2), PciDiscoveryPolicy::DEFAULT)
-                .unwrap();
+        let snapshot = scan_pci_root_bridge(
+            &mut fake,
+            SEGMENT,
+            windows(0, 2),
+            PciDiscoveryPolicy::DEFAULT,
+        )
+        .unwrap();
 
         assert_eq!(
             snapshot.parent_of(PciBdf::new(0, 1, 3, 0)),
@@ -1008,8 +1008,12 @@ mod tests {
     fn config_read_failures_abort_instead_of_returning_a_partial_snapshot() {
         let functions = [endpoint(0, 1, 0, 0x1002, 0x731F)];
         let mut fake = FakePciConfig::new(&functions).with_failure(2);
-        let result =
-            scan_pci_root_bridge(&mut fake, SEGMENT, windows(0, 0), PciDiscoveryPolicy::DEFAULT);
+        let result = scan_pci_root_bridge(
+            &mut fake,
+            SEGMENT,
+            windows(0, 0),
+            PciDiscoveryPolicy::DEFAULT,
+        );
 
         assert!(matches!(
             result,
