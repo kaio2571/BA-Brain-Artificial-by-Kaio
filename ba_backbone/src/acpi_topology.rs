@@ -54,8 +54,7 @@ fn read_u64(bytes: &[u8], offset: usize) -> Result<u64, FirmwareTableError> {
         .get(offset..end)
         .ok_or(FirmwareTableError::Truncated)?;
     Ok(u64::from_le_bytes([
-        value[0], value[1], value[2], value[3],
-        value[4], value[5], value[6], value[7],
+        value[0], value[1], value[2], value[3], value[4], value[5], value[6], value[7],
     ]))
 }
 
@@ -73,9 +72,7 @@ fn acpi_table<'a>(
     if length < minimum_length {
         return Err(FirmwareTableError::InvalidLength);
     }
-    let table = bytes
-        .get(..length)
-        .ok_or(FirmwareTableError::Truncated)?;
+    let table = bytes.get(..length).ok_or(FirmwareTableError::Truncated)?;
     Ok((table, header))
 }
 
@@ -322,10 +319,7 @@ pub fn parse_madt(bytes: &[u8]) -> Result<MadtTable<'_>, FirmwareTableError> {
         return Err(FirmwareTableError::InvalidAddress);
     }
 
-    Ok(MadtTable {
-        subtables,
-        summary,
-    })
+    Ok(MadtTable { subtables, summary })
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -399,10 +393,7 @@ fn validate_srat_record(
             increment(&mut summary.processor_local_apic_affinity_count)?;
         }
         1 => {
-            if !all_zero(&bytes[6..8])
-                || !all_zero(&bytes[24..28])
-                || !all_zero(&bytes[32..40])
-            {
+            if !all_zero(&bytes[6..8]) || !all_zero(&bytes[24..28]) || !all_zero(&bytes[32..40]) {
                 return Err(FirmwareTableError::InvalidReservedField);
             }
             let domain = read_u32(bytes, 2)?;
@@ -509,10 +500,7 @@ pub fn parse_srat(bytes: &[u8]) -> Result<SratTable<'_>, FirmwareTableError> {
             .ok_or(FirmwareTableError::InvalidLength)?;
     }
 
-    Ok(SratTable {
-        subtables,
-        summary,
-    })
+    Ok(SratTable { subtables, summary })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -528,9 +516,7 @@ impl<'a> SlitTable<'a> {
         if from >= self.locality_count || to >= self.locality_count {
             return None;
         }
-        let index = from
-            .checked_mul(self.locality_count)?
-            .checked_add(to)?;
+        let index = from.checked_mul(self.locality_count)?.checked_add(to)?;
         self.distances.get(usize::try_from(index).ok()?).copied()
     }
 
@@ -622,9 +608,7 @@ impl<'a> McfgTable<'a> {
     }
 }
 
-fn allocation_end_exclusive(
-    allocation: McfgAllocation,
-) -> Result<u128, FirmwareTableError> {
+fn allocation_end_exclusive(allocation: McfgAllocation) -> Result<u128, FirmwareTableError> {
     let bus_count = u128::from(allocation.end_bus) + 1;
     let bytes = bus_count
         .checked_mul(MCFG_BUS_WINDOW_BYTES)
@@ -715,7 +699,9 @@ mod tests {
         table[4..8].copy_from_slice(&u32::try_from(length).unwrap().to_le_bytes());
         table[8] = revision;
         table[ACPI_SDT_HEADER_LEN..].copy_from_slice(body);
-        let sum = table.iter().fold(0_u8, |total, byte| total.wrapping_add(*byte));
+        let sum = table
+            .iter()
+            .fold(0_u8, |total, byte| total.wrapping_add(*byte));
         table[9] = 0_u8.wrapping_sub(sum);
         table
     }
@@ -883,9 +869,10 @@ mod tests {
     #[test]
     fn srat_rejects_invalid_fixed_header_reserved_fields() {
         let mut table = srat(&[]);
-        table[ACPI_SDT_HEADER_LEN..ACPI_SDT_HEADER_LEN + 4]
-            .copy_from_slice(&0_u32.to_le_bytes());
-        let sum = table.iter().fold(0_u8, |total, byte| total.wrapping_add(*byte));
+        table[ACPI_SDT_HEADER_LEN..ACPI_SDT_HEADER_LEN + 4].copy_from_slice(&0_u32.to_le_bytes());
+        let sum = table
+            .iter()
+            .fold(0_u8, |total, byte| total.wrapping_add(*byte));
         table[9] = table[9].wrapping_sub(sum);
         assert_eq!(
             parse_srat(&table).unwrap_err(),
@@ -1000,7 +987,9 @@ mod tests {
         );
         let mut table = slit(1, &[10]);
         table[8] = 2;
-        let sum = table.iter().fold(0_u8, |total, byte| total.wrapping_add(*byte));
+        let sum = table
+            .iter()
+            .fold(0_u8, |total, byte| total.wrapping_add(*byte));
         table[9] = table[9].wrapping_sub(sum);
         assert_eq!(
             parse_slit(&table).unwrap_err(),
@@ -1039,7 +1028,9 @@ mod tests {
     fn mcfg_rejects_reserved_header_or_record_bytes() {
         let mut table = mcfg(&mcfg_record(0xe000_0000, 0, 0, 1));
         table[ACPI_SDT_HEADER_LEN] = 1;
-        let sum = table.iter().fold(0_u8, |total, byte| total.wrapping_add(*byte));
+        let sum = table
+            .iter()
+            .fold(0_u8, |total, byte| total.wrapping_add(*byte));
         table[9] = table[9].wrapping_sub(sum);
         assert_eq!(
             parse_mcfg(&table).unwrap_err(),
