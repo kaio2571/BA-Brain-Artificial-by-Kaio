@@ -858,9 +858,10 @@ mod tests {
     fn smbios_2x_accepts_fixed_table_padding_after_end_marker() {
         let mut table = make_smbios_table(&[0x0300]);
         table.extend_from_slice(&[0xaa, 0xbb, 0xcc]);
-        let eps = parse_smbios_entry_point(
-            &make_smbios_v2_entry(u16::try_from(table.len()).unwrap(), 2),
-        )
+        let eps = parse_smbios_entry_point(&make_smbios_v2_entry(
+            u16::try_from(table.len()).unwrap(),
+            2,
+        ))
         .expect("valid EPS");
         let summary = validate_smbios_table(&table, &eps)
             .expect("SMBIOS type-127 marker may precede the fixed table-buffer end");
@@ -895,8 +896,8 @@ mod tests {
         let marker_offset = table.len() - 6;
         table[marker_offset + 1] = 5;
         table.insert(marker_offset + 4, 0x5a);
-        let eps = parse_smbios_entry_point(&make_smbios_v3_entry(1024))
-            .expect("valid SMBIOS 3.x EPS");
+        let eps =
+            parse_smbios_entry_point(&make_smbios_v3_entry(1024)).expect("valid SMBIOS 3.x EPS");
         let summary = validate_smbios_table(&table, &eps)
             .expect("Type 127 has a variable length in the SMBIOS specification");
 
