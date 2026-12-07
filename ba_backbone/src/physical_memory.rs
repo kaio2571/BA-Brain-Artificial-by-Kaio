@@ -108,13 +108,9 @@ pub fn prepare_read_only_mapping<I>(
 where
     I: IntoIterator<Item = FirmwareMemoryRegion>,
 {
-    let coverage = validate_firmware_memory_range(
-        physical_start,
-        table_length,
-        purpose,
-        descriptors,
-    )
-    .map_err(MappingRequestError::FirmwareRange)?;
+    let coverage =
+        validate_firmware_memory_range(physical_start, table_length, purpose, descriptors)
+            .map_err(MappingRequestError::FirmwareRange)?;
 
     let page_size = u128::from(UEFI_PAGE_SIZE_BYTES);
     let table_start = u128::from(physical_start);
@@ -354,7 +350,10 @@ mod tests {
 
     impl PhysicalMemoryMapper for FakeMapper {
         type Error = ();
-        type Mapping<'a> = FakeMapping<'a> where Self: 'a;
+        type Mapping<'a>
+            = FakeMapping<'a>
+        where
+            Self: 'a;
 
         fn map_read_only<'a>(
             &'a self,
@@ -448,7 +447,10 @@ mod tests {
             .collect();
         assert_eq!(lease.table_bytes(), expected.as_slice());
         assert_eq!(lease.table_bytes().len(), 48);
-        assert_eq!(lease.request().coverage().physical_start, TEST_START + 0x120);
+        assert_eq!(
+            lease.request().coverage().physical_start,
+            TEST_START + 0x120
+        );
     }
 
     #[test]
@@ -570,7 +572,10 @@ mod tests {
 
         impl PhysicalMemoryMapper for FailedMapper {
             type Error = &'static str;
-            type Mapping<'a> = FakeMapping<'a> where Self: 'a;
+            type Mapping<'a>
+                = FakeMapping<'a>
+            where
+                Self: 'a;
 
             fn map_read_only<'a>(
                 &'a self,
@@ -580,8 +585,7 @@ mod tests {
             }
         }
 
-        let result =
-            acquire_read_only_mapping(&FailedMapper, request(TEST_START + 8, 16));
+        let result = acquire_read_only_mapping(&FailedMapper, request(TEST_START + 8, 16));
 
         assert!(matches!(
             result,
