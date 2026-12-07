@@ -59,7 +59,7 @@ SPDX-License-Identifier: GPL-3.0-only
 - P1 Archive, P2 Bridge tipado e P3 restore read-only foram integrados pelas PRs #16, #17 e #18.
 - O restore atual valida referências, identidade, schema, sequência, digest e proveniência; reconstrói somente os domínios efetivamente serializados. A PR #39 adiciona referência opcional à EnvironmentalSeries v1 em manifesto do organismo v2; manifestos v1 continuam restauráveis e a série é retornada detached/read-only.
 - O restore continua detached/read-only. Não ativa estado, não promove candidato, não cria hereditariedade nem realiza rewiring.
-- NeuralDNA e NeuralStem permanecem referências independentes `SpecificationOnly`; genoma executável e hereditariedade funcional não foram demonstrados. O BA BACKBONE possui arquitetura H/S/N especificada; a fundação UEFI, o Hosted inventory H0.1 e o Platform Discovery H0.2 estão integrados à `main` pela PR #43. A Draft PR #44 desenvolve parsers ACPI/SMBIOS H0.3, ainda fora da `main`.
+- NeuralDNA e NeuralStem permanecem referências independentes `SpecificationOnly`; genoma executável e hereditariedade funcional não foram demonstrados. O BA BACKBONE possui arquitetura H/S/N especificada; a fundação UEFI, o Hosted inventory H0.1 e o Platform Discovery H0.2 estão integrados à `main` pela PR #43. A Draft PR #44 desenvolve H0.3 (parsers ACPI/SMBIOS) e H0.4 (contrato de cobertura dos endereços de entry point pelo UEFI Memory Map), ainda fora da `main`.
 - Teste representativo: `restore_round_trip_rebuilds_validated_domains_without_mutating_active_candidate`.
 
 ### Entregas recentes integradas
@@ -229,27 +229,23 @@ Detailed workflow/run provenance and limits: [BA_ADAPTIVE_CYCLE_VALIDATION_RECOR
 **State:** MERGED. The maintainer expressly waived independent review for PR #42; this is not independent technical approval. Physical validation of the consolidated code on Zyphon, causal workload benefit and runtime overhead campaigns remain NOT RUN. Software CI does not establish market readiness or authorize host actuation.
 
 
-## BA BACKBONE — fundação integrada e evolução H0.3 em revisão (2026-12-06)
+## BA BACKBONE — fundação integrada e H0.3/H0.4 em revisão (2026-12-07)
 
-**Estado integrado:** PR #43 merged em `main` no commit `e55407fd2b1ef33acc8aa05285784c9a783667d3`, a partir do HEAD `e6b166fb29b3ec7457d3b09cadee5d9a59932e3f`; base `3f1b129a90e81ad4c0426c22c6325e4ebe294056`.  
-**Validação PR #43:** 7/7 workflows de PR e 14/14 check-runs passaram no HEAD exato. A revisão independente foi dispensada pelo mantenedor; não houve parecer independente.
+**Estado integrado:** PR #43 merged em `main` no commit `e55407fd2b1ef33acc8aa05285784c9a783667d3`, a partir do HEAD `e6b166fb29b3ec7457d3b09cadee5d9a59932e3f`; base `3f1b129a90e81ad4c0426c22c6325e4ebe294056`. PR #43 integrou a fundação UEFI, BA Setup, Hosted inventory H0.1 e Platform Discovery H0.2. A revisão independente foi dispensada pelo mantenedor à época; não houve parecer independente.
 
-- `ba_backbone/`: crate isolado `no_std`, target `x86_64-unknown-uefi`, Rust 1.91; BA Setup, firmware/memory-map discovery, Block I/O, Device Path, geometria e validação PMBR/GPT primária/backup. H0.2 acrescenta CPUID do processador corrente e presença de GUIDs ACPI/SMBIOS, sem parser de payloads.
-- `ba_core::linux_hardware_inventory`: adapter Linux PCI/USB H0.1 com roots/atributos sysfs allowlisted, sem escrita e separado da telemetria.
-- Documentação de modos H/S/N, arquitetura HCIS e auditoria seletiva da linhagem upstream.
-- **Validação de software do fork — PASS no código HEAD `7e4b00cce9ff6e3889c88787c6f07b220c27ff8f`:** workflow UEFI/QEMU/OVMF `47710020784` (e push `47709920611`), 56 testes da crate UEFI, rustfmt, Clippy padrão e com `qemu-smoke,gpt-probe`, build PE/COFF, e smoke OVMF. O smoke registrou boot do BA Setup, leitura read-only da GPT primária/backup e detecção de GUID de disco/partição duplicados em três discos virtuais descartáveis. QEMU `1:10.2.1+ds-1ubuntu3.4`; OVMF `2025.11-3ubuntu7.4`.
-- **Hosted Inventory / BA Core:** workflow `47710020738` PASS em Rust stable e 1.75; 389 testes de biblioteca em cada toolchain, incluindo 8 testes PCI/USB H0.1, além de 4 testes de exemplo. Bridge `47710020719`, K.BA `47710020895`, Adaptive Cycle `47710020858`, RAPL `47710020771` e License `47710020708` também PASS. Total: 7/7 workflows de PR e 13/13 check-runs completed/successful vinculados ao SHA acima; os dois workflows de push (UEFI e License) também PASS.
-- Esses resultados demonstram build/testes e execução UEFI em VM, não instalação, handoff para kernel ou validação física. Zyphon permanece NOT RUN. Revisão independente do diff continua pendente.
-- H0.2 adiciona sete testes unitários de lógica pura para CPUID, limites de leaves e contagem/nullness de GUIDs. **Validação PASS no code/test HEAD `a9af12ef379d1c08eff2b1dda79a5c93e7b6a932`:** UEFI PR run `47712195496`, 63 testes totais (56 existentes + 7 H0.2), rustfmt, Clippy default + `qemu-smoke,gpt-probe`, build PE/COFF e QEMU/OVMF smoke; 7/7 workflows de PR e 13/13 check-runs concluídos em success. A execução local não foi alegada, pois Rust/Cargo não estavam disponíveis neste ambiente.
-- Permanecem ausentes: installer, escrita em mídia, Bootstrap, loader/kernel handoff, `ExitBootServices()`, Boot Manager, Recovery, acesso validado aos payloads físicos ACPI/SMBIOS, MADT/SRAT/SLIT/MCFG, topologia SMP/NUMA/PCIe, supervisor, hypervisor e validação física UEFI no Zyphon.
+- `ba_backbone/`: crate isolado `no_std`, target `x86_64-unknown-uefi`, Rust 1.91. BA Setup e descoberta UEFI read-only, Block I/O, Device Path e probing GPT read-only opt-in.
+- `ba_core::linux_hardware_inventory`: inventário Linux PCI/USB Hosted H0.1 read-only, independente da telemetria.
+- H0.2: CPUID do logical processor corrente e presença dos GUIDs ACPI/SMBIOS na UEFI Configuration Table; não valida os payloads.
+- **Draft PR #44** desenvolve H0.3/H0.4 no branch `integration/ba-backbone-firmware-tables-h0.3`; code/test HEAD `71ab1f0bebb21cbb5156a4a9d57a8923df5a7a6b`, base `e55407fd2b1ef33acc8aa05285784c9a783667d3`.
+- H0.3: parsers puros/bounded para ACPI RSDP/SDT/RSDT/XSDT e SMBIOS 2.x/3.x sobre slices fornecidos, incluindo SMBIOS 2.1 e Type 127.
+- H0.4: contrato de cobertura de intervalo físico contra o snapshot UEFI Memory Map, allowlists próprias para ACPI/SMBIOS, aritmética `u128` para o endpoint exclusivo 2^64, limite de 1.024 descritores, proibição de juntar descritores adjacentes e rejeição fail-closed de GUIDs duplicados.
+- **Validação exata — PASS:** UEFI [run `47720775365`](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47720775365): 94/94 testes, fmt, Clippy padrão/QEMU, build UEFI, PE/COFF e boot QEMU/OVMF. BA Core [`47720775351`](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47720775351), K.BA Runtime [`47720775550`](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47720775550), Bridge [`47720775472`](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47720775472), RAPL [`47720775418`](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47720775418) e License Policy [`47720775537`](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47720775537) também concluíram em success: **6/6 workflows**.
+- Essa evidência comprova software/VM, não mapeamento nem leitura dos payloads de firmware, instalação, `ExitBootServices()`, boot físico no Zyphon ou autoridade de plataforma.
+- Revisão independente do diff H0.3/H0.4: **PENDING**. A PR #44 permanece Draft e fora da `main`.
 
-### H0.3 — parsers ACPI/SMBIOS (Draft PR #44; não integrado)
+### Gate B — estado e lacunas
 
-**Branch:** `integration/ba-backbone-firmware-tables-h0.3`  
-**PR:** [#44](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/44)  
-**Base:** `main` em `e55407fd2b1ef33acc8aa05285784c9a783667d3`.  
-**Escopo:** módulo puro `ba_backbone/src/firmware_tables.rs`, `no_std`, sem alocação e sem `unsafe`: RSDP ACPI 1.0/2.0+, checksums/headers de SDT, RSDT/XSDT, entry points SMBIOS 2.x/3.x e walker bounded das estruturas/strings/handles/end marker. Limites atuais: 1 MiB para SDT, 256 root entries, 4 MiB para SMBIOS e 1.024 estruturas. Endereços são metadados; nenhum ponteiro físico é dereferenciado.
+**Concluído em software na PR #44:** parser-only H0.3 e range-coverage H0.4.  
+**Ainda não implementado:** mapping/lifecycle seguro e leitura física de ACPI/SMBIOS, checksums de payloads vivos, MADT/SRAT/SLIT/MCFG, topologia SMP/cache/NUMA/PCIe, installer, Bootstrap, Boot Manager, Recovery, kernel handoff e modos Sovereign/Native operacionais.
 
-**Validação de software — PASS no code/test SHA `d12b1bd5091fe73bc195e04da2a8a0a961e1e61b`:** UEFI workflow [`47715573306`](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47715573306), 76/76 testes da crate, `cargo fmt --check`, Clippy default e `qemu-smoke,gpt-probe`, build `x86_64-unknown-uefi`, PE/COFF e smoke QEMU/OVMF. As seis workflows de PR acionadas nesse SHA (UEFI, BA Core, K.BA Runtime, Bridge, RAPL e License Policy) passaram. A revisão independente ainda não foi realizada; a PR permanece Draft e não integra `main`. Fixtures sintéticas + OVMF não comprovam leitura de firmware físico. H0.4 deverá definir validação de intervalo contra UEFI memory map e lifetime/mapping antes de ler qualquer payload anunciado pela Configuration Table.
-
-Consulte [BA_BACKBONE_INTEGRATION_AUDIT_2026-12-06.md](BA_BACKBONE_INTEGRATION_AUDIT_2026-12-06.md) e o [Claims Ledger](BA_CLAIMS_LEDGER.md).
+Consulte [BA_BACKBONE_INTEGRATION_AUDIT_2026-12-06.md](BA_BACKBONE_INTEGRATION_AUDIT_2026-12-06.md), [Claims Ledger](BA_CLAIMS_LEDGER.md) e [UEFI Foundation](BA_BACKBONE_UEFI_FOUNDATION.md).
