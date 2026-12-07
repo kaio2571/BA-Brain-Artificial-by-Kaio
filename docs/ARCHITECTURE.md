@@ -3,6 +3,8 @@
 Copyright (C) 2026 K410Sh4  
 SPDX-License-Identifier: GPL-3.0-only
 
+> **Mapa arquitetural mestre:** consulte [BA_ARCHITECTURE_MASTER_MAP.md](BA_ARCHITECTURE_MASTER_MAP.md) para o inventário de subsistemas, pesquisa, ownership, dependências e gates. O mapa preserva um snapshot histórico de 2026-11-23; maturidade e evidências atuais permanecem em [BA_IMPLEMENTATION_STATUS.md](BA_IMPLEMENTATION_STATUS.md) e [BA_CLAIMS_LEDGER.md](BA_CLAIMS_LEDGER.md).
+
 ## 1. Objetivo e fronteiras
 
 A Brain Artificial (BA) é um sistema computacional desenvolvimental em pesquisa. Seu objetivo é desenvolver organização interna adaptativa, especialização e reorganização condicionadas ao ambiente. Não é sinônimo de LLM, agente conversacional ou runtime K.BA.
