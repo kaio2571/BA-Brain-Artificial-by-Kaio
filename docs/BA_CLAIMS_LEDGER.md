@@ -179,7 +179,7 @@ Cada novo commit que introduza capacidade ou evidência deve acrescentar uma lin
 | Causal workload benefit / market readiness | No real-workload campaign or product acceptance | **NOT RUN** | No claim made |
 
 
-## BA BACKBONE — PR #43 integrada; H0.3 validado em CI na Draft PR #44 (2026-12-06)
+## BA BACKBONE — snapshot histórico pré-merge da PR #44 (2026-12-06; supersedido pela seção pós-merge)
 
 | Alegação | Referência | Evidência | Estado / limite |
 |---|---|---|---|
