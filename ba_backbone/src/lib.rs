@@ -14,6 +14,7 @@ pub mod firmware_memory;
 pub mod firmware_tables;
 pub mod gpt;
 pub mod platform_discovery;
+pub mod physical_memory;
 
 #[cfg(target_os = "uefi")]
 pub mod hardware_discovery;
