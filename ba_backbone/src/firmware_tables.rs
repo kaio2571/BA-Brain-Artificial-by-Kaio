@@ -92,6 +92,10 @@ pub struct SmbiosTableSummary {
     pub kind: SmbiosEntryPointKind,
     pub structure_count: u16,
     pub consumed_bytes: u32,
+    /// Bytes inside the declared table buffer after the end-of-table marker.
+    pub trailing_bytes: u32,
+    /// SMBIOS 2.1 predates the type-127 end-of-table structure.
+    pub end_marker_present: bool,
     pub maximum_structure_bytes: u32,
 }
 
@@ -439,6 +443,9 @@ pub fn validate_smbios_table(
     let mut structure_count = 0_usize;
     let mut cursor = 0_usize;
     let mut maximum_structure_bytes = 0_usize;
+    let legacy_smbios_21 = entry_point.kind == SmbiosEntryPointKind::V2_32Bit
+        && entry_point.major_version == 2
+        && entry_point.minor_version == 1;
 
     while cursor < scan_limit {
         if scan_limit - cursor < 4 {
@@ -498,7 +505,7 @@ pub fn validate_smbios_table(
         structure_count += 1;
 
         cursor = string_end;
-        if structure_type == 127 {
+        if structure_type == 127 && !legacy_smbios_21 {
             if formatted_length != 4 {
                 return Err(FirmwareTableError::InvalidStructureLength);
             }
@@ -506,20 +513,46 @@ pub fn validate_smbios_table(
                 if usize::from(expected_count) != structure_count {
                     return Err(FirmwareTableError::StructureCountMismatch);
                 }
-                if cursor != limit {
-                    return Err(FirmwareTableError::TrailingBytes);
-                }
             }
+            // SMBIOS 3.8 permits the end marker to precede the final byte of
+            // the fixed-size table buffer. Keep the remainder bounded but do
+            // not reinterpret it as additional structures.
             return Ok(SmbiosTableSummary {
                 kind: entry_point.kind,
                 structure_count: u16::try_from(structure_count)
                     .map_err(|_| FirmwareTableError::TooManyEntries)?,
                 consumed_bytes: u32::try_from(cursor)
                     .map_err(|_| FirmwareTableError::LengthLimitExceeded)?,
+                trailing_bytes: u32::try_from(scan_limit - cursor)
+                    .map_err(|_| FirmwareTableError::LengthLimitExceeded)?,
+                end_marker_present: true,
                 maximum_structure_bytes: u32::try_from(maximum_structure_bytes)
                     .map_err(|_| FirmwareTableError::LengthLimitExceeded)?,
             });
         }
+    }
+
+    if legacy_smbios_21 {
+        let expected_count = entry_point
+            .structure_count
+            .ok_or(FirmwareTableError::StructureCountMismatch)?;
+        if usize::from(expected_count) != structure_count {
+            return Err(FirmwareTableError::StructureCountMismatch);
+        }
+        if cursor != limit {
+            return Err(FirmwareTableError::TrailingBytes);
+        }
+        return Ok(SmbiosTableSummary {
+            kind: entry_point.kind,
+            structure_count: u16::try_from(structure_count)
+                .map_err(|_| FirmwareTableError::TooManyEntries)?,
+            consumed_bytes: u32::try_from(cursor)
+                .map_err(|_| FirmwareTableError::LengthLimitExceeded)?,
+            trailing_bytes: 0,
+            end_marker_present: false,
+            maximum_structure_bytes: u32::try_from(maximum_structure_bytes)
+                .map_err(|_| FirmwareTableError::LengthLimitExceeded)?,
+        });
     }
 
     Err(FirmwareTableError::MissingEndOfTable)
@@ -776,6 +809,8 @@ mod tests {
         let summary = validate_smbios_table(&table, &eps).expect("valid SMBIOS table");
         assert_eq!(summary.structure_count, 2);
         assert_eq!(summary.consumed_bytes as usize, table.len());
+        assert_eq!(summary.trailing_bytes, 0);
+        assert!(summary.end_marker_present);
     }
 
     #[test]
@@ -815,11 +850,48 @@ mod tests {
     }
 
     #[test]
+    fn smbios_2x_accepts_fixed_table_padding_after_end_marker() {
+        let mut table = make_smbios_table(&[0x0300]);
+        table.extend_from_slice(&[0xaa, 0xbb, 0xcc]);
+        let eps = parse_smbios_entry_point(
+            &make_smbios_v2_entry(u16::try_from(table.len()).unwrap(), 2),
+        )
+        .expect("valid EPS");
+        let summary = validate_smbios_table(&table, &eps)
+            .expect("SMBIOS type-127 marker may precede the fixed table-buffer end");
+
+        assert_eq!(summary.structure_count, 2);
+        assert_eq!(summary.consumed_bytes as usize, table.len() - 3);
+        assert_eq!(summary.trailing_bytes, 3);
+        assert!(summary.end_marker_present);
+    }
+
+    #[test]
+    fn smbios_2_1_uses_declared_count_and_length_without_type_127() {
+        let table = vec![0x04, 0x04, 0x00, 0x03, 0x00, 0x00];
+        let mut eps = make_smbios_v2_entry(u16::try_from(table.len()).unwrap(), 1);
+        eps[6] = 2;
+        eps[7] = 1;
+        let eps_len = eps.len();
+        set_checksum(&mut eps, 4, 0..eps_len);
+        let parsed = parse_smbios_entry_point(&eps).expect("valid SMBIOS 2.1 EPS");
+        let summary = validate_smbios_table(&table, &parsed)
+            .expect("SMBIOS 2.1 predates the type-127 end marker");
+
+        assert_eq!(summary.structure_count, 1);
+        assert_eq!(summary.consumed_bytes as usize, table.len());
+        assert_eq!(summary.trailing_bytes, 0);
+        assert!(!summary.end_marker_present);
+    }
+
+    #[test]
     fn smbios_3_table_stops_at_end_marker_within_declared_maximum() {
         let table = make_smbios_table(&[0x0200]);
         let eps = parse_smbios_entry_point(&make_smbios_v3_entry(1024)).expect("valid EPS");
         let summary = validate_smbios_table(&table, &eps).expect("valid SMBIOS 3 table");
         assert_eq!(summary.structure_count, 2);
         assert_eq!(summary.consumed_bytes as usize, table.len());
+        assert_eq!(summary.trailing_bytes, 0);
+        assert!(summary.end_marker_present);
     }
 }
