@@ -186,3 +186,42 @@ Esta seção atualiza o estado do fork após a auditoria pré-merge acima, prese
 4. Depois de evidência suficiente: desenho separado de Bootstrap, boot-information ABI e ExitBootServices; por último Boot Manager, Recovery e instalação descartável.
 
 O Hosted, Sovereign e Native continuam sendo modos com fronteiras de autoridade distintas. O Hosted está em descoberta read-only; Sovereign e Native continuam especificações, não runtimes instalados.
+
+## 9. Reconciliation H0.3/H0.4 — exact candidate HEAD (2026-12-07)
+
+**PR:** https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/44  
+**Branch:** integration/ba-backbone-firmware-tables-h0.3  
+**Base:** e55407fd2b1ef33acc8aa05285784c9a783667d3  
+**Exact code/test HEAD:** 71ab1f0bebb21cbb5156a4a9d57a8923df5a7a6b.
+
+### Implemented candidate scope
+
+- **H0.3 — parser-only:** ACPI RSDP, SDT header, RSDT/XSDT, SMBIOS 2.x/3.x entry points and bounded SMBIOS structure walking; caller-supplied slices only.
+- **H0.4 — address-range contract:** minimum entry-point ranges from standard UEFI Configuration Table GUIDs are checked against the captured UEFI Memory Map. ACPI and SMBIOS have separate UEFI memory-type allowlists.
+- Physical address arithmetic uses u128 exclusive endpoints to represent exactly 2^64; descriptor/page geometry, full single-descriptor coverage, disallowed types, overlaps, range boundaries, map count and address overflow fail closed.
+- UEFI's one-instance-per-standard-GUID rule is enforced: duplicates mark all candidates for that GUID rejected; enumeration order cannot select a pointer.
+- SMBIOS 2.1 is walked by declared count and exact table length without requiring Type 127. Later versions require Type 127; variable formatted length is accepted and bounded trailing buffer bytes are reported.
+- Neither module uses unsafe physical dereferencing; no mapping, payload read, live checksum, topology extraction or firmware mutation is implemented.
+
+### Exact-head validation
+
+| Workflow | Run | Result |
+|---|---:|---|
+| BACKBONE UEFI | [47720775365](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47720775365) | **PASS** — 94/94 crate tests, format, both Clippy configurations, PE/COFF and QEMU/OVMF |
+| BA Core | [47720775351](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47720775351) | **PASS** — Rust stable and 1.75 |
+| K.BA Runtime | [47720775550](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47720775550) | **PASS** — Rust stable/1.75 and Python |
+| BA Core ↔ K.BA Bridge | [47720775472](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47720775472) | **PASS** — Bridge/Core/K.BA and safety runner tests |
+| RAPL Collector | [47720775418](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47720775418) | **PASS** |
+| License Policy | [47720775537](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47720775537) | **PASS** — GPL-3.0-only |
+
+**Status:** code/test candidate PASS on software/VM; PR #44 remains Draft pending independent review. H0.3/H0.4 remain outside `main`. The OVMF smoke proves BA Setup launches in the virtual environment; it does not validate the numeric ACPI/SMBIOS coverage printed by Setup, physical firmware contents or a cold boot on Zyphon.
+
+### Remaining merge gates and subsequent development
+
+1. Reconcile the documentation and PR description on the final head; rerun all six workflows after those changes.
+2. Obtain an actual independent review of the complete code and authority boundary. A green CI or maintainer waiver is not a substitute.
+3. Resolve any review findings, rerun exact-head CI, then decide whether PR #44 is ready to merge.
+4. After merge, pursue a separately specified physical mapping/lifetime contract before reading ACPI/SMBIOS payloads. H0.5 may then parse MADT/SRAT/SLIT/MCFG and reconcile CPU/APIC/NUMA/PCIe topology; it must not convert observations into authority.
+5. Bootstrap, boot-information ABI and ExitBootServices() remain separate later milestones; installer, Boot Manager, Recovery, Sovereign supervisor and Native kernel remain unimplemented.
+
+Hosted/Sovereign/Native remain distinct modes. H0.1/H0.2 in `main` are partial Hosted/UEFI discovery. The PR #44 candidate does not install BACKBONE on a physical machine.
