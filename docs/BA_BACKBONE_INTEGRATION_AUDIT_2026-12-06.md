@@ -155,7 +155,7 @@ O inventário Linux H0.1 é uma capacidade complementar do modo Hosted, não sub
 
 **Conclusão:** este incremento estabelece uma primeira base de execução pré-boot e uma fonte read-only de inventário Hosted. Ainda não entrega um BACKBONE instalado, um sistema operacional próprio, um hypervisor ou um ambiente nativo autônomo. O caminho foi aberto sem conceder autoridade de hardware antes dos gates necessários.
 
-## 8. Reconciliação pós-merge — PR #43 e continuidade H0.3
+## 8. Snapshot histórico após PR #43 e antes do merge da PR #44 (2026-12-06)
 
 Esta seção atualiza o estado do fork após a auditoria pré-merge acima, preservando os snapshots históricos das seções anteriores.
 
@@ -168,7 +168,7 @@ Esta seção atualiza o estado do fork após a auditoria pré-merge acima, prese
 - **Revisão independente:** não ocorreu; foi dispensada pelo mantenedor antes do merge. O resultado da CI não substitui esse parecer.
 - **Validação física:** BACKBONE/UEFI cold boot no Zyphon continua NOT RUN. O smoke virtual não prova instalação ou handoff.
 
-### H0.3 — Draft PR #44
+### H0.3 — candidato da PR #44 (estado pré-merge)
 
 - Branch: integration/ba-backbone-firmware-tables-h0.3; PR https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/44; base main em e55407fd2b1ef33acc8aa05285784c9a783667d3.
 - Implementa ba_backbone/src/firmware_tables.rs: validação pura/bounded de ACPI RSDP, SDT header e RSDT/XSDT; SMBIOS 2.x/3.x entry points e percurso bounded de estruturas/strings/handles/end marker.
@@ -214,7 +214,7 @@ O Hosted, Sovereign e Native continuam sendo modos com fronteiras de autoridade 
 | RAPL Collector | [47721549666](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47721549666) | **PASS** |
 | License Policy | [47721549705](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47721549705) | **PASS** — GPL-3.0-only |
 
-**Status:** code/test candidate PASS on software/VM; PR #44 remains Draft pending independent review. H0.3/H0.4 remain outside `main`. The OVMF smoke proves BA Setup launches in the virtual environment; it does not validate the numeric ACPI/SMBIOS coverage printed by Setup, physical firmware contents or a cold boot on Zyphon.
+**Status naquele snapshot pré-merge:** o candidato passou software/VM, mas PR #44 ainda estava Draft e fora de `main`. Esse estado foi supersedido pelo merge `db43b999bdbfcfe008428cc8949694cfc10d3010`, documentado na seção 10. O OVMF smoke não valida leitura de conteúdo firmware físico, nem cold boot no Zyphon.
 
 ### Remaining merge gates and subsequent development
 
