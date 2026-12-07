@@ -116,5 +116,5 @@ Full run IDs, exact SHA and limits: [BA_ADAPTIVE_CYCLE_VALIDATION_RECORD_2026-12
 | Capacidade | Classificação | Evidência | Limite |
 |---|---|---|---|
 | ACPI topology parsers H0.5 | **Implemented — merged, parser-only** | PR #45, merge `b0b76d1debc626bea00e65b0ca85bf81cca3b9e4`; 123 testes UEFI e 6/6 workflows no HEAD `0f531e4106beba1da701a5c7b9345b8228c2f689` | MADT/SRAT/SLIT/MCFG recebem slices fornecidos; não leem firmware físico nem acessam PCI config space |
-| H0.4.1 mapping lifecycle contract | **Implemented — candidate validated; merge pending** | PR #46, `physical_memory.rs`, code/test SHA `2b2d370866a3c57c06135d45f658ef4c137486d7`; 138 UEFI tests and six PR workflows PASS | Provider interface + lease RAII; no physical mapper or page-table implementation |
+| H0.4.1 mapping lifecycle contract | **Implemented — merged** | PR #46, squash `8178803af1c7872b020d1556a83134907e185805`; code/test SHA `2b2d370866a3c57c06135d45f658ef4c137486d7`; 138 UEFI tests, six PR workflows and six post-merge workflows PASS | Provider interface + lease RAII; no physical mapper or page-table implementation |
 | Installer / Bootstrap / Recovery / Supervisor / Native | **Not implemented** | Gates C–F e P3–P5 documentados | Não declarar BACKBONE instalado, soberano ou nativo |
