@@ -30,6 +30,7 @@ pub enum FirmwareTableError {
     LengthLimitExceeded,
     InvalidChecksum,
     InvalidAddress,
+    AddressOverflow,
     InvalidEntryWidth,
     TooManyEntries,
     InvalidReservedField,
