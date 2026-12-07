@@ -239,7 +239,7 @@ Detailed workflow/run provenance and limits: [BA_ADAPTIVE_CYCLE_VALIDATION_RECOR
 - **H0.3:** parsers ACPI RSDP/SDT/RSDT/XSDT e SMBIOS 2.x/3.x sobre slices fornecidos.
 - **H0.4:** prova de cobertura do intervalo das entry points no UEFI Memory Map, com allowlists por finalidade e falha fechada. Não cria mapping nem autoriza dereferência.
 - **H0.5 — integrado pela PR #45:** parsers bounded MADT, SRAT, SLIT e MCFG sobre buffers fornecidos; validam estrutura e produzem metadados. Não leem as tabelas vivas do firmware nem acessam configuração PCIe.
-- **H0.4.1 — contrato candidato na PR #46:** `physical_memory.rs` prepara requests alinhados a páginas, presos a uma revisão do mapa, exige um único descritor validado e define provider read-only com lease RAII. Neste snapshot de branch, CI ainda está pendente; não tratar como integrado.
+- **H0.4.1 — contrato implementado e validado na PR candidata #46:** `physical_memory.rs` prepara requests alinhados a páginas, presos a uma revisão do mapa, exige um único descritor validado e define provider read-only com lease RAII. Code/test SHA `2b2d370866a3c57c06135d45f658ef4c137486d7`: 138/138 testes UEFI, rustfmt, Clippy default e features QEMU/GPT, build PE/COFF e smoke QEMU/OVMF; seis workflows PASS. O merge ainda está pendente neste snapshot documental.
 - **H0.6 — PCIe Discovery:** enumeração de root bridges, funções, capacidades e relações topológicas ainda não implementada.
 - **Gates C–F:** installer, Bootstrap, ABI de boot, ExitBootServices(), Boot Manager, Recovery e prova end-to-end ainda não implementados.
 - **P3–P5:** Platform Supervisor, isolamento IOMMU/DMA, Native Operating Environment e autoridade progressiva continuam sendo objetivos arquiteturais, não capacidades disponíveis.
