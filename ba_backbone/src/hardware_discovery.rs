@@ -30,8 +30,8 @@ use uefi::proto::media::block::BlockIO;
 use uefi::proto::pci::PciIoAddress;
 use uefi::proto::unsafe_protocol;
 use uefi::StatusExt;
-use uefi_raw::protocol::pci::root_bridge::{PciRootBridgeIoProtocol, PciRootBridgeIoProtocolWidth};
 use uefi::{Handle, Status};
+use uefi_raw::protocol::pci::root_bridge::{PciRootBridgeIoProtocol, PciRootBridgeIoProtocolWidth};
 
 const MAX_ROOT_RESOURCE_BYTES: usize = MAX_ROOT_RESOURCE_DESCRIPTORS * (3 + 0x2B) + 2;
 
@@ -348,7 +348,6 @@ fn print_pci_inventory(root_ordinal: usize, snapshot: &PciInventorySnapshot) {
         );
     }
 }
-
 
 pub fn run() -> Status {
     uefi::println!("--- BA Hardware Discovery (read-only) ---");
