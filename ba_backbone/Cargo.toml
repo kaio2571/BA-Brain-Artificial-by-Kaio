@@ -21,6 +21,7 @@ gpt-probe = []
 
 [target.'cfg(target_os = "uefi")'.dependencies]
 uefi = { version = "=0.41.0", default-features = false, features = ["panic_handler"] }
+uefi-raw = { version = "=0.17.0", default-features = false }
 
 [target.'cfg(not(target_os = "uefi"))'.dependencies]
 uefi = { version = "=0.41.0", default-features = false }
