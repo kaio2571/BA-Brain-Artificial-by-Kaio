@@ -675,10 +675,7 @@ pub fn parse_mcfg(bytes: &[u8]) -> Result<McfgTable<'_>, FirmwareTableError> {
         let current_end = allocation_end_exclusive(allocation)?;
         for prior in previous[..index].iter().flatten().copied() {
             let prior_end = allocation_end_exclusive(prior)?;
-            if prior.segment_group == allocation.segment_group
-                && allocation.start_bus <= prior.end_bus
-                && prior.start_bus <= allocation.end_bus
-            {
+            if prior.segment_group == allocation.segment_group {
                 return Err(FirmwareTableError::InvalidStructureLength);
             }
             let current_start = allocation_start(allocation)?;
@@ -1078,14 +1075,14 @@ mod tests {
     }
 
     #[test]
-    fn mcfg_accepts_disjoint_bus_ranges_in_the_same_segment() {
+    fn mcfg_rejects_duplicate_segment_groups_even_with_disjoint_bus_ranges() {
         let base = 0xe000_0000;
         let mut entries = mcfg_record(base, 0, 0, 63);
         entries.extend_from_slice(&mcfg_record(base, 0, 64, 127));
-        let parsed = parse_mcfg(&mcfg(&entries)).unwrap();
-        assert_eq!(parsed.allocation_count, 2);
-        assert_eq!(parsed.allocation(1).unwrap().start_bus, 64);
-        assert_eq!(parsed.allocation(1).unwrap().end_bus, 127);
+        assert_eq!(
+            parse_mcfg(&mcfg(&entries)).unwrap_err(),
+            FirmwareTableError::InvalidStructureLength
+        );
     }
 
     #[test]
