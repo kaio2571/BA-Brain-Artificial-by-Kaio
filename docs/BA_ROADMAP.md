@@ -15,7 +15,7 @@ O BACKBONE é a infraestrutura basal de sustentação, autoridade e continuidade
 - **Sovereign (S):** um supervisor BACKBONE controla domínios isolados, condicionado a provas de IOMMU/DMA, interrupt isolation e ownership.
 - **Native (N):** BACKBONE inicia um ambiente operacional nativo ou selecionado, com kernel, ABI e stack de drivers compatíveis.
 
-**Estado no fork (main `b0b76d1debc626bea00e65b0ca85bf81cca3b9e4`):** arquitetura H/S/N especificada; PR #43 integrou UEFI Foundation, Hosted inventory H0.1 e Platform Discovery H0.2; PR #44 integrou H0.3/H0.4; PR #45 integrou H0.5 (parsers bounded MADT/SRAT/SLIT/MCFG) e o mapa arquitetural mestre. H0.5 processa buffers fornecidos e não lê tabelas físicas vivas. O contrato H0.4.1 está implementado na candidata PR #46 e passou CI no code/test SHA `2b2d370866a3c57c06135d45f658ef4c137486d7` (138 testes UEFI e 6/6 workflows); o merge ainda está pendente neste snapshot. Nenhum backend físico está implementado.
+**Estado no fork (main `8178803af1c7872b020d1556a83134907e185805`):** arquitetura H/S/N especificada; PR #43 integrou UEFI Foundation, Hosted inventory H0.1 e Platform Discovery H0.2; PR #44 integrou H0.3/H0.4; PR #45 integrou H0.5 (parsers bounded MADT/SRAT/SLIT/MCFG) e o mapa arquitetural mestre. H0.5 processa buffers fornecidos e não lê tabelas físicas vivas. O contrato H0.4.1 foi integrado pela PR #46 no squash `8178803af1c7872b020d1556a83134907e185805`; o code/test SHA `2b2d370866a3c57c06135d45f658ef4c137486d7` passou 138 testes UEFI e 6/6 workflows, e os seis workflows pós-merge também passaram. Nenhum backend físico está implementado.
 
 | Gate | Objetivo | Condição de saída |
 |---|---|---|
