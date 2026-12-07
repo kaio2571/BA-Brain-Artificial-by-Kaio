@@ -3,7 +3,7 @@
 Copyright (C) 2026 K410Sh4  
 SPDX-License-Identifier: GPL-3.0-only
 
-**Snapshot-base desta matriz:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` (baseline anterior à PR #32). As classificações originais descrevem aquele snapshot. **Incrementos posteriores:** PR #42 integrou o ciclo adaptativo v1 (`3f1b129a...`); PR #43 integrou à `main` o BACKBONE UEFI Foundation, Hosted inventory H0.1 e Platform Discovery H0.2 (merge `e55407fd2b1ef33acc8aa05285784c9a783667d3`). A Draft PR #44 contém H0.3/H0.4, validados em CI de software/VM no code/test SHA `e24a7523e6251b8d33f21e630e5593b6dd0eeb81`, mas ainda não integrados.
+**Snapshot-base desta matriz:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1` (baseline anterior à PR #32). As classificações originais descrevem aquele snapshot. **Incrementos posteriores:** PR #42 integrou o ciclo adaptativo v1 (`3f1b129a...`); PR #43 integrou UEFI Foundation, H0.1 e H0.2; PR #44 integrou H0.3/H0.4 no merge `db43b999bdbfcfe008428cc8949694cfc10d3010`; PR #45 integrou H0.5 e o mapa arquitetural mestre no merge `b0b76d1debc626bea00e65b0ca85bf81cca3b9e4`. O H0.4.1 mapping-contract está em Draft PR #46 e ainda não integra a main.
 
 ## Critério de classificação
 
@@ -35,8 +35,8 @@ SPDX-License-Identifier: GPL-3.0-only
 | DevelopmentProgram | **Implemented** | `ba_core/src/development_program.rs`; teste `staged_prerequisites_require_independent_approval`, `worst_region_regression_rejects_candidate_despite_high_mean` e `rollback_discards_candidate_without_changing_active_identity` | Programa de estágios e gates; não implementa genoma, hereditariedade ou promoção automática |
 | Persistência e restore desenvolvimental P1/P2/P3 | **Implemented** | `ba-kba-bridge/src/developmental_snapshot.rs`, `developmental_restore.rs`; teste `restore_round_trip_rebuilds_validated_domains_without_mutating_active_candidate` | Restore detached/read-only; não ativa estado nem preenche campos ausentes |
 | NeuralDNA / NeuralStem | **SpecificationOnly** | Referências/versionamentos persistidos pelo Bridge; `developmental_snapshot.rs::persists_identity_memory_connectome_phenotype_and_manifest_as_linked_snapshots` | Não há genoma executável, hereditariedade ou diferenciação funcional demonstrados |
-| BA BACKBONE — UEFI Foundation + Hosted Discovery H0.1/H0.2 | **Implemented — partial** | PR #43 merged em `e55407fd2b1ef33acc8aa05285784c9a783667d3`; `ba_backbone/`, `ba_core/src/linux_hardware_inventory.rs`; 63 testes da crate UEFI no code/test HEAD H0.2 e CI/QEMU/OVMF PASS no HEAD final da PR | Fundamento de discovery/UEFI, não sistema inicializável completo; sem installer, Bootstrap/kernel handoff, Boot Manager/Recovery, supervisor/hypervisor ou validação física no Zyphon |
-| BA BACKBONE — ACPI/SMBIOS parser H0.3 + UEFI range contract H0.4 | **Implemented — CI validated; draft only** | Draft PR #44, code/test SHA `71ab1f0bebb21cbb5156a4a9d57a8923df5a7a6b`; 94 testes, dois Clippy, UEFI PE/COFF e QEMU/OVMF; workflows UEFI `47721549658`, BA Core `47721549654`, K.BA `47721549793`, Bridge `47721549639`, RAPL `47721549666`, License `47721549705` | H0.3 só recebe slices fornecidos; H0.4 só valida prefixo da entry point contra o Memory Map. Sem mapping/dereference/read físico; revisão independente pendente; fora da `main` |
+| BA BACKBONE — UEFI Foundation + Hosted Discovery H0.1/H0.2 | **Implemented — partial** | PR #43 merged; `ba_backbone/`, `ba_core/src/linux_hardware_inventory.rs`; 63 testes UEFI no code/test HEAD H0.2 e CI/QEMU/OVMF PASS | Fundamento UEFI/Hosted discovery, não sistema operacional completo; sem installer, Bootstrap/kernel handoff, Boot Manager/Recovery, supervisor/hypervisor ou validação física no Zyphon |
+| BA BACKBONE — H0.3/H0.4 ACPI/SMBIOS parser e UEFI range contract | **Implemented — merged** | PR #44 merge `db43b999bdbfcfe008428cc8949694cfc10d3010`; 94 testes UEFI e 6/6 workflows nos HEADs verificados | H0.3 recebe slices; H0.4 valida cobertura de range; nenhum mapping ou read físico |
 | NeuralPlugin | **Missing** | Nenhum gerenciador de plugins ou teste de instalação/isolamento identificado na árvore auditada | Contrato/nome em documentação não é runtime |
 | NeuralInjector / `.neuralinjector` | **Missing** | Nenhum parser, empacotador, validador ou teste NIP identificado na árvore auditada | Não há pacote portátil executável integrado |
 | NeuralMap | **Missing** | Nenhum editor/runtime de grafo ou teste de UI identificado na árvore auditada | Tipos Connectome/topologia não são NeuralMap |
@@ -107,5 +107,14 @@ Full run IDs, exact SHA and limits: [BA_ADAPTIVE_CYCLE_VALIDATION_RECORD_2026-12
 |---|---|---|---|
 | BA BACKBONE Platform Architecture (H/S/N) | **SpecificationOnly** | `docs/BA_BACKBONE_PLATFORM_ARCHITECTURE.md`, importado seletivamente da upstream PR #73 | Define autoridade e modos; não implementa supervisor, kernel, hypervisor ou Operating Environment Manager |
 | UEFI Foundation A/B + Platform Discovery H0.2 | **Implemented — partial** | PR #43; final PR HEAD `e6b166fb29b3ec7457d3b09cadee5d9a59932e3f`; 63 testes UEFI, build PE/COFF, Clippy e QEMU/OVMF; 7/7 workflows e 14/14 check-runs PASS | Software/VM only; sem installer, Bootstrap, kernel handoff, Boot Manager/Recovery ou cold boot no Zyphon; revisão independente dispensada |
-| Linux PCI/USB Hosted inventory H0.1 | **Implemented — read-only** | PR #43; `ba_core/src/linux_hardware_inventory.rs`; 389 testes BA Core em Rust stable/1.75 no HEAD de validação registrado pela PR | Read-only; topologia atual não é identidade permanente; não instala drivers nem prova compatibilidade; validação física desta integração no Zyphon não reivindicada |
+| Linux PCI/USB Hosted inventory H0.1 | **Implemented — read-only** | PR #43; inventário Linux PCI/USB via sysfs allowlisted | Sem driver resolution, writes ou identidade física persistente |
 | HCIS v0.1 | **SpecificationOnly** | `docs/BA_HARDWARE_COMPATIBILITY_AND_INITIALIZATION.md` e auditoria histórica #104 | Sem resolver/instalar drivers, package transaction, offline recovery ou rollback |
+
+
+### BACKBONE — novos incrementos pós-snapshot-base
+
+| Capacidade | Classificação | Evidência | Limite |
+|---|---|---|---|
+| ACPI topology parsers H0.5 | **Implemented — merged, parser-only** | PR #45, merge `b0b76d1debc626bea00e65b0ca85bf81cca3b9e4`; 123 testes UEFI e 6/6 workflows no HEAD `0f531e4106beba1da701a5c7b9345b8228c2f689` | MADT/SRAT/SLIT/MCFG recebem slices fornecidos; não leem firmware físico nem acessam PCI config space |
+| H0.4.1 mapping lifecycle contract | **Candidate — Draft** | PR #46, `physical_memory.rs`, HEAD inicial `2f93201c417e4925d0ed819c941514f4419ac33e` | Provider interface + lease RAII; CI pendente no snapshot; sem mapper físico ou page-table implementation |
+| Installer / Bootstrap / Recovery / Supervisor / Native | **Not implemented** | Gates C–F e P3–P5 documentados | Não declarar BACKBONE instalado, soberano ou nativo |
