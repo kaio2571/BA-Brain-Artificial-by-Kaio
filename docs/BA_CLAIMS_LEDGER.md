@@ -5,7 +5,7 @@ SPDX-License-Identifier: GPL-3.0-only
 
 **Snapshot funcional de código:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`  
 **Snapshot Stage 0 de documentação/workflows e CI:** `161309009e5f8eadf59c457859d83933ec80b75a`  
-**Último incremento funcional do BACKBONE:** PR #44, squash merge `db43b999bdbfcfe008428cc8949694cfc10d3010`; PR #43 (`e55407fd2b1ef33acc8aa05285784c9a783667d3`) integrou UEFI Foundation, H0.1 e H0.2; PR #44 integrou H0.3 e H0.4. O HEAD corrente de `main` é dinâmico e deve ser obtido do Git.  
+**Último incremento funcional do BACKBONE:** PR #45, squash merge `b0b76d1debc626bea00e65b0ca85bf81cca3b9e4`, integrando H0.5 e o mapa arquitetural mestre; PR #44 integrou H0.3/H0.4 e PR #43 integrou UEFI Foundation/H0.1/H0.2. O HEAD corrente de `main` é dinâmico e deve ser obtido do Git.
 **Branch:** `main`  
 **Data desta reconciliação:** 2026-12-06
 
@@ -247,3 +247,16 @@ Todos os 7 workflows de pull request terminaram em sucesso no HEAD `7e4b00cce9ff
 | Leitura real de ACPI/SMBIOS, topologia completa ou soberania do BACKBONE | Não há implementação nem recibo físico correspondente | H0.3 aceita slices; H0.4 valida intervalo; MADT/SRAT/SLIT/MCFG e bootstrap mapping ainda não existem | **NOT IMPLEMENTED / NOT RUN** |
 
 **Conclusão vinculada ao SHA:** o fork integra a base de descoberta UEFI H0.1–H0.4. Isso não prova acesso físico a payloads ACPI/SMBIOS, topologia CPU/APIC/NUMA/PCIe, instalação, `ExitBootServices()`, kernel handoff, supervisor, IOMMU/DMA isolation ou ambiente Native. O BACKBONE permanece uma arquitetura parcialmente implementada, ainda sem autoridade soberana ou nativa demonstrada.
+
+
+## BA BACKBONE — H0.5 pós-merge e H0.4.1 contract candidate (2026-12-07)
+
+| Alegação | Referência exata | Evidência | Estado / limite |
+|---|---|---|---|
+| PR #45 integrou H0.5 e o mapa arquitetural mestre | PR [#45](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/45); merge `b0b76d1debc626bea00e65b0ca85bf81cca3b9e4`; code/test HEAD `0f531e4106beba1da701a5c7b9345b8228c2f689` | Seis workflows de PR PASS; UEFI 123/123 testes, fmt, Clippy, PE/COFF e QEMU/OVMF; Core, K.BA, Bridge, RAPL e License PASS | **INTEGRATED; PASS software/VM**; sem validação física de payloads firmware ou Zyphon cold boot |
+| H0.5 valida tabelas de topologia ACPI | `ba_backbone/src/acpi_topology.rs` | Parsers bounded MADT/SRAT/SLIT/MCFG sobre slices fornecidos; testes de registros válidos/desconhecidos, truncamento, reserved fields, overflow, ECAM windows e limites | **INTEGRATED; parser-only**; não lê tabelas vivas, não faz APIC programming, MMIO ou PCI config access |
+| Revisão independente da PR #45 | PR #45 e decisão explícita do proprietário | Nenhuma review submission ou inline thread registrada; a revisão foi dispensada pelo mantenedor | **WAIVED BY OWNER**; não apresentar como aprovação independente |
+| H0.4.1 mapping-contract candidate | PR [#46](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio), branch `integration/ba-backbone-h0.4.1-mapping-contract`, code/test SHA `2b2d370866a3c57c06135d45f658ef4c137486d7`; `physical_memory.rs` | Requests não falsificáveis e page-aligned, revisão do snapshot, provider read-only unsafe trait, lease RAII; 138/138 testes UEFI; rustfmt, Clippy default/QEMU, build PE/COFF e QEMU/OVMF; BA Core, K.BA, Bridge, RAPL e License Policy | **CANDIDATE / CI PASS 6/6**; merge pendente neste snapshot; não implementa mapper físico |
+| Payloads ACPI/SMBIOS lidos fisicamente, PCIe enumerado, installer/Bootstrap/Supervisor/Native | Nenhum provider ou recibo físico ligado ao merge #45 | PR #45 limita H0.5 a slices; PR #46 é somente a camada de contrato de mapping | **NOT IMPLEMENTED / NOT RUN** |
+
+**Regra de promoção:** a camada H0.4.1 só deve ser declarada integrada após CI no SHA final e merge. O backend físico só poderá ser declarado após implementação de provider com ownership de memória, validação real do map generation e testes de lifecycle/handoff; a interface por si só não comprova mapeamento.

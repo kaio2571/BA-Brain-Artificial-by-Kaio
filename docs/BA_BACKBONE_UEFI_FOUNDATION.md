@@ -157,8 +157,9 @@ Integrity rules:
 - [x] Presence inventory of ACPI 1.x/2.0+ and SMBIOS legacy/3.x GUIDs in the UEFI Configuration Table; pointer nullness only, without dereferencing or validating payloads (H0.2; software/VM validation PASS on code/test HEAD `a9af12e`).
 - [x] H0.3: implement and validate pure, bounded ACPI RSDP/SDT/RSDT/XSDT and SMBIOS 2.x/3.x parsers over supplied slices; this validates parser contracts, not live firmware payloads.
 - [x] H0.4: validate minimum ACPI/SMBIOS Configuration Table entry-point intervals against the captured UEFI Memory Map; enforce memory-type allowlists, full coverage in one descriptor, checked physical-address bounds, descriptor limits and fail-closed duplicate GUID handling. This is range evidence only.
+- [x] H0.4.1 contract layer: create non-forgeable, page-aligned mapping requests bound to one validated descriptor and a nonzero memory-map revision; define a read-only provider contract and RAII lease with mismatch rejection and drop-based release. Implementation and validation: PR #46 candidate; code/test SHA `2b2d370866a3c57c06135d45f658ef4c137486d7`, 138/138 tests and 6/6 workflows PASS. Merge is pending in this snapshot; mapper backend and physical read remain unimplemented.
 - [ ] Map and read physical ACPI/SMBIOS payloads through a separately reviewed mapping/lifetime contract; no physical dereference is implemented by H0.4.
-- [ ] Parse MADT/SRAT/SLIT/MCFG for APIC, NUMA and PCIe topology; no topology data is claimed by H0.2/H0.3/H0.4.
+- [x] H0.5: implement bounded MADT/SRAT/SLIT/MCFG parsers over caller-supplied slices; validates structures and emits metadata only (PR #45). No live firmware payload read or PCI configuration access is implied.
 - [ ] Enumerate PCI root bridges and PCIe topology without writing configuration registers.
 - [ ] Stable physical-device identity across boots; current handle ordinals and Device Path fingerprints are not persistent identities.
 - [x] No disk mutation during discovery.
@@ -470,3 +471,10 @@ Exact-head PR workflows: UEFI 47720775365, BA Core 47720775351, K.BA Runtime 477
 
 
 **Atualização pós-merge (2026-12-07):** PR #44 está integrada à `main` no commit `db43b999bdbfcfe008428cc8949694cfc10d3010`. Os seis workflows passaram no code/test SHA, foram repetidos no HEAD documental e passaram novamente no push pós-merge. A revisão independente foi dispensada por autorização explícita do mantenedor; nenhum parecer independente é alegado. O estado de H0.3/H0.4 passa a ser INTEGRATED / SOFTWARE-VALIDATED, com os limites desta seção preservados: não há mapping, dereference, leitura real de payloads, topologia completa, installer, Bootstrap ou validação física no Zyphon.
+
+
+## Atualização de maturidade pós-PR #45 e candidato H0.4.1 (2026-12-07)
+
+PR #45 integrou H0.5 à `main` no commit `b0b76d1debc626bea00e65b0ca85bf81cca3b9e4`: MADT, SRAT, SLIT e MCFG agora possuem parsers bounded sobre buffers fornecidos. A validação da PR passou 6/6 workflows e 123 testes UEFI no HEAD `0f531e4106beba1da701a5c7b9345b8228c2f689`; o resultado não prova leitura de firmware físico.
+
+A PR #46 desenvolve a camada de contrato H0.4.1 em `ba_backbone/src/physical_memory.rs`: request de janela page-aligned, revisão do snapshot, provider de mapping somente leitura, validação de endereço/tamanho/revisão e lease RAII. O code/test SHA `2b2d370866a3c57c06135d45f658ef4c137486d7` passou 138/138 testes UEFI, rustfmt, Clippy default/QEMU, build PE/COFF e QEMU/OVMF; os seis workflows de PR passaram. O merge ainda está pendente neste snapshot. Não há implementação de page tables, mapper UEFI/kernel, dereferência física ou leitura de payload ACPI/SMBIOS. O backend concreto deverá respeitar ownership do mapa e o handoff definido pelo Bootstrap.

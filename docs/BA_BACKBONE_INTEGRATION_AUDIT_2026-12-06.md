@@ -257,3 +257,17 @@ Hosted/Sovereign/Native remain distinct modes. H0.1/H0.2 in `main` are partial H
 ### Distinção das linhas upstream
 
 As PRs upstream #63, #73, #104 e #105 já foram portadas seletivamente no fork por #43 e documentação/linhas correlatas. A PR upstream #68 continua uma linha documental original separada; seu mapa mestre não foi presumido como merge. A cadeia upstream #131/#132 (executor de memória bounded em K.BA/Linux/cgroup) tem escopo diferente de H0.4.1: ela prova alocação sob limites do host e não mapeamento/leitura de tabelas firmware via UEFI. PRs upstream abertas ou branches remotas não representam código integrado ao fork sem port, CI e merge próprios.
+
+
+## 11. Reconciliação pós-merge — PR #45 / H0.5 (2026-12-07)
+
+**Estado Git verificado:** `main` no commit `b0b76d1debc626bea00e65b0ca85bf81cca3b9e4`; PR [#45](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/45) merged. A validação ocorreu no HEAD `0f531e4106beba1da701a5c7b9345b8228c2f689`: seis workflows PASS, incluindo UEFI com 123 testes, PE/COFF e QEMU/OVMF. A revisão independente foi dispensada por autorização explícita do mantenedor; não houve parecer independente.
+
+- **H0.5:** `ba_backbone/src/acpi_topology.rs` fornece parsers bounded para MADT, SRAT, SLIT e MCFG sobre slices fornecidos; trata comprimentos, limites, campos reservados, overflow, matrizes e janelas ECAM. Não realiza mapping, dereference físico, MMIO, APIC programming ou PCI configuration read/write.
+- **Mapa arquitetural:** `docs/BA_ARCHITECTURE_MASTER_MAP.md` foi incorporado seletivamente e permanece um mapa normativo/histórico; o estado de implementação atual deve ser lido no `BA_IMPLEMENTATION_STATUS.md` e no Claims Ledger.
+- **H0.4.1 — candidata PR #46 validada:** `physical_memory.rs` prepara requests page-aligned depois da validação H0.4, prende a request a uma revisão não nula do snapshot e define uma fronteira de provider read-only com lease RAII. Code/test SHA `2b2d370866a3c57c06135d45f658ef4c137486d7`: 138/138 testes UEFI, fmt, Clippy default/QEMU, build PE/COFF e QEMU/OVMF; seis workflows PASS. O merge ainda está pendente neste snapshot.
+- **Sem backend físico:** ainda não existe provider UEFI/kernel que construa page tables, garanta ownership ou leia payloads ACPI/SMBIOS vivos. O contrato não concede autoridade de hardware e não prova uma dereferência física válida.
+- **Próximas dependências:** concluir CI e integrar a camada de contrato; desenhar o Bootstrap e a ABI de handoff; só então implementar e validar um provider de mapping na fase que detenha ownership. Depois, H0.6 deve descobrir PCIe sem writes e sem confundir MCFG com leitura de config space.
+- **Ainda fora do escopo:** installer, Bootstrap, `ExitBootServices()`, Boot Manager/Recovery, kernel handoff, supervisor Sovereign, IOMMU/DMA, Native environment e cold boot físico no Zyphon.
+
+Esta seção substitui a sequência futura anterior que colocava H0.5 como pendente; as seções anteriores permanecem snapshots históricos de suas datas.
