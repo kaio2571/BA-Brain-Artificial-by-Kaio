@@ -458,9 +458,9 @@ The current policy rejects hybrid MBR/GPT. It does not attempt to reconcile lega
 
 ## 17. H0.3 / H0.4 evidence boundary (Draft PR #44)
 
-Exact code/test HEAD: `71ab1f0bebb21cbb5156a4a9d57a8923df5a7a6b`.
+Exact code/test HEAD: `e24a7523e6251b8d33f21e630e5593b6dd0eeb81`.
 
-- H0.3 parser fixtures validate bounded byte-slice parsing and checksum/structure rules, including SMBIOS 2.1 and later Type 127 behavior.
+- H0.3 parser fixtures validate bounded byte-slice parsing and checksum/structure rules, including pre-2.2 SMBIOS (2.0/2.1) and Type 127 behavior from 2.2 onward.
 - H0.4 validates only the minimum entry-point prefix for each unique standard Configuration Table GUID. It uses the same captured UEFI Memory Map snapshot for all candidate checks and rejects duplicate GUIDs without selecting an arbitrary pointer.
 - Physical interval arithmetic uses a 128-bit exclusive endpoint so the valid boundary at 2^64 is representable. Address ranges must be wholly contained in one permitted descriptor; adjacent descriptors are not joined.
 - ACPI permits only EfiACPIReclaimMemory / EfiACPIMemoryNVS; SMBIOS permits EfiBootServicesData, EfiRuntimeServicesData, EfiACPIReclaimMemory and EfiACPIMemoryNVS.
