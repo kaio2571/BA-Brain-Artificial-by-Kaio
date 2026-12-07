@@ -308,6 +308,10 @@ pub fn parse_smbios_entry_point(bytes: &[u8]) -> Result<SmbiosEntryPointInfo, Fi
         if bytes.len() < SMBIOS_64_ENTRY_POINT_MIN_LEN {
             return Err(FirmwareTableError::Truncated);
         }
+        let major_version = bytes[7];
+        if major_version < 3 {
+            return Err(FirmwareTableError::UnsupportedRevision);
+        }
         let length = usize::from(bytes[6]);
         if length < SMBIOS_64_ENTRY_POINT_MIN_LEN {
             return Err(FirmwareTableError::InvalidLength);
@@ -337,7 +341,7 @@ pub fn parse_smbios_entry_point(bytes: &[u8]) -> Result<SmbiosEntryPointInfo, Fi
         }
         return Ok(SmbiosEntryPointInfo {
             kind: SmbiosEntryPointKind::V3_64Bit,
-            major_version: bytes[7],
+            major_version,
             minor_version: bytes[8],
             document_revision: bytes[9],
             entry_point_revision: bytes[10],
@@ -353,6 +357,10 @@ pub fn parse_smbios_entry_point(bytes: &[u8]) -> Result<SmbiosEntryPointInfo, Fi
     }
     if bytes.len() < SMBIOS_32_ENTRY_POINT_MIN_LEN {
         return Err(FirmwareTableError::Truncated);
+    }
+    let major_version = bytes[6];
+    if major_version < 2 {
+        return Err(FirmwareTableError::UnsupportedRevision);
     }
     let length = usize::from(bytes[5]);
     if length < SMBIOS_32_ENTRY_POINT_MIN_LEN {
@@ -401,7 +409,7 @@ pub fn parse_smbios_entry_point(bytes: &[u8]) -> Result<SmbiosEntryPointInfo, Fi
 
     Ok(SmbiosEntryPointInfo {
         kind: SmbiosEntryPointKind::V2_32Bit,
-        major_version: bytes[6],
+        major_version,
         minor_version: bytes[7],
         document_revision: bytes[30],
         entry_point_revision: bytes[10],
@@ -506,9 +514,6 @@ pub fn validate_smbios_table(
 
         cursor = string_end;
         if structure_type == 127 && !legacy_smbios_21 {
-            if formatted_length != 4 {
-                return Err(FirmwareTableError::InvalidStructureLength);
-            }
             if let Some(expected_count) = entry_point.structure_count {
                 if usize::from(expected_count) != structure_count {
                     return Err(FirmwareTableError::StructureCountMismatch);
@@ -882,6 +887,21 @@ mod tests {
         assert_eq!(summary.consumed_bytes as usize, table.len());
         assert_eq!(summary.trailing_bytes, 0);
         assert!(!summary.end_marker_present);
+    }
+
+    #[test]
+    fn smbios_end_marker_accepts_a_larger_formatted_area() {
+        let mut table = make_smbios_table(&[0x0400]);
+        let marker_offset = table.len() - 6;
+        table[marker_offset + 1] = 5;
+        table.insert(marker_offset + 4, 0x5a);
+        let eps = parse_smbios_entry_point(&make_smbios_v3_entry(1024))
+            .expect("valid SMBIOS 3.x EPS");
+        let summary = validate_smbios_table(&table, &eps)
+            .expect("Type 127 has a variable length in the SMBIOS specification");
+
+        assert!(summary.end_marker_present);
+        assert_eq!(summary.trailing_bytes, 0);
     }
 
     #[test]
