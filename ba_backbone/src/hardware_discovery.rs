@@ -21,6 +21,8 @@ use crate::{
     parse_device_path, BlockDeviceMetadata, BlockInventorySummary, DevicePathParentResolution,
     DevicePathParentResolver, MediaCapacity, MemoryMapSummary,
 };
+use core::ffi::c_void;
+use core::ptr;
 use uefi::boot::{self, OpenProtocolAttributes, OpenProtocolParams, SearchType};
 use uefi::mem::memory_map::{MemoryMap, MemoryType};
 use uefi::proto::device_path::DevicePath;
@@ -34,8 +36,6 @@ use uefi_raw::protocol::pci::root_bridge::{
 use core::ffi::c_void;
 use core::ptr;
 use uefi::{Handle, Status};
-
-
 
 const MAX_ROOT_RESOURCE_BYTES: usize =
     MAX_ROOT_RESOURCE_DESCRIPTORS * (3 + 0x2B) + 2;
