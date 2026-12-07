@@ -7,7 +7,7 @@ SPDX-License-Identifier: GPL-3.0-only
 
 **Baseline funcional histórica auditada antes da PR #32:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`. A PR #39 acrescentou o incremento funcional de continuidade documentado abaixo; seu merge commit é `ae3be53cf94fdc208b3db313ee5b62c91e5b0bd6`.  
 **Snapshot de verificação Stage 0:** `161309009e5f8eadf59c457859d83933ec80b75a` (merge da PR #32, 2026-12-03). A atualização alterou documentação, workflows e a ferramenta de status, sem alterar crates Rust ou manifestos Cargo.  
-**Último incremento funcional do BACKBONE integrado:** PR #45, squash merge `b0b76d1debc626bea00e65b0ca85bf81cca3b9e4` (H0.5 MADT/SRAT/SLIT/MCFG); PR #44 integrou H0.3/H0.4 e PR #43 integrou UEFI Foundation, H0.1 e H0.2. O HEAD corrente de `main` deve sempre ser lido do Git.
+**Último incremento funcional do BACKBONE integrado:** PR #47, squash merge `ddd21b3d59682df1716ecd5ccf029b14b00ccb64` (H0.6 PCI configuration discovery read-only); PR #46 integrou o contrato H0.4.1, PR #45 integrou H0.5, PR #44 integrou H0.3/H0.4 e PR #43 integrou UEFI Foundation/H0.1/H0.2. O HEAD corrente de `main` deve sempre ser lido do Git.
 **Cabeçalho dinâmico:** executar `python3 scripts/generate_ba_status_header.py` no checkout para produzir branch, HEAD, estado do worktree e contagens lexicais de atributos de teste Rust em código, excluindo comentários e strings.  
 **Matriz promessa↔código:** [BA_PROMISE_VS_CODE.md](BA_PROMISE_VS_CODE.md).  
 **Alegações vinculadas a SHA:** [BA_CLAIMS_LEDGER.md](BA_CLAIMS_LEDGER.md).  
@@ -229,9 +229,9 @@ Detailed workflow/run provenance and limits: [BA_ADAPTIVE_CYCLE_VALIDATION_RECOR
 **State:** MERGED. The maintainer expressly waived independent review for PR #42; this is not independent technical approval. Physical validation of the consolidated code on Zyphon, causal workload benefit and runtime overhead campaigns remain NOT RUN. Software CI does not establish market readiness or authorize host actuation.
 
 
-## BA BACKBONE — H0.1–H0.5 + H0.4.1 integrados (2026-12-07)
+## BA BACKBONE — H0.1–H0.6 + H0.4.1 integrados (2026-12-07)
 
-**HEAD de `main` verificado:** `b0b76d1debc626bea00e65b0ca85bf81cca3b9e4` — PR [#45](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/45), squash merge. A PR #45 integrou o mapa arquitetural mestre e os parsers ACPI bounded de topologia; o HEAD de validação da PR foi `0f531e4106beba1da701a5c7b9345b8228c2f689`.
+**HEAD de `main` verificado:** `ddd21b3d59682df1716ecd5ccf029b14b00ccb64` — PR [#47](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/47), squash merge. A PR #47 integrou a primeira camada H0.6 de descoberta PCI/PCIe read-only por root bridge UEFI. Code/test SHA `45b62e6f13b2beb7eb89faa4f614f011868a3974`; 160/160 testes, Clippy default/QEMU, PE/COFF e QEMU/OVMF passaram.
 
 - **Gate A / UEFI Foundation:** BA Setup EFI `no_std`, build PE/COFF e smoke QEMU/OVMF. A evidência é software/VM, não cold boot físico no Zyphon.
 - **H0.1 / Hosted inventory:** inventário Linux PCI/USB read-only no BA Core.
@@ -240,12 +240,12 @@ Detailed workflow/run provenance and limits: [BA_ADAPTIVE_CYCLE_VALIDATION_RECOR
 - **H0.4:** prova de cobertura do intervalo das entry points no UEFI Memory Map, com allowlists por finalidade e falha fechada. Não cria mapping nem autoriza dereferência.
 - **H0.5 — integrado pela PR #45:** parsers bounded MADT, SRAT, SLIT e MCFG sobre buffers fornecidos; validam estrutura e produzem metadados. Não leem as tabelas vivas do firmware nem acessam configuração PCIe.
 - **H0.4.1 — contrato integrado pela PR #46:** `physical_memory.rs` prepara requests alinhados a páginas, presos a uma revisão do mapa, exige um único descritor validado e define provider read-only com lease RAII. Code/test SHA `2b2d370866a3c57c06135d45f658ef4c137486d7`: 138/138 testes UEFI, rustfmt, Clippy default e features QEMU/GPT, build PE/COFF e smoke QEMU/OVMF; seis workflows PASS. Squash merge na `main`: `8178803af1c7872b020d1556a83134907e185805`; os seis workflows pós-merge também passaram.
-- **H0.6 — PCIe Discovery:** enumeração de root bridges, funções, capacidades e relações topológicas ainda não implementada.
+- **H0.6 — integrado pela PR #47:** parser bounded dos resource descriptors de Root Bridge I/O e scanner read-only do PCI Configuration Space. Limites: 8 root bridges por execução, 32 resource descriptors, 8 bus windows por root, 512 funções e 32.768 config reads por root. Lê somente DWORDs nos offsets `0x00`, `0x08`, `0x0C` e `0x18`; registra Vendor/Device/Class/Header e relações de bridge. Não escreve configuração, não lê BAR/MMIO/port I/O/DMA, não programa interrupções nem inicia drivers. A identidade BDF é escopada ao snapshot/segmento/root bridge atual, não uma identidade física persistente.
 - **Gates C–F:** installer, Bootstrap, ABI de boot, ExitBootServices(), Boot Manager, Recovery e prova end-to-end ainda não implementados.
 - **P3–P5:** Platform Supervisor, isolamento IOMMU/DMA, Native Operating Environment e autoridade progressiva continuam sendo objetivos arquiteturais, não capacidades disponíveis.
 
-**Validação da PR #45:** seis workflows de PR passaram no HEAD exato `0f531e4106beba1da701a5c7b9345b8228c2f689`, incluindo 123 testes UEFI e QEMU/OVMF. A revisão independente foi dispensada por autorização explícita do mantenedor; não houve parecer independente.
+**Validação da PR #47:** [workflow UEFI](`https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47743442486`) e [License Policy](`https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47743442425`) passaram no HEAD de código `45b62e6f13b2beb7eb89faa4f614f011868a3974`: 160/160 testes, rustfmt, Clippy default e QEMU/GPT, build release UEFI, verificação PE/COFF e smoke QEMU/OVMF. O smoke exige um marcador debugcon emitido somente após uma leitura PCI Configuration bem-sucedida por Root Bridge I/O UEFI. A revisão independente não foi registrada; não alegar parecer independente.
 
-**Limite físico:** nenhuma leitura real de payload ACPI/SMBIOS, instalação, cold boot UEFI ou handoff físico no Zyphon foi demonstrada. O mapper físico concreto ainda não existe; o contrato H0.4.1 não deve ser confundido com execução de mapping.
+**Limite físico e operacional:** H0.6 prova o caminho de leitura de configuração PCI em OVMF, não em hardware físico no Zyphon. Não há leitura de payload ACPI/SMBIOS vivo, mapper físico UEFI/kernel, BAR sizing, MMIO, I/O, DMA, interrupt routing, driver binding, installer, Bootstrap, `ExitBootServices()` ou handoff físico. H0.4.1 continua sendo apenas o contrato de mapping/lifecycle; não existe ainda provider físico.
 
 Consulte [BA_BACKBONE_INTEGRATION_AUDIT_2026-12-06.md](BA_BACKBONE_INTEGRATION_AUDIT_2026-12-06.md), [Claims Ledger](BA_CLAIMS_LEDGER.md), [UEFI Foundation](BA_BACKBONE_UEFI_FOUNDATION.md) e [Roadmap](BA_ROADMAP.md).
