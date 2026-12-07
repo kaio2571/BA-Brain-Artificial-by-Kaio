@@ -501,10 +501,10 @@ Estado atual:
 - **H0.3:** parsers ACPI RSDP/SDT/RSDT/XSDT e SMBIOS 2.x/3.x sobre slices.
 - **H0.4:** range coverage no UEFI Memory Map; não cria mapping ou dereference.
 - **H0.5:** parsers bounded MADT/SRAT/SLIT/MCFG sobre buffers fornecidos; não lê tabelas físicas nem acessa PCI config space.
-- **H0.4.1:** a camada de contrato para mapping read-only e lifecycle está implementada na candidata PR #46 e passou 138/138 testes UEFI + 6/6 workflows no code/test SHA `2b2d370866a3c57c06135d45f658ef4c137486d7`; o merge ainda está pendente neste snapshot. Mesmo após integração, o backend físico continuará pendente até existir um provider real com ownership e handoff definidos.
+- **H0.4.1 — integrado:** a camada de contrato para mapping read-only e lifecycle foi integrada pela PR #46 no squash `8178803af1c7872b020d1556a83134907e185805`; passou 138/138 testes UEFI + 6/6 workflows de PR no code/test SHA `2b2d370866a3c57c06135d45f658ef4c137486d7` e 6/6 workflows pós-merge. O backend físico continuará pendente até existir um provider real com ownership e handoff definidos.
 
 Próximos:
-- integrar o contrato H0.4.1 após a CI exata já aprovada no code/test SHA acima;
+- projetar o provider físico de mapping somente depois de definir Bootstrap, ownership do mapa e handoff de páginas;
 - implementar o provider físico somente no contexto de Bootstrap/kernel que possua o mapa e a vida útil das páginas;
 - reconciliar topologia ACPI com CPUID, SMBIOS e inventário de dispositivos sem extrapolar observações;
 - implementar PCIe discovery read-only com barreiras de autoridade;
@@ -608,6 +608,6 @@ The platform architecture above remains the normative responsibility model; this
 - **H0.4:** UEFI Memory Map interval coverage contract for minimum firmware entry-point ranges.
 - **Validation:** PR #44 code/test SHA `e24a7523e6251b8d33f21e630e5593b6dd0eeb81` passed 6/6 PR workflows, including 94 UEFI crate tests and QEMU/OVMF; final documentation HEAD and merge SHA each passed six workflows.
 
-**Implementation status after PR #45:** UEFI Foundation and H0.1–H0.5 are integrated in `main` at `b0b76d1debc626bea00e65b0ca85bf81cca3b9e4`. H0.5 parsers operate on caller-supplied buffers only. The H0.4.1 mapping-contract layer is implemented in PR #46 candidate branch and passed 138 UEFI tests plus all six PR workflows on code/test SHA `2b2d370866a3c57c06135d45f658ef4c137486d7`; merge is pending in this snapshot. A concrete physical mapper, live firmware-table reads, PCIe config-space access, installer, Bootstrap, `ExitBootServices()`, Boot Manager, Recovery, Platform Supervisor, hypervisor, IOMMU/DMA enforcement and Native environment remain unimplemented. No physical BACKBONE cold boot has been validated on Zyphon. The PR #45 independent review was waived by explicit owner authorization; no independent review verdict is claimed.
+**Implementation status after PR #46:** UEFI Foundation, H0.1–H0.5 and the H0.4.1 mapping-contract layer are integrated in `main` at `8178803af1c7872b020d1556a83134907e185805`. H0.5 parsers operate on caller-supplied buffers only. H0.4.1 passed 138 UEFI tests, all six PR workflows on code/test SHA `2b2d370866a3c57c06135d45f658ef4c137486d7`, and all six post-merge workflows. A concrete physical mapper, live firmware-table reads, PCIe config-space access, installer, Bootstrap, `ExitBootServices()`, Boot Manager, Recovery, Platform Supervisor, hypervisor, IOMMU/DMA enforcement and Native environment remain unimplemented. No physical BACKBONE cold boot has been validated on Zyphon. The PR #45 independent review was waived by explicit owner authorization; no independent review verdict is claimed.
 
 This status note does not change the authority boundaries defined above: Hosted remains host-controlled; Sovereign and Native remain target modes, not implemented capabilities. See [BA_IMPLEMENTATION_STATUS.md](BA_IMPLEMENTATION_STATUS.md) and [BA_CLAIMS_LEDGER.md](BA_CLAIMS_LEDGER.md) for canonical maturity and exact claims.
