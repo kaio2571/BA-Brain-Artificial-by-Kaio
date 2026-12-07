@@ -1009,7 +1009,7 @@ mod tests {
     #[test]
     fn config_read_failures_abort_instead_of_returning_a_partial_snapshot() {
         let functions = [endpoint(0, 1, 0, 0x1002, 0x731F)];
-        let mut fake = FakePciConfig::new(&functions).with_failure(2);
+        let mut fake = FakePciConfig::new(&functions).with_failure(3);
         let result = scan_pci_root_bridge(
             &mut fake,
             SEGMENT,
