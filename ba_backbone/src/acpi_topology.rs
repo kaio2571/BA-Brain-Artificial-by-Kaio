@@ -837,6 +837,39 @@ mod tests {
     }
 
     #[test]
+    fn madt_validates_interrupt_overrides_and_nmi_records() {
+        let mut entries = record(2, 10);
+        entries[3] = 9;
+        entries[4..8].copy_from_slice(&33_u32.to_le_bytes());
+        entries[8..10].copy_from_slice(&5_u16.to_le_bytes());
+
+        let mut nmi_source = record(3, 8);
+        nmi_source[2..4].copy_from_slice(&5_u16.to_le_bytes());
+        nmi_source[4..8].copy_from_slice(&44_u32.to_le_bytes());
+        entries.extend_from_slice(&nmi_source);
+
+        let mut local_nmi = record(4, 6);
+        local_nmi[2] = 7;
+        local_nmi[3..5].copy_from_slice(&5_u16.to_le_bytes());
+        local_nmi[5] = 1;
+        entries.extend_from_slice(&local_nmi);
+
+        let mut x2apic_nmi = record(10, 12);
+        x2apic_nmi[2..4].copy_from_slice(&5_u16.to_le_bytes());
+        x2apic_nmi[4..8].copy_from_slice(&0xffff_ffff_u32.to_le_bytes());
+        x2apic_nmi[8] = 1;
+        entries.extend_from_slice(&x2apic_nmi);
+
+        let table = madt(&entries, 0xfee0_0000);
+        let parsed = parse_madt(&table).unwrap();
+        assert_eq!(parsed.summary.interrupt_source_override_count, 1);
+        assert_eq!(parsed.summary.nmi_source_count, 1);
+        assert_eq!(parsed.summary.local_apic_nmi_count, 1);
+        assert_eq!(parsed.summary.x2apic_nmi_count, 1);
+        assert_eq!(parsed.subtables().count(), 4);
+    }
+
+    #[test]
     fn madt_rejects_more_than_the_subtable_cap() {
         let mut entries = Vec::new();
         for _ in 0..=MAX_ACPI_SUBTABLES {
@@ -873,6 +906,76 @@ mod tests {
         assert_eq!(parsed.summary.processor_x2apic_affinity_count, 1);
         assert_eq!(parsed.summary.maximum_proximity_domain, Some(4));
         assert_eq!(parsed.subtables().count(), 3);
+    }
+
+    #[test]
+    fn srat_validates_gicc_its_and_generic_device_affinities() {
+        let mut entries = record(3, 18);
+        entries[2..6].copy_from_slice(&7_u32.to_le_bytes());
+        entries[10..14].copy_from_slice(&1_u32.to_le_bytes());
+        entries[14..18].copy_from_slice(&2_u32.to_le_bytes());
+
+        let mut its = record(4, 12);
+        its[2..6].copy_from_slice(&8_u32.to_le_bytes());
+        its[8..12].copy_from_slice(&3_u32.to_le_bytes());
+        entries.extend_from_slice(&its);
+
+        let mut initiator = record(5, 32);
+        initiator[3] = 0;
+        initiator[4..8].copy_from_slice(&9_u32.to_le_bytes());
+        initiator[8..16].copy_from_slice(b"ACPI0001");
+        initiator[16..20].copy_from_slice(&1_u32.to_le_bytes());
+        initiator[24..28].copy_from_slice(&3_u32.to_le_bytes());
+        entries.extend_from_slice(&initiator);
+
+        let mut port = record(6, 32);
+        port[3] = 1;
+        port[4..8].copy_from_slice(&10_u32.to_le_bytes());
+        port[8..10].copy_from_slice(&2_u16.to_le_bytes());
+        port[10..12].copy_from_slice(&0x1234_u16.to_le_bytes());
+        port[24..28].copy_from_slice(&1_u32.to_le_bytes());
+        entries.extend_from_slice(&port);
+
+        let table = srat(&entries);
+        let parsed = parse_srat(&table).unwrap();
+        assert_eq!(parsed.summary.gicc_affinity_count, 1);
+        assert_eq!(parsed.summary.its_affinity_count, 1);
+        assert_eq!(parsed.summary.generic_initiator_count, 1);
+        assert_eq!(parsed.summary.generic_port_count, 1);
+        assert_eq!(parsed.summary.maximum_proximity_domain, Some(10));
+        assert_eq!(parsed.subtables().count(), 4);
+    }
+
+    #[test]
+    fn srat_rejects_invalid_generic_handle_type_reserved_bytes_and_flags() {
+        let mut invalid_type = record(5, 32);
+        invalid_type[3] = 2;
+        assert_eq!(
+            parse_srat(&srat(&invalid_type)).unwrap_err(),
+            FirmwareTableError::InvalidReservedField
+        );
+
+        let mut invalid_acpi_handle = record(5, 32);
+        invalid_acpi_handle[20] = 1;
+        assert_eq!(
+            parse_srat(&srat(&invalid_acpi_handle)).unwrap_err(),
+            FirmwareTableError::InvalidReservedField
+        );
+
+        let mut invalid_pci_handle = record(6, 32);
+        invalid_pci_handle[3] = 1;
+        invalid_pci_handle[12] = 1;
+        assert_eq!(
+            parse_srat(&srat(&invalid_pci_handle)).unwrap_err(),
+            FirmwareTableError::InvalidReservedField
+        );
+
+        let mut invalid_flags = record(6, 32);
+        invalid_flags[24..28].copy_from_slice(&4_u32.to_le_bytes());
+        assert_eq!(
+            parse_srat(&srat(&invalid_flags)).unwrap_err(),
+            FirmwareTableError::InvalidReservedField
+        );
     }
 
     #[test]
