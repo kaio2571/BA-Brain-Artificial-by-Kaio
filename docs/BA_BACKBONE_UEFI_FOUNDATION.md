@@ -5,7 +5,7 @@
 Copyright (C) 2026 K410Sh4  
 SPDX-License-Identifier: GPL-3.0-only
 
-**Status:** UEFI FOUNDATION + PLATFORM DISCOVERY H0.2 INTEGRATED; H0.3 ACPI/SMBIOS PURE PARSERS IN DRAFT PR #44  
+**Status:** UEFI FOUNDATION + PLATFORM DISCOVERY H0.1/H0.2 INTEGRATED; H0.3 ACPI/SMBIOS PARSERS + H0.4 UEFI MEMORY-RANGE CONTRACT VALIDATED IN DRAFT PR #44 (NOT MERGED)  
 **Development branch:** `feature/ba-backbone-uefi-foundation-v0.1`  
 **Baseline:** `main` at `b8a8447625973f931ad587819bc0b0c79abdfdb2`  
 **Scope:** first native firmware-started execution path for BA BACKBONE.
@@ -155,9 +155,10 @@ Integrity rules:
 - [x] Device Path byte inventory, node count and diagnostic fingerprint; CI passed in run `45075527419`.
 - [x] Device Path node parsing and current-session parent/partition relationship matching; CI passed in run `45077003561`.
 - [x] Presence inventory of ACPI 1.x/2.0+ and SMBIOS legacy/3.x GUIDs in the UEFI Configuration Table; pointer nullness only, without dereferencing or validating payloads (H0.2; software/VM validation PASS on code/test HEAD `a9af12e`).
-- [ ] Validate and parse RSDP/RSDT/XSDT and SMBIOS entry points/structures with bounded physical-memory range checks and checksums.
-- [ ] Acquire/map ACPI/SMBIOS firmware payloads through a memory-map-validated bounded access contract (H0.4); H0.3 parser-only fixtures do not authorize physical dereference.
-- [ ] Parse MADT/SRAT/SLIT/MCFG for APIC, NUMA and PCIe topology; no topology data is claimed by H0.2/H0.3.
+- [x] H0.3: implement and validate pure, bounded ACPI RSDP/SDT/RSDT/XSDT and SMBIOS 2.x/3.x parsers over supplied slices; this validates parser contracts, not live firmware payloads.
+- [x] H0.4: validate minimum ACPI/SMBIOS Configuration Table entry-point intervals against the captured UEFI Memory Map; enforce memory-type allowlists, full coverage in one descriptor, checked physical-address bounds, descriptor limits and fail-closed duplicate GUID handling. This is range evidence only.
+- [ ] Map and read physical ACPI/SMBIOS payloads through a separately reviewed mapping/lifetime contract; no physical dereference is implemented by H0.4.
+- [ ] Parse MADT/SRAT/SLIT/MCFG for APIC, NUMA and PCIe topology; no topology data is claimed by H0.2/H0.3/H0.4.
 - [ ] Enumerate PCI root bridges and PCIe topology without writing configuration registers.
 - [ ] Stable physical-device identity across boots; current handle ordinals and Device Path fingerprints are not persistent identities.
 - [x] No disk mutation during discovery.
@@ -217,7 +218,7 @@ The Rust UEFI target supports `no_std` cross-compilation and emits PE32+ images.
 
 ## 11. Next implementation action
 
-Gate A, Device Inventory, Device Path/GPT read-only probing and H0.2 are integrated in the fork `main` by PR #43. H0.2 CPUID/configuration-table presence passed software/VM validation on PR HEAD `e6b166fb29b3ec7457d3b09cadee5d9a59932e3f` (63 tests; QEMU/OVMF smoke). This is not persistent physical identity: Device Path fingerprints and current handle ordinals are diagnostic/topological only. H0.3 now exists as a pure parser candidate in Draft PR #44: it validates ACPI RSDP/SDT/RSDT/XSDT and SMBIOS 2.x/3.x entry points/structure boundaries on supplied slices only. Neither H0.2 nor H0.3 reads the physical firmware payloads advertised by UEFI Configuration Table; no full CPU/NUMA/PCIe topology is claimed. H0.4 must establish bounded address-range validation against the UEFI memory map and a safe mapping lifecycle before any such dereference. Disk-writing code remains out of scope.
+Gate A, Device Inventory, Device Path/GPT read-only probing and H0.2 are integrated in the fork `main` by PR #43. H0.2 reads CPUID only from the logical processor executing BA Setup and records ACPI/SMBIOS Configuration Table GUID presence. H0.3 and H0.4 are implemented in Draft PR #44, not in `main`: H0.3 validates ACPI RSDP/SDT/RSDT/XSDT and SMBIOS 2.x/3.x structures on caller-supplied slices; H0.4 checks the minimum entry-point intervals against the UEFI Memory Map. On exact code/test HEAD `71ab1f0bebb21cbb5156a4a9d57a8923df5a7a6b`, the crate passed 94 tests, both Clippy configurations, PE/COFF build and QEMU/OVMF smoke; six PR workflows passed. H0.4 does not dereference, map or read table payloads. No complete CPU/APIC/NUMA/PCIe topology is claimed. Disk-writing code remains out of scope.
 
 
 ## 12. Device Inventory implementation contract
@@ -454,3 +455,15 @@ Both [push run `45082731585`](https://github.com/K410Sh4/BA-Brain-Artificial-by-
 ### Remaining media-layout policy
 
 The current policy rejects hybrid MBR/GPT. It does not attempt to reconcile legacy MBR partitions with GPT entries. Support for hybrid layouts, protective-MBR variations observed on additional real hardware and physical-device interoperability remains deliberately out of scope until separately specified and tested.
+
+## 17. H0.3 / H0.4 evidence boundary (Draft PR #44)
+
+Exact code/test HEAD: `71ab1f0bebb21cbb5156a4a9d57a8923df5a7a6b`.
+
+- H0.3 parser fixtures validate bounded byte-slice parsing and checksum/structure rules, including SMBIOS 2.1 and later Type 127 behavior.
+- H0.4 validates only the minimum entry-point prefix for each unique standard Configuration Table GUID. It uses the same captured UEFI Memory Map snapshot for all candidate checks and rejects duplicate GUIDs without selecting an arbitrary pointer.
+- Physical interval arithmetic uses a 128-bit exclusive endpoint so the valid boundary at 2^64 is representable. Address ranges must be wholly contained in one permitted descriptor; adjacent descriptors are not joined.
+- ACPI permits only EfiACPIReclaimMemory / EfiACPIMemoryNVS; SMBIOS permits EfiBootServicesData, EfiRuntimeServicesData, EfiACPIReclaimMemory and EfiACPIMemoryNVS.
+- No mapping, physical dereference, payload read, checksum of live firmware tables, installer, Bootstrap, ExitBootServices(), or physical Zyphon validation is claimed.
+
+Exact-head PR workflows: UEFI 47720775365, BA Core 47720775351, K.BA Runtime 47720775550, Bridge 47720775472, RAPL 47720775418 and License 47720775537: all six completed successfully. UEFI workflow reports 94/94 host-independent tests and a successful QEMU/OVMF boot. This is software/VM evidence, not an independent review or physical-host proof.
