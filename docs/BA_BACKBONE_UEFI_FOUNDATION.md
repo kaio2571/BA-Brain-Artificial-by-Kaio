@@ -160,7 +160,7 @@ Integrity rules:
 - [x] H0.4.1 contract layer: create non-forgeable, page-aligned mapping requests bound to one validated descriptor and a nonzero memory-map revision; define a read-only provider contract and RAII lease with mismatch rejection and drop-based release. Implementation and validation: PR #46 merged to main at `8178803af1c7872b020d1556a83134907e185805`; code/test SHA `2b2d370866a3c57c06135d45f658ef4c137486d7`, 138/138 tests and 6/6 PR workflows PASS; six post-merge workflows also PASS. Mapper backend and physical read remain unimplemented.
 - [ ] Map and read physical ACPI/SMBIOS payloads through a separately reviewed mapping/lifetime contract; no physical dereference is implemented by H0.4.
 - [x] H0.5: implement bounded MADT/SRAT/SLIT/MCFG parsers over caller-supplied slices; validates structures and emits metadata only (PR #45). No live firmware payload read or PCI configuration access is implied.
-- [ ] Enumerate PCI root bridges and PCIe topology without writing configuration registers.
+- [x] H0.6: enumerate up to 8 EFI PCI Root Bridge I/O instances; parse up to 32 QWORD resource descriptors/root, retain up to 8 non-overlapping bus windows/root, and scan up to 512 functions and 32,768 PCI config DWORD reads/root. Only offsets 0x00, 0x08, 0x0C and 0x18 are read; no configuration writes, BAR sizing, MMIO, port I/O, DMA, interrupt programming or driver binding. PR #47 merged at `ddd21b3d59682df1716ecd5ccf029b14b00ccb64`; code/test SHA `45b62e6f13b2beb7eb89faa4f614f011868a3974`, 160 tests and UEFI/QEMU/OVMF CI PASS.
 - [ ] Stable physical-device identity across boots; current handle ordinals and Device Path fingerprints are not persistent identities.
 - [x] No disk mutation during discovery.
 
@@ -473,8 +473,17 @@ Exact-head PR workflows: UEFI 47720775365, BA Core 47720775351, K.BA Runtime 477
 **Atualização pós-merge (2026-12-07):** PR #44 está integrada à `main` no commit `db43b999bdbfcfe008428cc8949694cfc10d3010`. Os seis workflows passaram no code/test SHA, foram repetidos no HEAD documental e passaram novamente no push pós-merge. A revisão independente foi dispensada por autorização explícita do mantenedor; nenhum parecer independente é alegado. O estado de H0.3/H0.4 passa a ser INTEGRATED / SOFTWARE-VALIDATED, com os limites desta seção preservados: não há mapping, dereference, leitura real de payloads, topologia completa, installer, Bootstrap ou validação física no Zyphon.
 
 
-## Atualização de maturidade pós-PR #46 — H0.4.1 integrado (2026-12-07)
+## Atualização de maturidade pós-PR #47 — H0.6 integrado (2026-12-07)
 
 PR #45 integrou H0.5 à `main` no commit `b0b76d1debc626bea00e65b0ca85bf81cca3b9e4`: MADT, SRAT, SLIT e MCFG agora possuem parsers bounded sobre buffers fornecidos. A validação da PR passou 6/6 workflows e 123 testes UEFI no HEAD `0f531e4106beba1da701a5c7b9345b8228c2f689`; o resultado não prova leitura de firmware físico.
 
 A PR #46 integrou a camada de contrato H0.4.1 em `ba_backbone/src/physical_memory.rs` no squash `8178803af1c7872b020d1556a83134907e185805`: request de janela page-aligned, revisão do snapshot, provider de mapping somente leitura, validação de endereço/tamanho/revisão e lease RAII. O code/test SHA `2b2d370866a3c57c06135d45f658ef4c137486d7` passou 138/138 testes UEFI, rustfmt, Clippy default/QEMU, build PE/COFF e QEMU/OVMF; os seis workflows de PR e os seis workflows pós-merge passaram. Não há implementação de page tables, mapper UEFI/kernel, dereferência física ou leitura de payload ACPI/SMBIOS. O backend concreto deverá respeitar ownership do mapa e o handoff definido pelo Bootstrap.
+
+
+## H0.6 — PCI Configuration Discovery read-only (PR #47)
+
+A PR [#47](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/47) foi integrada à `main` pelo squash `ddd21b3d59682df1716ecd5ccf029b14b00ccb64`. O code/test SHA `45b62e6f13b2beb7eb89faa4f614f011868a3974` passou 160/160 testes host-independent, rustfmt, Clippy para UEFI padrão e `qemu-smoke,gpt-probe`, build release UEFI, verificação PE/COFF e QEMU/OVMF.
+
+O smoke OVMF agora exige o marcador debugcon `BA_BACKBONE_PCI_ROOT_BRIDGE_OK`, emitido após ao menos uma leitura de configuração PCI bem-sucedida através de `EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL`. Assim, o smoke exercita o caminho H0.6 em firmware virtual, além do boot/GPT. Isto não é validação física no Zyphon.
+
+Limites: até 8 root bridges, 32 resource descriptors e 8 bus windows por root; até 512 funções e 32.768 config DWORD reads por root. São lidos somente offsets `0x00`, `0x08`, `0x0C` e `0x18`. Não há config writes, BAR sizing, MMIO, port I/O, DMA, interrupt setup, resource allocation ou driver binding. BDF identifica a topologia observada no snapshot atual, não uma identidade física persistente. A deduplicação global entre root bridges/segmentos, BAR/resource topology completa, capabilities estendidas e driver compatibility continuam pendentes.
