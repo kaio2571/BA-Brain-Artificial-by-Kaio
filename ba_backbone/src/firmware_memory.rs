@@ -144,8 +144,8 @@ where
             .filter(|end| *end <= address_space_end)
             .ok_or(FirmwareRangeError::InvalidDescriptor)?;
 
-        let intersects = descriptor_start < range_end
-            && u128::from(physical_start) < descriptor_end;
+        let intersects =
+            descriptor_start < range_end && u128::from(physical_start) < descriptor_end;
         if !intersects {
             continue;
         }
@@ -402,19 +402,11 @@ mod tests {
     #[test]
     fn accepts_a_valid_range_ending_exactly_at_the_u64_address_space_boundary() {
         let descriptor_start = u64::MAX & !(UEFI_PAGE_SIZE_BYTES - 1);
-        let map = [region(
-            descriptor_start,
-            1,
-            EFI_MEMORY_TYPE_ACPI_RECLAIM,
-        )];
+        let map = [region(descriptor_start, 1, EFI_MEMORY_TYPE_ACPI_RECLAIM)];
         let range_start = u64::MAX - 15;
-        let coverage = validate_firmware_memory_range(
-            range_start,
-            16,
-            FirmwareRangePurpose::AcpiTable,
-            map,
-        )
-        .unwrap();
+        let coverage =
+            validate_firmware_memory_range(range_start, 16, FirmwareRangePurpose::AcpiTable, map)
+                .unwrap();
 
         assert_eq!(coverage.physical_start, range_start);
         assert_eq!(coverage.length, 16);
