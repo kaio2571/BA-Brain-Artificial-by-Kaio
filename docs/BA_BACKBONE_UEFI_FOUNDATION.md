@@ -456,9 +456,9 @@ Both [push run `45082731585`](https://github.com/K410Sh4/BA-Brain-Artificial-by-
 
 The current policy rejects hybrid MBR/GPT. It does not attempt to reconcile legacy MBR partitions with GPT entries. Support for hybrid layouts, protective-MBR variations observed on additional real hardware and physical-device interoperability remains deliberately out of scope until separately specified and tested.
 
-## 17. H0.3 / H0.4 evidence boundary (Draft PR #44)
+## 17. H0.3 / H0.4 — evidência integrada e limites (PR #44 merged)
 
-Exact code/test HEAD: `e24a7523e6251b8d33f21e630e5593b6dd0eeb81`.
+PR #44 code/test HEAD: `e24a7523e6251b8d33f21e630e5593b6dd0eeb81`; PR/documentation HEAD: `888c1a469caa5274d41e29b132889995edc77559`; merge: `db43b999bdbfcfe008428cc8949694cfc10d3010`.
 
 - H0.3 parser fixtures validate bounded byte-slice parsing and checksum/structure rules, including pre-2.2 SMBIOS (2.0/2.1) and Type 127 behavior from 2.2 onward.
 - H0.4 validates only the minimum entry-point prefix for each unique standard Configuration Table GUID. It uses the same captured UEFI Memory Map snapshot for all candidate checks and rejects duplicate GUIDs without selecting an arbitrary pointer.
@@ -467,3 +467,6 @@ Exact code/test HEAD: `e24a7523e6251b8d33f21e630e5593b6dd0eeb81`.
 - No mapping, physical dereference, payload read, checksum of live firmware tables, installer, Bootstrap, ExitBootServices(), or physical Zyphon validation is claimed.
 
 Exact-head PR workflows: UEFI 47720775365, BA Core 47720775351, K.BA Runtime 47720775550, Bridge 47720775472, RAPL 47720775418 and License 47720775537: all six completed successfully. UEFI workflow reports 94/94 host-independent tests and a successful QEMU/OVMF boot. This is software/VM evidence, not an independent review or physical-host proof.
+
+
+**Atualização pós-merge (2026-12-07):** PR #44 está integrada à `main` no commit `db43b999bdbfcfe008428cc8949694cfc10d3010`. Os seis workflows passaram no code/test SHA, foram repetidos no HEAD documental e passaram novamente no push pós-merge. A revisão independente foi dispensada por autorização explícita do mantenedor; nenhum parecer independente é alegado. O estado de H0.3/H0.4 passa a ser INTEGRATED / SOFTWARE-VALIDATED, com os limites desta seção preservados: não há mapping, dereference, leitura real de payloads, topologia completa, installer, Bootstrap ou validação física no Zyphon.
