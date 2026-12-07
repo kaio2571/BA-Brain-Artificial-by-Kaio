@@ -265,9 +265,16 @@ As PRs upstream #63, #73, #104 e #105 já foram portadas seletivamente no fork p
 
 - **H0.5:** `ba_backbone/src/acpi_topology.rs` fornece parsers bounded para MADT, SRAT, SLIT e MCFG sobre slices fornecidos; trata comprimentos, limites, campos reservados, overflow, matrizes e janelas ECAM. Não realiza mapping, dereference físico, MMIO, APIC programming ou PCI configuration read/write.
 - **Mapa arquitetural:** `docs/BA_ARCHITECTURE_MASTER_MAP.md` foi incorporado seletivamente e permanece um mapa normativo/histórico; o estado de implementação atual deve ser lido no `BA_IMPLEMENTATION_STATUS.md` e no Claims Ledger.
-- **H0.4.1 — candidata PR #46 validada:** `physical_memory.rs` prepara requests page-aligned depois da validação H0.4, prende a request a uma revisão não nula do snapshot e define uma fronteira de provider read-only com lease RAII. Code/test SHA `2b2d370866a3c57c06135d45f658ef4c137486d7`: 138/138 testes UEFI, fmt, Clippy default/QEMU, build PE/COFF e QEMU/OVMF; seis workflows PASS. O merge ainda está pendente neste snapshot.
+- **H0.4.1 — integrado pela PR #46:** `physical_memory.rs` prepara requests page-aligned depois da validação H0.4, prende a request a uma revisão não nula do snapshot e define uma fronteira de provider read-only com lease RAII. Squash merge `8178803af1c7872b020d1556a83134907e185805`; code/test SHA `2b2d370866a3c57c06135d45f658ef4c137486d7`: 138/138 testes UEFI, fmt, Clippy default/QEMU, build PE/COFF e QEMU/OVMF; seis workflows de PR e seis workflows pós-merge PASS.
 - **Sem backend físico:** ainda não existe provider UEFI/kernel que construa page tables, garanta ownership ou leia payloads ACPI/SMBIOS vivos. O contrato não concede autoridade de hardware e não prova uma dereferência física válida.
 - **Próximas dependências:** concluir CI e integrar a camada de contrato; desenhar o Bootstrap e a ABI de handoff; só então implementar e validar um provider de mapping na fase que detenha ownership. Depois, H0.6 deve descobrir PCIe sem writes e sem confundir MCFG com leitura de config space.
 - **Ainda fora do escopo:** installer, Bootstrap, `ExitBootServices()`, Boot Manager/Recovery, kernel handoff, supervisor Sovereign, IOMMU/DMA, Native environment e cold boot físico no Zyphon.
 
 Esta seção substitui a sequência futura anterior que colocava H0.5 como pendente; as seções anteriores permanecem snapshots históricos de suas datas.
+
+
+## 12. Integração final H0.4.1 — PR #46 merged (2026-12-07)
+
+A PR #46 foi integrada por squash na `main`, commit `8178803af1c7872b020d1556a83134907e185805`. O código foi validado no SHA `2b2d370866a3c57c06135d45f658ef4c137486d7`: 138/138 testes UEFI, rustfmt, Clippy default e QEMU/GPT, build PE/COFF e smoke QEMU/OVMF. Os seis workflows da PR e os seis workflows disparados no merge da `main` passaram. O smoke OVMF confirmou boot do BA Setup, validação GPT primário/backup e detecção de Disk GUIDs e Partition GUIDs duplicados em três discos descartáveis.
+
+H0.4.1 entrega somente o contrato e o lifecycle RAII do mapping provider; não implementa page tables, provider UEFI/kernel, leitura física de payloads ACPI/SMBIOS ou cold boot real no Zyphon. H0.5 continua parser-only sobre buffers fornecidos. O próximo trabalho físico depende do Bootstrap possuir o mapa, estabelecer o ownership e manter a validade da revisão até o handoff.
