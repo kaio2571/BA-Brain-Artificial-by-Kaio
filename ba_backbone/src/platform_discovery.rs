@@ -160,11 +160,13 @@ where
                 ACPI_RSDP_V1_LEN,
                 FirmwareRangePurpose::AcpiTable,
             )),
-            ConfigTableEntry::ACPI2_GUID if acpi_2_count == 1 => summary.acpi_2_0.observe(validate(
-                address,
-                ACPI_RSDP_V2_MIN_LEN,
-                FirmwareRangePurpose::AcpiTable,
-            )),
+            ConfigTableEntry::ACPI2_GUID if acpi_2_count == 1 => {
+                summary.acpi_2_0.observe(validate(
+                    address,
+                    ACPI_RSDP_V2_MIN_LEN,
+                    FirmwareRangePurpose::AcpiTable,
+                ));
+            }
             ConfigTableEntry::SMBIOS_GUID if smbios_legacy_count == 1 => {
                 summary.smbios_legacy.observe(validate(
                     address,
