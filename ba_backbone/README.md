@@ -1,4 +1,4 @@
-> **Integração no fork (2026-12-06):** port seletivo da upstream [PR #63](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/63) e integração da PR #43 em `main` no squash `e55407fd2b1ef33acc8aa05285784c9a783667d3`. Proveniência adicional: arquitetura H/S/N da upstream PR #73, HCIS #104 e Hosted inventory #105. A PR #43 passou 7/7 workflows de PR e 14/14 check-runs no HEAD `e6b166fb29b3ec7457d3b09cadee5d9a59932e3f`; revisão independente foi dispensada pelo mantenedor. A PR #44 (Draft) desenvolve H0.3 fora da `main`.
+> **Integração no fork (2026-12-07):** PR #43 integrou UEFI Foundation, Hosted inventory H0.1 e Platform Discovery H0.2 à `main` no squash `e55407fd2b1ef33acc8aa05285784c9a783667d3`; o port é seletivo da upstream PR #63, com proveniência H/S/N (#73), HCIS (#104) e Hosted PCI/USB (#105). A Draft PR [#44](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/44) acrescenta H0.3 (parsers puros ACPI/SMBIOS) e H0.4 (contrato de cobertura de endereços contra o UEFI Memory Map), ainda fora da `main`. Código/teste HEAD `71ab1f0bebb21cbb5156a4a9d57a8923df5a7a6b`: 6/6 workflows PASS, 94 testes UEFI e QEMU/OVMF. Revisão independente ainda pendente; CI não a substitui.
 
 # BA BACKBONE — UEFI Foundation
 
@@ -16,8 +16,9 @@ This directory is an isolated Rust package. It deliberately does not join the ex
 - `src/bin/ba_setup.rs`: minimal `no_std` UEFI application entry point.
 - `src/hardware_discovery.rs`: UEFI firmware, memory-map, Device Path and Block I/O discovery; the optional GPT probe and multi-device identity assessment are feature-gated.
 - `src/lib.rs`: host-testable memory aggregation, capacity validation, Device Path parser/topology contracts and inventory summary.
-- `src/platform_discovery.rs`: current-logical-processor CPUID snapshot and UEFI Configuration Table GUID-presence summary; not complete CPU topology or ACPI/SMBIOS parsing.
-- `src/firmware_tables.rs` (Draft PR #44, not yet in `main`): pure, bounded ACPI/SMBIOS parsers over provided byte slices; 76 tests and QEMU/OVMF workflow passed on code/test SHA `d12b1bd5091fe73bc195e04da2a8a0a961e1e61b`; no physical pointer dereference. Independent review is pending.
+- `src/platform_discovery.rs`: CPUID snapshot of the current logical processor and UEFI Configuration Table GUID inventory; not complete CPU topology.
+- `src/firmware_tables.rs` (Draft PR #44, not in `main`): pure `no_std` parsers for ACPI RSDP/SDT/RSDT/XSDT and SMBIOS 2.x/3.x entry points/structure streams. Includes SMBIOS 2.1 compatibility, Type 127 variable length and bounded trailing-buffer reporting.
+- `src/firmware_memory.rs` (Draft PR #44, not in `main`): no-dereference range contract against UEFI memory-map descriptors; checked `u128` exclusive-end arithmetic, ACPI/SMBIOS memory-type allowlists, complete single-descriptor coverage, 1,024-descriptor cap and fail-closed duplicate GUID handling. It does not map or read physical memory. Independent review is pending.
 - `src/gpt.rs`: pure, allocation-free Protective MBR and primary/backup GPT validation with CRC32, bounded entry counts/size, GUID uniqueness, usable-LBA checks, overlap detection and primary/backup consistency.
 - Output: `ba_setup.efi` for `x86_64-unknown-uefi`.
 - Current behavior: prints build identity, firmware vendor/revisions, categorized UEFI memory-map information, one diagnostic record per Block I/O handle, Device Path length/node count/fingerprint and Block I/O media metadata. With `gpt-probe`, an unambiguous partition-parent match may trigger bounded primary/backup GPT reads.
