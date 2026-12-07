@@ -278,3 +278,18 @@ Esta seção substitui a sequência futura anterior que colocava H0.5 como pende
 A PR #46 foi integrada por squash na `main`, commit `8178803af1c7872b020d1556a83134907e185805`. O código foi validado no SHA `2b2d370866a3c57c06135d45f658ef4c137486d7`: 138/138 testes UEFI, rustfmt, Clippy default e QEMU/GPT, build PE/COFF e smoke QEMU/OVMF. Os seis workflows da PR e os seis workflows disparados no merge da `main` passaram. O smoke OVMF confirmou boot do BA Setup, validação GPT primário/backup e detecção de Disk GUIDs e Partition GUIDs duplicados em três discos descartáveis.
 
 H0.4.1 entrega somente o contrato e o lifecycle RAII do mapping provider; não implementa page tables, provider UEFI/kernel, leitura física de payloads ACPI/SMBIOS ou cold boot real no Zyphon. H0.5 continua parser-only sobre buffers fornecidos. O próximo trabalho físico depende do Bootstrap possuir o mapa, estabelecer o ownership e manter a validade da revisão até o handoff.
+
+
+## 13. Integração H0.6 — PCI Configuration Discovery read-only (PR #47, 2026-12-07)
+
+A PR [#47](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/47) foi integrada por squash à `main` no commit `ddd21b3d59682df1716ecd5ccf029b14b00ccb64`. O code/test SHA `45b62e6f13b2beb7eb89faa4f614f011868a3974` passou 160/160 testes host-independent, rustfmt, Clippy para UEFI padrão e `qemu-smoke,gpt-probe`, locked Cargo metadata, build release UEFI, verificação PE/COFF e smoke QEMU/OVMF. License Policy também passou.
+
+- **Resource descriptors:** parser bounded de QWORD descriptors e End Tag; até 32 descriptors/root e 8 bus windows/root; rejeita tipos reservados/desconhecidos, comprimentos inconsistentes, intervalos fora do espaço de barramento e sobreposições.
+- **Root bridges:** adapta `EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL` e copia a resource list para buffer fixo antes de analisá-la; processa no máximo 8 instâncias por execução e contabiliza handles não varridos.
+- **PCI functions:** scanner fixo com até 512 funções/root e 32.768 config DWORD reads/root; só lê offsets `0x00`, `0x08`, `0x0C` e `0x18`. Function 1–7 só é consultada quando Function 0 declara multifunção.
+- **Topologia:** valida bus range de bridges e resolve o parent pela faixa mais específica; faixas empatadas ficam explícitas como ambíguas. Falha de leitura, limite de funções ou orçamento aborta o snapshot, sem expor inventário parcial como completo.
+- **QEMU/OVMF:** o smoke passou com marcador exigido `BA_BACKBONE_PCI_ROOT_BRIDGE_OK`, emitido só após uma leitura de configuração PCI bem-sucedida via root bridge UEFI. O smoke também manteve as provas GPT primário/backup e GUIDs duplicados em três discos descartáveis.
+- **Segurança/escopo:** não há PCI config writes, BAR sizing, MMIO, port I/O, DMA, MSI/MSI-X, interrupt routing/programming, resource allocation, driver binding, reset ou inicialização de função. O BDF é escopo do snapshot/root bridge atual, não identidade permanente. Não há deduplicação global entre root bridges/segmentos.
+- **Não demonstrado:** compatibilidade/segurança de drivers, funcionamento operacional de dispositivos, leitura física no Zyphon, BAR topology completa, ACPI live payload reads, provider físico H0.4.1, installer, Bootstrap, `ExitBootServices()`, Boot Manager/Recovery, supervisor ou ambiente Native.
+
+A PR foi integrada sob autorização de avanço autônomo do proprietário; não há review independente registrada ou parecer independente alegado.
