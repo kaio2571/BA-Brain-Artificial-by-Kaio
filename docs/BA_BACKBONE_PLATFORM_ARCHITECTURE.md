@@ -493,11 +493,11 @@ Security and safety requirements:
 
 ### Gate P2 — BACKBONE UEFI foundation
 
-The UEFI foundation and BA Setup were integrated into fork `main` by PR #43; Hosted inventory H0.1 and Platform Discovery H0.2 are also in `main`. Draft PR #44 develops H0.3/H0.4: parser-only ACPI/SMBIOS and a contract for checking entry-point prefix ranges against the UEFI Memory Map. This candidate passed 6/6 workflows on exact HEAD `71ab1f0bebb21cbb5156a4a9d57a8923df5a7a6b`, but remains outside `main` pending independent review. It does not read or map physical payloads. There is no installer, Bootstrap, kernel handoff, Recovery or complete boot path.
+The UEFI foundation, BA Setup and Hosted/Platform Discovery H0.1/H0.2 were integrated by PR #43. PR #44 integrated H0.3/H0.4 into fork `main` at `db43b999bdbfcfe008428cc8949694cfc10d3010`: ACPI/SMBIOS parsers over supplied slices and UEFI Memory Map range coverage. The exact PR code/test SHA `e24a7523e6251b8d33f21e630e5593b6dd0eeb81` passed the six PR workflows and 94 UEFI crate tests; its final documentation HEAD and merge SHA also passed six workflows each. Independent review was waived by explicit owner authorization; no independent verdict exists. H0.4 does not map or read physical firmware payloads. Installer, Bootstrap, `ExitBootServices()`, kernel handoff, Boot Manager, Recovery, supervisor and Native environment remain unimplemented.
 
 Next:
-- update the UEFI branch against the current `main`;
-- finish discovery and media-replacement revalidation;
+- keep the integrated UEFI discovery path bounded and read-only while building H0.4.1 mapping/lifecycle contracts;
+- finish MADT/SRAT/SLIT/MCFG parsing and reconcile only evidence-supported topology;
 - design explicit target authorization and disposable-disk installer tests;
 - implement Bootstrap and a versioned boot-information ABI;
 - implement bounded `ExitBootServices()` retry and a minimal test-kernel handoff;
