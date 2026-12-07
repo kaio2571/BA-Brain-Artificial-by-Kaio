@@ -30,11 +30,7 @@ use uefi::proto::media::block::BlockIO;
 use uefi::proto::pci::PciIoAddress;
 use uefi::proto::unsafe_protocol;
 use uefi::StatusExt;
-use uefi_raw::protocol::pci::root_bridge::{
-    PciRootBridgeIoProtocol, PciRootBridgeIoProtocolWidth,
-};
-use core::ffi::c_void;
-use core::ptr;
+use uefi_raw::protocol::pci::root_bridge::{PciRootBridgeIoProtocol, PciRootBridgeIoProtocolWidth};
 use uefi::{Handle, Status};
 
 const MAX_ROOT_RESOURCE_BYTES: usize =
@@ -269,18 +265,18 @@ fn discover_pci_root_bridges() {
 
         let snapshot =
             match scan_pci_root_bridge(root, segment, windows, PciDiscoveryPolicy::DEFAULT) {
-            Ok(snapshot) => snapshot,
-            Err(error) => {
-                incomplete_roots = incomplete_roots.saturating_add(1);
-                uefi::println!(
-                    "Root bridge {} segment {} inventory incomplete: {:?}",
-                    ordinal + 1,
-                    segment,
-                    error
-                );
-                continue;
-            }
-        };
+                Ok(snapshot) => snapshot,
+                Err(error) => {
+                    incomplete_roots = incomplete_roots.saturating_add(1);
+                    uefi::println!(
+                        "Root bridge {} segment {} inventory incomplete: {:?}",
+                        ordinal + 1,
+                        segment,
+                        error
+                    );
+                    continue;
+                }
+            };
 
         complete_roots = complete_roots.saturating_add(1);
         total_functions = total_functions.saturating_add(snapshot.function_count() as u32);
