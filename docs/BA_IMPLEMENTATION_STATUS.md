@@ -7,7 +7,7 @@ SPDX-License-Identifier: GPL-3.0-only
 
 **Baseline funcional histórica auditada antes da PR #32:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`. A PR #39 acrescentou o incremento funcional de continuidade documentado abaixo; seu merge commit é `ae3be53cf94fdc208b3db313ee5b62c91e5b0bd6`.  
 **Snapshot de verificação Stage 0:** `161309009e5f8eadf59c457859d83933ec80b75a` (merge da PR #32, 2026-12-03). A atualização alterou documentação, workflows e a ferramenta de status, sem alterar crates Rust ou manifestos Cargo.  
-**Último incremento funcional integrado:** PR #43, merge commit `e55407fd2b1ef33acc8aa05285784c9a783667d3`. A PR #42 (`3f1b129a90e81ad4c0426c22c6325e4ebe294056`) permanece como marco do ciclo adaptativo/feedback; a PR #43 integrou o BACKBONE UEFI Foundation, Hosted inventory H0.1 e Platform Discovery H0.2. A PR #39 permanece como marco anterior de continuidade. **Integrações documentais anteriores:** PR #37 (`2959bc0`) e PR #38 (`57cf047`). **HEAD corrente de `main`:** dinâmico; obter no checkout com `git rev-parse HEAD` ou `python3 scripts/generate_ba_status_header.py`. A baseline histórica `b9842715` permanece a referência da auditoria Stage 0; não representa todos os incrementos posteriores. O Gate 2 permanece `INCONCLUSIVE`; a Etapa 1 continua bloqueada.  
+**Último incremento funcional do BACKBONE integrado:** PR #44, merge commit `db43b999bdbfcfe008428cc8949694cfc10d3010`; PR #43 (`e55407fd2b1ef33acc8aa05285784c9a783667d3`) integrou antes a fundação UEFI, Hosted inventory H0.1 e Platform Discovery H0.2. A PR #44 integrou H0.3/H0.4; a PR #42 (`3f1b129a90e81ad4c0426c22c6325e4ebe294056`) permanece o marco do ciclo adaptativo/feedback e PR #39 o marco anterior de continuidade. **Integrações documentais anteriores:** PR #37 (`2959bc0`) e PR #38 (`57cf047`). **HEAD corrente de `main`:** dinâmico; obter no checkout com `git rev-parse HEAD` ou `python3 scripts/generate_ba_status_header.py`. A baseline histórica `b9842715` permanece a referência da auditoria Stage 0; não representa todos os incrementos posteriores. O Gate 2 permanece `INCONCLUSIVE`; a Etapa 1 continua bloqueada.  
 **Cabeçalho dinâmico:** executar `python3 scripts/generate_ba_status_header.py` no checkout para produzir branch, HEAD, estado do worktree e contagens lexicais de atributos de teste Rust em código, excluindo comentários e strings.  
 **Matriz promessa↔código:** [BA_PROMISE_VS_CODE.md](BA_PROMISE_VS_CODE.md).  
 **Alegações vinculadas a SHA:** [BA_CLAIMS_LEDGER.md](BA_CLAIMS_LEDGER.md).  
@@ -59,7 +59,7 @@ SPDX-License-Identifier: GPL-3.0-only
 - P1 Archive, P2 Bridge tipado e P3 restore read-only foram integrados pelas PRs #16, #17 e #18.
 - O restore atual valida referências, identidade, schema, sequência, digest e proveniência; reconstrói somente os domínios efetivamente serializados. A PR #39 adiciona referência opcional à EnvironmentalSeries v1 em manifesto do organismo v2; manifestos v1 continuam restauráveis e a série é retornada detached/read-only.
 - O restore continua detached/read-only. Não ativa estado, não promove candidato, não cria hereditariedade nem realiza rewiring.
-- NeuralDNA e NeuralStem permanecem referências independentes `SpecificationOnly`; genoma executável e hereditariedade funcional não foram demonstrados. O BA BACKBONE possui arquitetura H/S/N especificada; a fundação UEFI, o Hosted inventory H0.1 e o Platform Discovery H0.2 estão integrados à `main` pela PR #43. A Draft PR #44 desenvolve H0.3 (parsers ACPI/SMBIOS) e H0.4 (contrato de cobertura dos endereços de entry point pelo UEFI Memory Map), ainda fora da `main`.
+- NeuralDNA e NeuralStem permanecem referências independentes `SpecificationOnly`; genoma executável e hereditariedade funcional não foram demonstrados. O BA BACKBONE possui arquitetura H/S/N especificada; a fundação UEFI, o Hosted inventory H0.1 e o Platform Discovery H0.2 estão integrados pela PR #43; H0.3 (parsers puros ACPI/SMBIOS) e H0.4 (contrato de cobertura dos endereços de entry point pelo UEFI Memory Map) foram integrados pela PR #44 no merge `db43b999bdbfcfe008428cc8949694cfc10d3010`. A leitura física e o mapeamento/lifecycle continuam pendentes.
 - Teste representativo: `restore_round_trip_rebuilds_validated_domains_without_mutating_active_candidate`.
 
 ### Entregas recentes integradas
@@ -229,7 +229,7 @@ Detailed workflow/run provenance and limits: [BA_ADAPTIVE_CYCLE_VALIDATION_RECOR
 **State:** MERGED. The maintainer expressly waived independent review for PR #42; this is not independent technical approval. Physical validation of the consolidated code on Zyphon, causal workload benefit and runtime overhead campaigns remain NOT RUN. Software CI does not establish market readiness or authorize host actuation.
 
 
-## BA BACKBONE — fundação integrada e H0.3/H0.4 em revisão (2026-12-07)
+## BA BACKBONE — fundação H0.1–H0.4 integrada; próximos gates pendentes (reconciliação pós-merge, 2026-12-07)
 
 **Estado integrado:** PR #43 merged em `main` no commit `e55407fd2b1ef33acc8aa05285784c9a783667d3`, a partir do HEAD `e6b166fb29b3ec7457d3b09cadee5d9a59932e3f`; base `3f1b129a90e81ad4c0426c22c6325e4ebe294056`. PR #43 integrou a fundação UEFI, BA Setup, Hosted inventory H0.1 e Platform Discovery H0.2. A revisão independente foi dispensada pelo mantenedor à época; não houve parecer independente.
 
@@ -249,3 +249,18 @@ Detailed workflow/run provenance and limits: [BA_ADAPTIVE_CYCLE_VALIDATION_RECOR
 **Ainda não implementado:** mapping/lifecycle seguro e leitura física de ACPI/SMBIOS, checksums de payloads vivos, MADT/SRAT/SLIT/MCFG, topologia SMP/cache/NUMA/PCIe, installer, Bootstrap, Boot Manager, Recovery, kernel handoff e modos Sovereign/Native operacionais.
 
 Consulte [BA_BACKBONE_INTEGRATION_AUDIT_2026-12-06.md](BA_BACKBONE_INTEGRATION_AUDIT_2026-12-06.md), [Claims Ledger](BA_CLAIMS_LEDGER.md) e [UEFI Foundation](BA_BACKBONE_UEFI_FOUNDATION.md).
+
+
+### Reconciliação pós-merge da PR #44 — baseline atual do BACKBONE
+
+- **Main:** `db43b999bdbfcfe008428cc8949694cfc10d3010`; base anterior `e55407fd2b1ef33acc8aa05285784c9a783667d3`.
+- **PR:** [#44](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/44), squash merged; final PR/documentation HEAD `888c1a469caa5274d41e29b132889995edc77559`; code/test SHA `e24a7523e6251b8d33f21e630e5593b6dd0eeb81`.
+- **H0.3 integrado:** parsers ACPI RSDP/SDT/RSDT/XSDT e SMBIOS 2.x/3.x operam sobre slices fornecidos pelo chamador, sem alocação, `unsafe` ou leitura de endereço físico.
+- **H0.4 integrado:** valida cobertura dos prefixos mínimos das entry points ACPI/SMBIOS contra o mesmo snapshot UEFI Memory Map, com allowlists por finalidade, limites e falha fechada. É prova de cobertura de intervalo, não capacidade de dereferência.
+- **CI pré-merge no code/test SHA:** 6/6 workflows PASS; UEFI 94/94 testes, fmt, Clippy, build PE/COFF e QEMU/OVMF; BA Core, K.BA Runtime, Bridge, RAPL e License Policy também PASS.
+- **CI no HEAD documental da PR:** seis workflows PASS. **CI pós-merge no merge SHA:** seis workflows de push PASS.
+- **Revisão:** a revisão independente foi dispensada por autorização explícita do mantenedor; não houve parecer independente.
+- **Não implementado:** mapeamento/lifecycle e leitura física de payloads; parsers MADT/SRAT/SLIT/MCFG e topologia SMP/NUMA/PCIe; installer, Bootstrap, `ExitBootServices()`, Boot Manager, Recovery completo, kernel handoff, Platform Supervisor, hypervisor, IOMMU/DMA enforcement e ambiente Native.
+- **Validação física no Zyphon:** NOT RUN para BACKBONE/UEFI cold boot, instalação e handoff. O QEMU/OVMF confirma apenas o escopo virtual executado.
+
+**Próxima dependência técnica:** formalizar o contrato de leitura/mapeamento associado à propriedade e ao ciclo de vida das páginas, antes de qualquer dereferência; depois avançar os parsers de topologia com fixtures bounded e reconciliar suas informações sem atribuir autoridade física.
