@@ -502,7 +502,7 @@ Estado atual:
 - **H0.4:** range coverage no UEFI Memory Map; não cria mapping ou dereference.
 - **H0.5:** parsers bounded MADT/SRAT/SLIT/MCFG sobre buffers fornecidos; não lê tabelas físicas nem acessa PCI config space.
 - **H0.4.1 — integrado:** contrato de mapping read-only/lifecycle com request page-aligned, revisão do mapa e lease RAII. Não cria mapping físico; provider real e page tables continuam pendentes.
-- **H0.6 — integrado pela PR #47:** descoberta PCI read-only por root bridge UEFI. Até 8 root bridges; 32 resource descriptors e 8 bus windows/root; até 512 funções e 32.768 config reads/root. Lê apenas DWORDs 0x00/0x08/0x0C/0x18; valida bus windows de bridges e resolve parent quando inequívoco. Code/test SHA `45b62e6f13b2beb7eb89faa4f614f011868a3974`: 160 testes, Clippy default/QEMU, PE/COFF e OVMF smoke com marcador após leitura PCI; squash `ddd21b3d59682df1716ecd5ccf029b14b00ccb64`.
+- **H0.6 — integrado pela PR #47:** descoberta PCI read-only por root bridge UEFI. Até 8 root bridges; 32 resource descriptors e 8 bus windows/root; até 512 funções e 32.768 config reads/root. Lê apenas DWORDs 0x00/0x08/0x0C/0x18; valida bus windows de bridges e resolve parent quando inequívoco. Code/test SHA `45b62e6f13b2beb7eb89faa4f614f011868a3974`: 160 testes, Clippy default/QEMU, PE/COFF e OVMF smoke com marcador após leitura PCI; squash `ddd21b3d59682df1716ecd5ccf029b14b00ccb64`. UEFI pós-merge [PASS](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47743791744); License Policy [PASS](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47743791702).
 
 Próximos:
 - projetar o provider físico de mapping somente depois de definir Bootstrap, ownership do mapa e handoff de páginas;
