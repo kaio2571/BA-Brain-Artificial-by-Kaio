@@ -10,6 +10,7 @@
 
 pub const MAX_ROOT_RESOURCE_DESCRIPTORS: usize = 32;
 pub const MAX_PCI_BUS_WINDOWS: usize = 8;
+pub const MAX_PCI_ROOT_BRIDGES: usize = 8;
 pub const MAX_PCI_FUNCTIONS: usize = 512;
 pub const MAX_PCI_CONFIG_READS: u32 = 32_768;
 
@@ -731,7 +732,7 @@ mod tests {
             programming_interface: 0,
             subclass_code: 0,
             class_code: 0x02,
-            header_type: if function == 0 { 0x80 } else { 0x00 },
+            header_type: 0x00,
             primary_bus: 0,
             secondary_bus: 0,
             subordinate_bus: 0,
@@ -909,8 +910,10 @@ mod tests {
 
     #[test]
     fn scans_additional_functions_only_when_function_zero_is_multifunction() {
+        let mut function_zero = endpoint(0, 1, 0, 0x1002, 0x731F);
+        function_zero.header_type = 0x80;
         let functions = [
-            endpoint(0, 1, 0, 0x1002, 0x731F),
+            function_zero,
             endpoint(0, 1, 1, 0x1002, 0x731F),
         ];
         let mut fake = FakePciConfig::new(&functions);
@@ -924,6 +927,24 @@ mod tests {
 
         assert_eq!(snapshot.function_count(), 2);
         assert_eq!(snapshot.records()[1].address.function, 1);
+    }
+
+    #[test]
+    fn skips_additional_functions_when_function_zero_is_not_multifunction() {
+        let function_zero = endpoint(0, 1, 0, 0x1002, 0x731F);
+        let function_one = endpoint(0, 1, 1, 0x1002, 0x731F);
+        let mut fake = FakePciConfig::new(&[function_zero, function_one]);
+        let snapshot = scan_pci_root_bridge(
+            &mut fake,
+            SEGMENT,
+            windows(0, 0),
+            PciDiscoveryPolicy::DEFAULT,
+        )
+        .unwrap();
+
+        assert_eq!(snapshot.function_count(), 1);
+        assert_eq!(snapshot.records()[0].address.function, 0);
+        assert!(!snapshot.records()[0].is_multifunction());
     }
 
     #[test]
