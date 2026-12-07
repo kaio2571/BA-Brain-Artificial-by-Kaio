@@ -10,7 +10,7 @@ Este catálogo explica o propósito, o mecanismo inicial, os limites e o estado 
 | Tecnologia | Para que serve | Funcionamento inicial | Estado / limite |
 |---|---|---|---|
 | **BA Core** | Substrato desenvolvimental e corpo computacional | Representa regiões, unidades, conexões, sinais, topologia e observações do ambiente | Integrado; ciclo adaptativo v1 e providers atuais têm limites documentados |
-| **BA BACKBONE** | Sustentação, autoridade e continuidade da plataforma | Modos Hosted/Sovereign/Native; boot, discovery, domínios de hardware e recuperação | Arquitetura especificada; UEFI Foundation e inventário Hosted em branch candidata, sem installer/supervisor/kernel próprio |
+| **BA BACKBONE** | Sustentação, autoridade e continuidade da plataforma | Modos Hosted/Sovereign/Native; boot, discovery, descrição de capacidades, isolamento condicionado por autoridade e recuperação | Arquitetura especificada; UEFI Foundation e H0.1–H0.4 integrados; ainda sem installer, Bootstrap/kernel handoff, Boot Manager, Recovery completo, Platform Supervisor ou ambiente Native |
 | **HCIS** | Coordenação de inventário e compatibilidade de hardware | Discovery por adapters, matriz OS/kernel/ABI/driver/firmware, proveniência e validação | SpecificationOnly; H0.1 PCI/USB read-only em branch; sem resolver ou instalador |
 | **K.BA** | Runtime operacional | Rust: contratos, grafo de capacidades, planner, executores, leases, persistência e host JSONL | 0.1–0.5 descritos na integração; integração pendente |
 | **ACCA** | Seleção adaptativa de estratégia | Modela relevância, orçamento, dependências, evidência e término | Especificação e integração inicial; calibração e benchmark pendentes |
@@ -21,7 +21,7 @@ Este catálogo explica o propósito, o mecanismo inicial, os limites e o estado 
 
 ### BACKBONE — implementação de plataforma em branch
 
-O pacote `ba_backbone/` é independente e usa Rust 1.91 / target `x86_64-unknown-uefi`, preservando Rust 1.75 do BA Core/K.BA. A aplicação inicial é `no_std` e faz discovery read-only de firmware, mapa de memória, Block I/O e identidade GPT. O adapter Linux H0.1 coleta PCI/USB por sysfs allowlisted. Nenhum deles instala driver, grava disco, controla firmware ou cria autoridade sobre hardware. A branch ainda não implementa instalação, Bootstrap/kernel handoff, `ExitBootServices()`, Boot Manager, Recovery, supervisor/hypervisor ou validação física no Zyphon.
+O pacote `ba_backbone/` é independente e usa Rust 1.91 / target `x86_64-unknown-uefi`, preservando Rust 1.75 do BA Core/K.BA. A aplicação inicial `no_std` está integrada à `main` e faz discovery read-only de firmware, mapa de memória, Block I/O e identidade GPT; o H0.1 Hosted coleta PCI/USB por sysfs allowlisted. H0.3 adiciona parsers ACPI/SMBIOS sobre buffers fornecidos; H0.4 valida cobertura de intervalos no UEFI Memory Map, sem criar mapeamentos ou ler payloads. Nenhum desses componentes instala drivers, grava disco ou concede autoridade sobre hardware. Ainda não há instalação, Bootstrap/kernel handoff, `ExitBootServices()`, Boot Manager, Recovery completo, supervisor/hypervisor nem validação física do BACKBONE no Zyphon.
 
 ## 2. Recursos, modelos e execução
 
