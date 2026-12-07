@@ -61,11 +61,11 @@ fn all_zero(bytes: &[u8]) -> bool {
     bytes.iter().all(|byte| *byte == 0)
 }
 
-fn acpi_table<'a>(
-    bytes: &'a [u8],
+fn acpi_table(
+    bytes: &[u8],
     signature: [u8; 4],
     minimum_length: usize,
-) -> Result<(&'a [u8], AcpiTableHeader), FirmwareTableError> {
+) -> Result<(&[u8], AcpiTableHeader), FirmwareTableError> {
     let header = parse_acpi_table_header(bytes, Some(signature))?;
     let length = usize::try_from(header.length).map_err(|_| FirmwareTableError::InvalidLength)?;
     if length < minimum_length {
@@ -666,7 +666,7 @@ pub fn parse_mcfg(bytes: &[u8]) -> Result<McfgTable<'_>, FirmwareTableError> {
             return Err(FirmwareTableError::InvalidReservedField);
         }
         if allocation.base_address == 0
-            || allocation.base_address % (MCFG_BUS_WINDOW_BYTES as u64) != 0
+            || !allocation.base_address.is_multiple_of(MCFG_BUS_WINDOW_BYTES as u64)
             || allocation.start_bus > allocation.end_bus
         {
             return Err(FirmwareTableError::InvalidAddress);
