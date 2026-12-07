@@ -608,6 +608,16 @@ impl<'a> McfgTable<'a> {
     }
 }
 
+fn allocation_start(allocation: McfgAllocation) -> Result<u128, FirmwareTableError> {
+    let offset = u128::from(allocation.start_bus)
+        .checked_mul(MCFG_BUS_WINDOW_BYTES)
+        .ok_or(FirmwareTableError::AddressOverflow)?;
+    u128::from(allocation.base_address)
+        .checked_add(offset)
+        .filter(|value| *value <= U64_ADDRESS_SPACE_END)
+        .ok_or(FirmwareTableError::AddressOverflow)
+}
+
 fn allocation_end_exclusive(allocation: McfgAllocation) -> Result<u128, FirmwareTableError> {
     let bus_count = u128::from(allocation.end_bus) + 1;
     let bytes = bus_count
@@ -671,8 +681,8 @@ pub fn parse_mcfg(bytes: &[u8]) -> Result<McfgTable<'_>, FirmwareTableError> {
             {
                 return Err(FirmwareTableError::InvalidStructureLength);
             }
-            let current_start = u128::from(allocation.base_address);
-            let prior_start = u128::from(prior.base_address);
+            let current_start = allocation_start(allocation)?;
+            let prior_start = allocation_start(prior)?;
             if current_start < prior_end && prior_start < current_end {
                 return Err(FirmwareTableError::InvalidAddress);
             }
@@ -1065,6 +1075,17 @@ mod tests {
             parse_mcfg(&mcfg(&entries)).unwrap_err(),
             FirmwareTableError::InvalidStructureLength
         );
+    }
+
+    #[test]
+    fn mcfg_accepts_disjoint_bus_ranges_in_the_same_segment() {
+        let base = 0xe000_0000;
+        let mut entries = mcfg_record(base, 0, 0, 63);
+        entries.extend_from_slice(&mcfg_record(base, 0, 64, 127));
+        let parsed = parse_mcfg(&mcfg(&entries)).unwrap();
+        assert_eq!(parsed.allocation_count, 2);
+        assert_eq!(parsed.allocation(1).unwrap().start_bus, 64);
+        assert_eq!(parsed.allocation(1).unwrap().end_bus, 127);
     }
 
     #[test]
