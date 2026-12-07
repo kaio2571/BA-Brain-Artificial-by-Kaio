@@ -14,7 +14,7 @@ use crate::firmware_memory::{
     validate_firmware_memory_range, FirmwareMemoryRegion, FirmwareRangeCoverage,
     FirmwareRangeError, FirmwareRangePurpose,
 };
-use crate::firmware_tables::{MAX_ACPI_TABLE_BYTES, MAX_SMBIOS_TABLE_BYTES};
+use crate::firmware_tables::MAX_SMBIOS_TABLE_BYTES;
 use crate::UEFI_PAGE_SIZE_BYTES;
 
 /// Maximum page-aligned mapping size, including the largest firmware table
@@ -300,6 +300,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::firmware_tables::MAX_ACPI_TABLE_BYTES;
     use core::cell::Cell;
     use std::vec::Vec;
 
