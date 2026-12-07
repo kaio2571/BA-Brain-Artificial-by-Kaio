@@ -666,7 +666,9 @@ pub fn parse_mcfg(bytes: &[u8]) -> Result<McfgTable<'_>, FirmwareTableError> {
             return Err(FirmwareTableError::InvalidReservedField);
         }
         if allocation.base_address == 0
-            || !allocation.base_address.is_multiple_of(MCFG_BUS_WINDOW_BYTES as u64)
+            || !allocation
+                .base_address
+                .is_multiple_of(MCFG_BUS_WINDOW_BYTES as u64)
             || allocation.start_bus > allocation.end_bus
         {
             return Err(FirmwareTableError::InvalidAddress);
