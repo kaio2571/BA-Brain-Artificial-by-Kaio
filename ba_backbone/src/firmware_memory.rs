@@ -49,7 +49,8 @@ pub struct FirmwareRangeCoverage {
     pub physical_start: u64,
     pub length: u32,
     pub descriptor_start: u64,
-    pub descriptor_end_exclusive: u64,
+    /// Exclusive end of the descriptor; u128 represents the valid 2^64 endpoint.
+    pub descriptor_end_exclusive: u128,
     pub memory_type: u32,
 }
 
@@ -113,9 +114,12 @@ where
         return Err(FirmwareRangeError::LengthLimitExceeded);
     }
 
-    let length_u64 = u64::try_from(length).map_err(|_| FirmwareRangeError::LengthLimitExceeded)?;
-    let range_end = physical_start
-        .checked_add(length_u64)
+    // A valid interval may end exactly at 2^64 (the final byte-addressable
+    // page). Use u128 for exclusive endpoints so that boundary is representable.
+    let address_space_end = u128::from(u64::MAX) + 1;
+    let range_end = u128::from(physical_start)
+        .checked_add(u128::try_from(length).map_err(|_| FirmwareRangeError::LengthLimitExceeded)?)
+        .filter(|end| *end <= address_space_end)
         .ok_or(FirmwareRangeError::AddressOverflow)?;
 
     let mut descriptor_count = 0_usize;
@@ -131,21 +135,22 @@ where
             return Err(FirmwareRangeError::InvalidDescriptor);
         }
 
-        let descriptor_bytes = descriptor
-            .page_count
-            .checked_mul(UEFI_PAGE_SIZE_BYTES)
+        let descriptor_bytes = u128::from(descriptor.page_count)
+            .checked_mul(u128::from(UEFI_PAGE_SIZE_BYTES))
             .ok_or(FirmwareRangeError::InvalidDescriptor)?;
-        let descriptor_end = descriptor
-            .physical_start
+        let descriptor_start = u128::from(descriptor.physical_start);
+        let descriptor_end = descriptor_start
             .checked_add(descriptor_bytes)
+            .filter(|end| *end <= address_space_end)
             .ok_or(FirmwareRangeError::InvalidDescriptor)?;
 
-        let intersects = descriptor.physical_start < range_end && physical_start < descriptor_end;
+        let intersects = descriptor_start < range_end
+            && u128::from(physical_start) < descriptor_end;
         if !intersects {
             continue;
         }
 
-        if descriptor.physical_start > physical_start || descriptor_end < range_end {
+        if descriptor_start > u128::from(physical_start) || descriptor_end < range_end {
             return Err(FirmwareRangeError::RangeCrossesDescriptorBoundary);
         }
 
@@ -392,6 +397,29 @@ mod tests {
             ),
             Err(FirmwareRangeError::TooManyDescriptors)
         );
+    }
+
+    #[test]
+    fn accepts_a_valid_range_ending_exactly_at_the_u64_address_space_boundary() {
+        let descriptor_start = u64::MAX & !(UEFI_PAGE_SIZE_BYTES - 1);
+        let map = [region(
+            descriptor_start,
+            1,
+            EFI_MEMORY_TYPE_ACPI_RECLAIM,
+        )];
+        let range_start = u64::MAX - 15;
+        let coverage = validate_firmware_memory_range(
+            range_start,
+            16,
+            FirmwareRangePurpose::AcpiTable,
+            map,
+        )
+        .unwrap();
+
+        assert_eq!(coverage.physical_start, range_start);
+        assert_eq!(coverage.length, 16);
+        assert_eq!(coverage.descriptor_start, descriptor_start);
+        assert_eq!(coverage.descriptor_end_exclusive, u128::from(u64::MAX) + 1);
     }
 
     #[test]
