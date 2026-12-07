@@ -11,7 +11,6 @@
 pub const MAX_ROOT_RESOURCE_DESCRIPTORS: usize = 32;
 pub const MAX_PCI_BUS_WINDOWS: usize = 8;
 pub const MAX_PCI_ROOT_BRIDGES: usize = 8;
-pub const MAX_PCI_ROOT_BRIDGES: usize = 8;
 pub const MAX_PCI_FUNCTIONS: usize = 512;
 pub const MAX_PCI_CONFIG_READS: u32 = 32_768;
 
