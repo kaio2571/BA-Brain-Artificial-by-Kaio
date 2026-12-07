@@ -200,19 +200,19 @@ O Hosted, Sovereign e Native continuam sendo modos com fronteiras de autoridade 
 - **H0.4 — address-range contract:** minimum entry-point ranges from standard UEFI Configuration Table GUIDs are checked against the captured UEFI Memory Map. ACPI and SMBIOS have separate UEFI memory-type allowlists.
 - Physical address arithmetic uses u128 exclusive endpoints to represent exactly 2^64; descriptor/page geometry, full single-descriptor coverage, disallowed types, overlaps, range boundaries, map count and address overflow fail closed.
 - UEFI's one-instance-per-standard-GUID rule is enforced: duplicates mark all candidates for that GUID rejected; enumeration order cannot select a pointer.
-- SMBIOS 2.1 is walked by declared count and exact table length without requiring Type 127. Later versions require Type 127; variable formatted length is accepted and bounded trailing buffer bytes are reported.
+- SMBIOS versions before 2.2 (2.0/2.1) are walked by declared count and exact table length without requiring Type 127. Later versions require Type 127; variable formatted length is accepted and bounded trailing buffer bytes are reported.
 - Neither module uses unsafe physical dereferencing; no mapping, payload read, live checksum, topology extraction or firmware mutation is implemented.
 
 ### Exact-head validation
 
 | Workflow | Run | Result |
 |---|---:|---|
-| BACKBONE UEFI | [47720775365](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47720775365) | **PASS** — 94/94 crate tests, format, both Clippy configurations, PE/COFF and QEMU/OVMF |
-| BA Core | [47720775351](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47720775351) | **PASS** — Rust stable and 1.75 |
-| K.BA Runtime | [47720775550](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47720775550) | **PASS** — Rust stable/1.75 and Python |
-| BA Core ↔ K.BA Bridge | [47720775472](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47720775472) | **PASS** — Bridge/Core/K.BA and safety runner tests |
-| RAPL Collector | [47720775418](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47720775418) | **PASS** |
-| License Policy | [47720775537](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47720775537) | **PASS** — GPL-3.0-only |
+| BACKBONE UEFI | [47721549658](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47721549658) | **PASS** — 94/94 crate tests, format, both Clippy configurations, PE/COFF and QEMU/OVMF |
+| BA Core | [47721549654](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47721549654) | **PASS** — Rust stable and 1.75 |
+| K.BA Runtime | [47721549793](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47721549793) | **PASS** — Rust stable/1.75 and Python |
+| BA Core ↔ K.BA Bridge | [47721549639](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47721549639) | **PASS** — Bridge/Core/K.BA and safety runner tests |
+| RAPL Collector | [47721549666](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47721549666) | **PASS** |
+| License Policy | [47721549705](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47721549705) | **PASS** — GPL-3.0-only |
 
 **Status:** code/test candidate PASS on software/VM; PR #44 remains Draft pending independent review. H0.3/H0.4 remain outside `main`. The OVMF smoke proves BA Setup launches in the virtual environment; it does not validate the numeric ACPI/SMBIOS coverage printed by Setup, physical firmware contents or a cold boot on Zyphon.
 
