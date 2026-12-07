@@ -493,16 +493,24 @@ Security and safety requirements:
 
 ### Gate P2 — BACKBONE UEFI foundation
 
-The UEFI foundation, BA Setup and Hosted/Platform Discovery H0.1/H0.2 were integrated by PR #43. PR #44 integrated H0.3/H0.4 into fork `main` at `db43b999bdbfcfe008428cc8949694cfc10d3010`: ACPI/SMBIOS parsers over supplied slices and UEFI Memory Map range coverage. The exact PR code/test SHA `e24a7523e6251b8d33f21e630e5593b6dd0eeb81` passed the six PR workflows and 94 UEFI crate tests; its final documentation HEAD and merge SHA also passed six workflows each. Independent review was waived by explicit owner authorization; no independent verdict exists. H0.4 does not map or read physical firmware payloads. Installer, Bootstrap, `ExitBootServices()`, kernel handoff, Boot Manager, Recovery, supervisor and Native environment remain unimplemented.
+PR #43 integrou UEFI Foundation, BA Setup, Hosted inventory H0.1 e Platform Discovery H0.2. PR #44 integrou H0.3/H0.4. PR #45 integrou H0.5 e o mapa arquitetural mestre em `main` no commit `b0b76d1debc626bea00e65b0ca85bf81cca3b9e4`.
 
-Next:
-- keep the integrated UEFI discovery path bounded and read-only while building H0.4.1 mapping/lifecycle contracts;
-- finish MADT/SRAT/SLIT/MCFG parsing and reconcile only evidence-supported topology;
-- design explicit target authorization and disposable-disk installer tests;
-- implement Bootstrap and a versioned boot-information ABI;
-- implement bounded `ExitBootServices()` retry and a minimal test-kernel handoff;
-- build last-known-good boot selection and recovery;
-- validate end-to-end in QEMU/OVMF before physical hardware.
+Estado atual:
+- **H0.1:** Linux PCI/USB inventory read-only para o modo Hosted.
+- **H0.2:** CPUID do logical processor corrente e presença de GUIDs UEFI ACPI/SMBIOS.
+- **H0.3:** parsers ACPI RSDP/SDT/RSDT/XSDT e SMBIOS 2.x/3.x sobre slices.
+- **H0.4:** range coverage no UEFI Memory Map; não cria mapping ou dereference.
+- **H0.5:** parsers bounded MADT/SRAT/SLIT/MCFG sobre buffers fornecidos; não lê tabelas físicas nem acessa PCI config space.
+- **H0.4.1:** a camada de contrato para mapping read-only e lifecycle está em desenvolvimento na PR #46; mesmo após integração, o backend físico continuará pendente até existir um provider real com ownership e handoff definidos.
+
+Próximos:
+- completar e integrar o contrato H0.4.1 após CI exata;
+- implementar o provider físico somente no contexto de Bootstrap/kernel que possua o mapa e a vida útil das páginas;
+- reconciliar topologia ACPI com CPUID, SMBIOS e inventário de dispositivos sem extrapolar observações;
+- implementar PCIe discovery read-only com barreiras de autoridade;
+- projetar installer em disco virtual descartável, Bootstrap e boot-information ABI versionada;
+- implementar `ExitBootServices()` com retry limitado, Boot Manager e Recovery;
+- validar end-to-end em QEMU/OVMF antes de qualquer validação física.
 
 ### Gate P3 — Supervisor proof of concept
 
@@ -600,6 +608,6 @@ The platform architecture above remains the normative responsibility model; this
 - **H0.4:** UEFI Memory Map interval coverage contract for minimum firmware entry-point ranges.
 - **Validation:** PR #44 code/test SHA `e24a7523e6251b8d33f21e630e5593b6dd0eeb81` passed 6/6 PR workflows, including 94 UEFI crate tests and QEMU/OVMF; final documentation HEAD and merge SHA each passed six workflows.
 
-**Not implemented:** live physical table mapping/reading, MADT/SRAT/SLIT/MCFG topology extraction, full CPU/NUMA/PCIe discovery, installer, Bootstrap, `ExitBootServices()`, Boot Manager, Recovery, kernel handoff, Platform Supervisor, hypervisor, IOMMU/DMA enforcement or Native environment. The independent review for PR #44 was waived by explicit owner authorization; no independent review verdict is claimed. No physical BACKBONE cold boot was validated on Zyphon.
+**Implementation status after PR #45:** UEFI Foundation and H0.1–H0.5 are integrated in `main` at `b0b76d1debc626bea00e65b0ca85bf81cca3b9e4`. H0.5 parsers operate on caller-supplied buffers only. The H0.4.1 mapping-contract layer is a candidate in PR #46; a concrete physical mapper, live firmware-table reads, PCIe config-space access, installer, Bootstrap, `ExitBootServices()`, Boot Manager, Recovery, Platform Supervisor, hypervisor, IOMMU/DMA enforcement and Native environment remain unimplemented. No physical BACKBONE cold boot has been validated on Zyphon. The PR #45 independent review was waived by explicit owner authorization; no independent review verdict is claimed.
 
 This status note does not change the authority boundaries defined above: Hosted remains host-controlled; Sovereign and Native remain target modes, not implemented capabilities. See [BA_IMPLEMENTATION_STATUS.md](BA_IMPLEMENTATION_STATUS.md) and [BA_CLAIMS_LEDGER.md](BA_CLAIMS_LEDGER.md) for canonical maturity and exact claims.
