@@ -33,8 +33,7 @@ use uefi::StatusExt;
 use uefi_raw::protocol::pci::root_bridge::{PciRootBridgeIoProtocol, PciRootBridgeIoProtocolWidth};
 use uefi::{Handle, Status};
 
-const MAX_ROOT_RESOURCE_BYTES: usize =
-    MAX_ROOT_RESOURCE_DESCRIPTORS * (3 + 0x2B) + 2;
+const MAX_ROOT_RESOURCE_BYTES: usize = MAX_ROOT_RESOURCE_DESCRIPTORS * (3 + 0x2B) + 2;
 
 /// Local typed view of EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL.
 ///
