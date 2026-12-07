@@ -3,6 +3,8 @@
 Copyright (C) 2026 K410Sh4  
 SPDX-License-Identifier: GPL-3.0-only
 
+> **Mapa arquitetural mestre:** consulte [BA_ARCHITECTURE_MASTER_MAP.md](BA_ARCHITECTURE_MASTER_MAP.md) para o inventário de subsistemas, pesquisa, ownership, dependências e gates. O mapa preserva um snapshot histórico de 2026-11-23; maturidade e evidências atuais permanecem em [BA_IMPLEMENTATION_STATUS.md](BA_IMPLEMENTATION_STATUS.md) e [BA_CLAIMS_LEDGER.md](BA_CLAIMS_LEDGER.md).
+
 ## 1. Objetivo e fronteiras
 
 A Brain Artificial (BA) é um sistema computacional desenvolvimental em pesquisa. Seu objetivo é desenvolver organização interna adaptativa, especialização e reorganização condicionadas ao ambiente. Não é sinônimo de LLM, agente conversacional ou runtime K.BA.
@@ -74,7 +76,7 @@ O BACKBONE é a camada de sustentação, autoridade e continuidade da plataforma
 
 HCIS coordena inventário, compatibilidade, proveniência e validação de componentes. Não é driver universal nem instalador. No modo Hosted, o SO continua responsável por carregamento, binding, permissões e lifecycle de drivers. No modo Sovereign, a autoridade dependeria de supervisor e isolamento IOMMU/DMA. No Native, drivers precisam corresponder ao kernel/ABI efetivo.
 
-A fundação UEFI, o inventário Linux PCI/USB Hosted H0.1 e o Platform Discovery H0.2 foram integrados à `main` pela PR #43. A Draft PR #44 desenvolve H0.3 (parsers ACPI/SMBIOS sobre slices) e H0.4 (range coverage dos prefixos das entry points no UEFI Memory Map); ambos validados por CI no code/test SHA `e24a7523e6251b8d33f21e630e5593b6dd0eeb81`, ainda fora da `main` e sem mapping/dereference/read de payload físico. Consulte [BA BACKBONE Platform Architecture](BA_BACKBONE_PLATFORM_ARCHITECTURE.md), [UEFI Foundation](BA_BACKBONE_UEFI_FOUNDATION.md), [HCIS](BA_HARDWARE_COMPATIBILITY_AND_INITIALIZATION.md) e [Integration Audit](BA_BACKBONE_INTEGRATION_AUDIT_2026-12-06.md).
+A fundação UEFI e os inventários Hosted H0.1/H0.2 foram integrados pela PR #43. A PR #44 integrou H0.3 (parsers puros ACPI/SMBIOS sobre slices fornecidos) e H0.4 (contrato de cobertura dos intervalos das entry points no UEFI Memory Map) à `main` no merge `db43b999bdbfcfe008428cc8949694cfc10d3010`. Esses incrementos não mapeiam, dereferenciam nem leem payloads físicos de firmware. A próxima etapa deve especificar e validar o lifecycle de mapeamento antes de qualquer leitura real. Consulte [BA BACKBONE Platform Architecture](BA_BACKBONE_PLATFORM_ARCHITECTURE.md), [UEFI Foundation](BA_BACKBONE_UEFI_FOUNDATION.md), [HCIS](BA_HARDWARE_COMPATIBILITY_AND_INITIALIZATION.md) e [Integration Audit](BA_BACKBONE_INTEGRATION_AUDIT_2026-12-06.md).
 
 ## 4. K.BA — runtime operacional
 

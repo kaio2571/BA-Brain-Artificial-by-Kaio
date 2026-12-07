@@ -493,11 +493,11 @@ Security and safety requirements:
 
 ### Gate P2 — BACKBONE UEFI foundation
 
-The UEFI foundation and BA Setup were integrated into fork `main` by PR #43; Hosted inventory H0.1 and Platform Discovery H0.2 are also in `main`. Draft PR #44 develops H0.3/H0.4: parser-only ACPI/SMBIOS and a contract for checking entry-point prefix ranges against the UEFI Memory Map. This candidate passed 6/6 workflows on exact HEAD `71ab1f0bebb21cbb5156a4a9d57a8923df5a7a6b`, but remains outside `main` pending independent review. It does not read or map physical payloads. There is no installer, Bootstrap, kernel handoff, Recovery or complete boot path.
+The UEFI foundation, BA Setup and Hosted/Platform Discovery H0.1/H0.2 were integrated by PR #43. PR #44 integrated H0.3/H0.4 into fork `main` at `db43b999bdbfcfe008428cc8949694cfc10d3010`: ACPI/SMBIOS parsers over supplied slices and UEFI Memory Map range coverage. The exact PR code/test SHA `e24a7523e6251b8d33f21e630e5593b6dd0eeb81` passed the six PR workflows and 94 UEFI crate tests; its final documentation HEAD and merge SHA also passed six workflows each. Independent review was waived by explicit owner authorization; no independent verdict exists. H0.4 does not map or read physical firmware payloads. Installer, Bootstrap, `ExitBootServices()`, kernel handoff, Boot Manager, Recovery, supervisor and Native environment remain unimplemented.
 
 Next:
-- update the UEFI branch against the current `main`;
-- finish discovery and media-replacement revalidation;
+- keep the integrated UEFI discovery path bounded and read-only while building H0.4.1 mapping/lifecycle contracts;
+- finish MADT/SRAT/SLIT/MCFG parsing and reconcile only evidence-supported topology;
 - design explicit target authorization and disposable-disk installer tests;
 - implement Bootstrap and a versioned boot-information ABI;
 - implement bounded `ExitBootServices()` retry and a minimal test-kernel handoff;
@@ -586,3 +586,20 @@ The following primary references inform the boundaries above:
 - [UEFI Forum — ACPI FAQ](https://uefi.org/faq): OS-directed configuration, power and thermal management.
 
 References are architectural evidence, not blanket guarantees that a given computer exposes every mechanism. Implementation must record supported platform, firmware, kernel, driver and device versions.
+
+
+---
+
+## Implementation status — fork baseline (2026-12-07)
+
+The platform architecture above remains the normative responsibility model; this status note records only the implementation evidence in the fork. PR #43 integrated the UEFI foundation, Hosted H0.1 and Platform Discovery H0.2. PR #44 integrated H0.3/H0.4 into `main` at merge `db43b999bdbfcfe008428cc8949694cfc10d3010`.
+
+- **H0.1:** read-only Linux PCI/USB inventory adapter in BA Core.
+- **H0.2:** CPUID snapshot for the logical processor running BA Setup and UEFI Configuration Table GUID presence inventory.
+- **H0.3:** bounded ACPI/SMBIOS parsers over caller-supplied byte slices.
+- **H0.4:** UEFI Memory Map interval coverage contract for minimum firmware entry-point ranges.
+- **Validation:** PR #44 code/test SHA `e24a7523e6251b8d33f21e630e5593b6dd0eeb81` passed 6/6 PR workflows, including 94 UEFI crate tests and QEMU/OVMF; final documentation HEAD and merge SHA each passed six workflows.
+
+**Not implemented:** live physical table mapping/reading, MADT/SRAT/SLIT/MCFG topology extraction, full CPU/NUMA/PCIe discovery, installer, Bootstrap, `ExitBootServices()`, Boot Manager, Recovery, kernel handoff, Platform Supervisor, hypervisor, IOMMU/DMA enforcement or Native environment. The independent review for PR #44 was waived by explicit owner authorization; no independent review verdict is claimed. No physical BACKBONE cold boot was validated on Zyphon.
+
+This status note does not change the authority boundaries defined above: Hosted remains host-controlled; Sovereign and Native remain target modes, not implemented capabilities. See [BA_IMPLEMENTATION_STATUS.md](BA_IMPLEMENTATION_STATUS.md) and [BA_CLAIMS_LEDGER.md](BA_CLAIMS_LEDGER.md) for canonical maturity and exact claims.

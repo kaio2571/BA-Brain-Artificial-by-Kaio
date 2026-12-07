@@ -4,6 +4,8 @@
 **Identidade do projeto:** Brain Artificial (BA).  
 **Princípio central:** desenvolver um organismo computacional não biológico, matematicamente estruturado e adaptativo.
 
+**Mapa de referência:** [BA_ARCHITECTURE_MASTER_MAP.md](BA_ARCHITECTURE_MASTER_MAP.md) preserva o inventário arquitetural e a rastreabilidade de pesquisa; seu snapshot é histórico e não substitui o estado de implementação atual.
+
 ## 1. Identidade e propósito
 
 A Brain Artificial (BA) não é definida como um chatbot, um modelo de linguagem ou uma inteligência artificial convencional acrescida de ferramentas. A BA é concebida como um **organismo computacional adaptativo**: um sistema cuja organização interna, funcionamento e capacidades possam se ajustar ao ambiente, acumular experiência, desenvolver especializações e evoluir de forma verificável.

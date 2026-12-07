@@ -1,13 +1,13 @@
-> **Proveniência e integração no fork (2026-12-06):** implementação UEFI derivada seletivamente da upstream [PR #63](https://github.com/K410Sh4/BA-Brain-Artificial-by-Kaio/pull/63), HEAD `c94a25dad4027a298aac04a05b1180a41ad851ae`, integrada à `main` pela PR #43 no squash `e55407fd2b1ef33acc8aa05285784c9a783667d3`. O HEAD final da PR foi `e6b166fb29b3ec7457d3b09cadee5d9a59932e3f` e passou 7/7 workflows de PR e 14/14 check-runs (63 testes da crate, Clippy, build PE/COFF e QEMU/OVMF). Revisão independente dispensada pelo mantenedor; nenhum parecer independente é alegado. A arquitetura H/S/N deriva da upstream PR #73; HCIS #104 e Hosted PCI/USB H0.1 #105 foram portados seletivamente. Nenhuma instalação ou validação física no Zyphon é reivindicada.
+> **Proveniência e integração no fork (2026-12-07):** UEFI Foundation, H0.1 e H0.2 foram integrados pela PR #43 no squash `e55407fd2b1ef33acc8aa05285784c9a783667d3`; H0.3/H0.4 foram integrados pela PR [#44](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/44) no squash `db43b999bdbfcfe008428cc8949694cfc10d3010`. A PR #44 foi baseada em `e55407fd2b1ef33acc8aa05285784c9a783667d3`, code/test SHA `e24a7523e6251b8d33f21e630e5593b6dd0eeb81` e HEAD documental `888c1a469caa5274d41e29b132889995edc77559`. Os seis workflows passaram nos dois HEADs; o conjunto pós-merge também passou no merge SHA. A revisão independente foi dispensada por autorização explícita do mantenedor, sem parecer independente. A arquitetura H/S/N deriva da upstream PR #73; HCIS #104 e Hosted PCI/USB H0.1 #105 foram portados seletivamente. Não há instalação física nem cold boot no Zyphon demonstrados.
 
 # BA BACKBONE — UEFI Foundation v0.1
 
 Copyright (C) 2026 K410Sh4  
 SPDX-License-Identifier: GPL-3.0-only
 
-**Status:** UEFI FOUNDATION + PLATFORM DISCOVERY H0.1/H0.2 INTEGRATED; H0.3 ACPI/SMBIOS PARSERS + H0.4 UEFI MEMORY-RANGE CONTRACT VALIDATED IN DRAFT PR #44 (NOT MERGED)  
-**Development branch:** `feature/ba-backbone-uefi-foundation-v0.1`  
-**Baseline:** `main` at `b8a8447625973f931ad587819bc0b0c79abdfdb2`  
+**Status:** UEFI Foundation + Platform Discovery H0.1–H0.4 integrados na `main`; H0.3/H0.4 são contratos de parsing e cobertura de intervalo, não leitura de payload físico.  
+**Integrated branch:** `main`  
+**Integrated HEAD at this reconciliation:** `db43b999bdbfcfe008428cc8949694cfc10d3010`  
 **Scope:** first native firmware-started execution path for BA BACKBONE.
 
 This document distinguishes architectural intent from executable behavior. The presence of this specification does not mean the installer, Bootstrap, kernel handoff or recovery path already works.
@@ -218,7 +218,7 @@ The Rust UEFI target supports `no_std` cross-compilation and emits PE32+ images.
 
 ## 11. Next implementation action
 
-Gate A, Device Inventory, Device Path/GPT read-only probing and H0.2 are integrated in the fork `main` by PR #43. H0.2 reads CPUID only from the logical processor executing BA Setup and records ACPI/SMBIOS Configuration Table GUID presence. H0.3 and H0.4 are implemented in Draft PR #44, not in `main`: H0.3 validates ACPI RSDP/SDT/RSDT/XSDT and SMBIOS 2.x/3.x structures on caller-supplied slices; H0.4 checks the minimum entry-point intervals against the UEFI Memory Map. On exact code/test HEAD `71ab1f0bebb21cbb5156a4a9d57a8923df5a7a6b`, the crate passed 94 tests, both Clippy configurations, PE/COFF build and QEMU/OVMF smoke; six PR workflows passed. H0.4 does not dereference, map or read table payloads. No complete CPU/APIC/NUMA/PCIe topology is claimed. Disk-writing code remains out of scope.
+Gate A + H0.1–H0.4 are integrated in the fork `main`: PR #43 added UEFI Foundation, Hosted inventory H0.1 and Platform Discovery H0.2; PR #44 added H0.3/H0.4 in merge `db43b999bdbfcfe008428cc8949694cfc10d3010`. H0.3 validates ACPI RSDP/SDT/RSDT/XSDT and SMBIOS 2.x/3.x structures on caller-supplied slices. H0.4 validates minimum entry-point interval coverage against the captured UEFI Memory Map. The exact PR #44 code/test SHA `e24a7523e6251b8d33f21e630e5593b6dd0eeb81` passed 94 tests and all six PR workflows; its final documentation HEAD `888c1a469caa5274d41e29b132889995edc77559` also passed all six workflows. The post-merge push validation on merge SHA `db43b999...` passed all six workflows. H0.4 does not dereference, map or read table payloads. No complete CPU/APIC/NUMA/PCIe topology is claimed. Installer, disk-writing, Bootstrap, kernel handoff and physical Zyphon boot remain outside the implemented scope.
 
 
 ## 12. Device Inventory implementation contract
@@ -456,9 +456,9 @@ Both [push run `45082731585`](https://github.com/K410Sh4/BA-Brain-Artificial-by-
 
 The current policy rejects hybrid MBR/GPT. It does not attempt to reconcile legacy MBR partitions with GPT entries. Support for hybrid layouts, protective-MBR variations observed on additional real hardware and physical-device interoperability remains deliberately out of scope until separately specified and tested.
 
-## 17. H0.3 / H0.4 evidence boundary (Draft PR #44)
+## 17. H0.3 / H0.4 — evidência integrada e limites (PR #44 merged)
 
-Exact code/test HEAD: `e24a7523e6251b8d33f21e630e5593b6dd0eeb81`.
+PR #44 code/test HEAD: `e24a7523e6251b8d33f21e630e5593b6dd0eeb81`; PR/documentation HEAD: `888c1a469caa5274d41e29b132889995edc77559`; merge: `db43b999bdbfcfe008428cc8949694cfc10d3010`.
 
 - H0.3 parser fixtures validate bounded byte-slice parsing and checksum/structure rules, including pre-2.2 SMBIOS (2.0/2.1) and Type 127 behavior from 2.2 onward.
 - H0.4 validates only the minimum entry-point prefix for each unique standard Configuration Table GUID. It uses the same captured UEFI Memory Map snapshot for all candidate checks and rejects duplicate GUIDs without selecting an arbitrary pointer.
@@ -467,3 +467,6 @@ Exact code/test HEAD: `e24a7523e6251b8d33f21e630e5593b6dd0eeb81`.
 - No mapping, physical dereference, payload read, checksum of live firmware tables, installer, Bootstrap, ExitBootServices(), or physical Zyphon validation is claimed.
 
 Exact-head PR workflows: UEFI 47720775365, BA Core 47720775351, K.BA Runtime 47720775550, Bridge 47720775472, RAPL 47720775418 and License 47720775537: all six completed successfully. UEFI workflow reports 94/94 host-independent tests and a successful QEMU/OVMF boot. This is software/VM evidence, not an independent review or physical-host proof.
+
+
+**Atualização pós-merge (2026-12-07):** PR #44 está integrada à `main` no commit `db43b999bdbfcfe008428cc8949694cfc10d3010`. Os seis workflows passaram no code/test SHA, foram repetidos no HEAD documental e passaram novamente no push pós-merge. A revisão independente foi dispensada por autorização explícita do mantenedor; nenhum parecer independente é alegado. O estado de H0.3/H0.4 passa a ser INTEGRATED / SOFTWARE-VALIDATED, com os limites desta seção preservados: não há mapping, dereference, leitura real de payloads, topologia completa, installer, Bootstrap ou validação física no Zyphon.

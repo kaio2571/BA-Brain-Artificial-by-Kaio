@@ -5,7 +5,7 @@ SPDX-License-Identifier: GPL-3.0-only
 
 **Snapshot funcional de código:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`  
 **Snapshot Stage 0 de documentação/workflows e CI:** `161309009e5f8eadf59c457859d83933ec80b75a`  
-**Último incremento funcional integrado:** PR #43, squash merge `e55407fd2b1ef33acc8aa05285784c9a783667d3`; a PR #42 (`3f1b129a90e81ad4c0426c22c6325e4ebe294056`) é o marco anterior do ciclo adaptativo/feedback. PR #43 integrou a fundação UEFI, Hosted inventory H0.1 e Platform Discovery H0.2. H0.3/H0.4 estão em Draft PR #44 e ainda não integram a `main`. O HEAD corrente de `main` é dinâmico e deve ser obtido do Git.  
+**Último incremento funcional do BACKBONE:** PR #44, squash merge `db43b999bdbfcfe008428cc8949694cfc10d3010`; PR #43 (`e55407fd2b1ef33acc8aa05285784c9a783667d3`) integrou UEFI Foundation, H0.1 e H0.2; PR #44 integrou H0.3 e H0.4. O HEAD corrente de `main` é dinâmico e deve ser obtido do Git.  
 **Branch:** `main`  
 **Data desta reconciliação:** 2026-12-06
 
@@ -179,7 +179,7 @@ Cada novo commit que introduza capacidade ou evidência deve acrescentar uma lin
 | Causal workload benefit / market readiness | No real-workload campaign or product acceptance | **NOT RUN** | No claim made |
 
 
-## BA BACKBONE — PR #43 integrada; H0.3 validado em CI na Draft PR #44 (2026-12-06)
+## BA BACKBONE — snapshot histórico pré-merge da PR #44 (2026-12-06; supersedido pela seção pós-merge)
 
 | Alegação | Referência | Evidência | Estado / limite |
 |---|---|---|---|
@@ -219,7 +219,7 @@ Todos os 7 workflows de pull request terminaram em sucesso no HEAD `7e4b00cce9ff
 | Gate B é inventário de plataforma completo | O parser de payloads ACPI/SMBIOS e a topologia SMP/cache/NUMA/PCIe ainda não estão integrados à main | CPUID do núcleo atual e presença de GUIDs de firmware estão na main; parser puro H0.3 está somente na Draft PR #44 | **NOT COMPLETE**; H0.4 deve provar range/mapping antes de qualquer leitura física |
 | BACKBONE instalado e boot físico no Zyphon | Nenhum log físico ligado ao SHA | Nenhum cold boot, instalação ou handoff de kernel executado no hardware | **NOT RUN** |
 
-### H0.3 / H0.4 — ACPI/SMBIOS parser and UEFI range contract (Draft PR #44)
+### H0.3 / H0.4 — ACPI/SMBIOS parser and UEFI range contract (historical pre-merge validation snapshot)
 
 | Alegação | Referência | Evidência | Estado / limite |
 |---|---|---|---|
@@ -234,3 +234,16 @@ Todos os 7 workflows de pull request terminaram em sucesso no HEAD `7e4b00cce9ff
 | Revisão técnica independente da PR #44 foi aprovada | Nenhuma review submission/inline thread registrada | PR permanece Draft e sem parecer independente | **PENDING** |
 
 **Limite geral:** H0.3/H0.4 passam validação de software/VM no SHA declarado. Isso não significa PR integrada, leitura física, instalação ou boot físico no Zyphon. A PR #44 permanece Draft até revisão independente e decisão de integração.
+
+
+## BA BACKBONE — H0.3/H0.4 pós-merge (2026-12-07)
+
+| Alegação | Referência | Evidência | Estado / limite |
+|---|---|---|---|
+| H0.3 está integrado à main | PR [#44](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/44), merge `db43b999bdbfcfe008428cc8949694cfc10d3010`; code/test SHA `e24a7523e6251b8d33f21e630e5593b6dd0eeb81` | `firmware_tables.rs`; parsers ACPI RSDP/SDT/RSDT/XSDT e SMBIOS 2.x/3.x sobre slices | **INTEGRATED; PASS no escopo de fixtures**; não lê payload físico |
+| H0.4 está integrado à main | Mesmo merge; `firmware_memory.rs` e integração com Hardware Discovery | Validação do prefixo da entry point contra snapshot UEFI Memory Map, allowlists separadas, cobertura em um descritor, limites e duplicatas fail-closed | **INTEGRATED; PASS como contrato de range coverage**; não cria mapping nem dereference |
+| CI exata do incremento H0.3/H0.4 | Code/test SHA `e24a7523...`; PR/documentation HEAD `888c1a469caa5274d41e29b132889995edc77559`; merge SHA `db43b999...` | PR code/test: UEFI [47721549658](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47721549658), Core [47721549654](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47721549654), K.BA [47721549793](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47721549793), Bridge [47721549639](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47721549639), RAPL [47721549666](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47721549666), License [47721549705](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47721549705); os seis workflows também passaram no HEAD documental e no push pós-merge | **PASS 6/6** em cada snapshot verificado; CI comprova somente os jobs executados |
+| Revisão independente do diff #44 | Histórico de PR #44 e autorização explícita do mantenedor | Não houve review submission independente | **WAIVED BY OWNER**; não apresentar como parecer independente |
+| Leitura real de ACPI/SMBIOS, topologia completa ou soberania do BACKBONE | Não há implementação nem recibo físico correspondente | H0.3 aceita slices; H0.4 valida intervalo; MADT/SRAT/SLIT/MCFG e bootstrap mapping ainda não existem | **NOT IMPLEMENTED / NOT RUN** |
+
+**Conclusão vinculada ao SHA:** o fork integra a base de descoberta UEFI H0.1–H0.4. Isso não prova acesso físico a payloads ACPI/SMBIOS, topologia CPU/APIC/NUMA/PCIe, instalação, `ExitBootServices()`, kernel handoff, supervisor, IOMMU/DMA isolation ou ambiente Native. O BACKBONE permanece uma arquitetura parcialmente implementada, ainda sem autoridade soberana ou nativa demonstrada.

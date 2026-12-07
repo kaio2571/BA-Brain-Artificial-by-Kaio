@@ -8,6 +8,7 @@ extern crate std;
 
 use uefi::mem::memory_map::MemoryType;
 
+pub mod acpi_topology;
 pub mod device_identity;
 pub mod firmware_memory;
 pub mod firmware_tables;
