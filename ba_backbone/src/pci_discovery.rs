@@ -889,7 +889,8 @@ mod tests {
 
     #[test]
     fn rejects_resource_lists_over_the_descriptor_limit() {
-        let descriptors = [qword_descriptor(2, 0, 0); MAX_ROOT_RESOURCE_DESCRIPTORS + 1];
+        let descriptors =
+            [qword_descriptor(0, 0x8000_0000, 0x8FFF_FFFF); MAX_ROOT_RESOURCE_DESCRIPTORS + 1];
         assert_eq!(
             parse_pci_root_bridge_resources(&resource_list(&descriptors)),
             Err(PciResourceListError::TooManyDescriptors)
