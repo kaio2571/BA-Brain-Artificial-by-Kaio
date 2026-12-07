@@ -9,9 +9,8 @@ use crate::device_identity::{
 };
 use crate::firmware_memory::{validate_firmware_memory_range, FirmwareMemoryRegion};
 use crate::pci_discovery::{
-    parse_pci_root_bridge_resources, scan_pci_root_bridge, PciBusWindows,
-    PciConfigAccess, PciDiscoveryPolicy, PciInventorySnapshot, PciResourceListError,
-    MAX_ROOT_RESOURCE_DESCRIPTORS,
+    parse_pci_root_bridge_resources, scan_pci_root_bridge, PciBusWindows, PciConfigAccess,
+    PciDiscoveryPolicy, PciInventorySnapshot, PciResourceListError, MAX_ROOT_RESOURCE_DESCRIPTORS,
 };
 #[cfg(target_arch = "x86_64")]
 use crate::platform_discovery::{discover_current_processor, X86ProcessorInventory};
@@ -171,13 +170,9 @@ impl PciConfigAccess for RawPciRootBridgeIo {
         address: crate::pci_discovery::PciBdf,
         register_offset: u8,
     ) -> Result<u32, Self::Error> {
-        let config_address: u64 = PciIoAddress::new(
-            address.bus,
-            address.device,
-            address.function,
-        )
-        .with_register(register_offset)
-        .into();
+        let config_address: u64 = PciIoAddress::new(address.bus, address.device, address.function)
+            .with_register(register_offset)
+            .into();
         let mut value = 0_u32;
 
         // SAFETY: The scoped firmware protocol is valid for this synchronous
@@ -193,9 +188,7 @@ impl PciConfigAccess for RawPciRootBridgeIo {
                 (&mut value as *mut u32).cast::<c_void>(),
             )
         };
-        status
-            .to_result()
-            .map_err(|error| error.status())?;
+        status.to_result().map_err(|error| error.status())?;
         Ok(value)
     }
 }
@@ -232,10 +225,7 @@ fn discover_pci_root_bridges() {
         // SAFETY: GetProtocol is non-exclusive. The protocol is used only for
         // bounded configuration metadata reads and is closed at loop exit.
         let mut opened = match unsafe {
-            boot::open_protocol::<RawPciRootBridgeIo>(
-                params,
-                OpenProtocolAttributes::GetProtocol,
-            )
+            boot::open_protocol::<RawPciRootBridgeIo>(params, OpenProtocolAttributes::GetProtocol)
         } {
             Ok(protocol) => protocol,
             Err(error) => {
@@ -277,12 +267,8 @@ fn discover_pci_root_bridges() {
             windows.as_slice()
         );
 
-        let snapshot = match scan_pci_root_bridge(
-            root,
-            segment,
-            windows,
-            PciDiscoveryPolicy::DEFAULT,
-        ) {
+        let snapshot =
+            match scan_pci_root_bridge(root, segment, windows, PciDiscoveryPolicy::DEFAULT) {
             Ok(snapshot) => snapshot,
             Err(error) => {
                 incomplete_roots = incomplete_roots.saturating_add(1);
@@ -297,8 +283,7 @@ fn discover_pci_root_bridges() {
         };
 
         complete_roots = complete_roots.saturating_add(1);
-        total_functions =
-            total_functions.saturating_add(snapshot.function_count() as u32);
+        total_functions = total_functions.saturating_add(snapshot.function_count() as u32);
         print_pci_inventory(ordinal, &snapshot);
     }
 
