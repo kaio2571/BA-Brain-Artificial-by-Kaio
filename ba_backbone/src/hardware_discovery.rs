@@ -10,7 +10,8 @@ use crate::device_identity::{
 use crate::firmware_memory::{validate_firmware_memory_range, FirmwareMemoryRegion};
 use crate::pci_discovery::{
     parse_pci_root_bridge_resources, scan_pci_root_bridge, PciBusWindows, PciConfigAccess,
-    PciDiscoveryPolicy, PciInventorySnapshot, PciResourceListError, MAX_ROOT_RESOURCE_DESCRIPTORS,
+    PciDiscoveryPolicy, PciInventorySnapshot, PciResourceListError, MAX_PCI_ROOT_BRIDGES,
+    MAX_ROOT_RESOURCE_DESCRIPTORS,
 };
 #[cfg(target_arch = "x86_64")]
 use crate::platform_discovery::{discover_current_processor, X86ProcessorInventory};
@@ -215,7 +216,11 @@ fn discover_pci_root_bridges() {
     let mut incomplete_roots = 0_u32;
     let mut total_functions = 0_u32;
 
-    for (ordinal, handle) in handles.iter().enumerate() {
+    for (ordinal, handle) in handles
+        .iter()
+        .take(MAX_PCI_ROOT_BRIDGES)
+        .enumerate()
+    {
         let params = OpenProtocolParams {
             handle: *handle,
             agent: boot::image_handle(),
@@ -287,11 +292,13 @@ fn discover_pci_root_bridges() {
         print_pci_inventory(ordinal, &snapshot);
     }
 
+    let omitted_roots = handles.len().saturating_sub(MAX_PCI_ROOT_BRIDGES);
     uefi::println!(
-        "PCI discovery result: complete_root_bridges={} incomplete_root_bridges={} functions={}",
+        "PCI discovery result: complete_root_bridges={} incomplete_root_bridges={} functions={} unscanned_root_bridges={}",
         complete_roots,
         incomplete_roots,
-        total_functions
+        total_functions,
+        omitted_roots
     );
     uefi::println!(
         "PCI discovery is configuration-read-only; no BAR sizing, MMIO, port I/O, DMA, interrupt setup, or configuration writes were performed."
