@@ -857,7 +857,7 @@ mod tests {
         let reversed = resource_list(&[qword_descriptor(2, 5, 4)]);
         assert_eq!(
             parse_pci_root_bridge_resources(&reversed),
-            Err(PciResourceListError::InvalidBusWindowLength)
+            Err(PciResourceListError::InvalidBusWindow)
         );
     }
 
