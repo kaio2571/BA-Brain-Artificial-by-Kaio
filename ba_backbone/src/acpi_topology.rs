@@ -852,7 +852,6 @@ mod tests {
     fn srat_validates_processor_memory_and_generic_affinity_records() {
         let mut entries = record(0, 16);
         entries[2] = 2;
-        entries[9] = 1;
         entries[4..8].copy_from_slice(&1_u32.to_le_bytes());
 
         let mut memory = record(1, 40);
@@ -1021,7 +1020,7 @@ mod tests {
     #[test]
     fn mcfg_validates_and_exposes_allocation_metadata_without_ecam_access() {
         let mut entries = mcfg_record(0xe000_0000, 0, 0, 63);
-        entries.extend_from_slice(&mcfg_record(0xe100_0000, 1, 0, 15));
+        entries.extend_from_slice(&mcfg_record(0xe400_0000, 1, 0, 15));
         let table = mcfg(&entries);
         let parsed = parse_mcfg(&table).unwrap();
         assert_eq!(parsed.allocation_count, 2);
@@ -1105,7 +1104,7 @@ mod tests {
     fn mcfg_rejects_ecam_window_overflow_and_empty_table() {
         let base = u64::MAX & !((MCFG_BUS_WINDOW_BYTES as u64) - 1);
         assert_eq!(
-            parse_mcfg(&mcfg(&mcfg_record(base, 0, 0, 0))).unwrap_err(),
+            parse_mcfg(&mcfg(&mcfg_record(base, 0, 0, 1))).unwrap_err(),
             FirmwareTableError::AddressOverflow
         );
         assert_eq!(
@@ -1115,7 +1114,7 @@ mod tests {
     }
 
     #[test]
-    fn all_topology_parsers_reject_bad_acpi_checksums() {
+    fn madt_parser_rejects_bad_acpi_checksum() {
         let mut table = madt(&[], 0xfee0_0000);
         table[20] ^= 1;
         assert_eq!(
