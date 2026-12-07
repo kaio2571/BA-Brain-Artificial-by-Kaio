@@ -229,7 +229,7 @@ Detailed workflow/run provenance and limits: [BA_ADAPTIVE_CYCLE_VALIDATION_RECOR
 **State:** MERGED. The maintainer expressly waived independent review for PR #42; this is not independent technical approval. Physical validation of the consolidated code on Zyphon, causal workload benefit and runtime overhead campaigns remain NOT RUN. Software CI does not establish market readiness or authorize host actuation.
 
 
-## BA BACKBONE — H0.1–H0.5 integrados; H0.4.1 em evolução (2026-12-07)
+## BA BACKBONE — H0.1–H0.5 + H0.4.1 integrados (2026-12-07)
 
 **HEAD de `main` verificado:** `b0b76d1debc626bea00e65b0ca85bf81cca3b9e4` — PR [#45](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/45), squash merge. A PR #45 integrou o mapa arquitetural mestre e os parsers ACPI bounded de topologia; o HEAD de validação da PR foi `0f531e4106beba1da701a5c7b9345b8228c2f689`.
 
@@ -239,7 +239,7 @@ Detailed workflow/run provenance and limits: [BA_ADAPTIVE_CYCLE_VALIDATION_RECOR
 - **H0.3:** parsers ACPI RSDP/SDT/RSDT/XSDT e SMBIOS 2.x/3.x sobre slices fornecidos.
 - **H0.4:** prova de cobertura do intervalo das entry points no UEFI Memory Map, com allowlists por finalidade e falha fechada. Não cria mapping nem autoriza dereferência.
 - **H0.5 — integrado pela PR #45:** parsers bounded MADT, SRAT, SLIT e MCFG sobre buffers fornecidos; validam estrutura e produzem metadados. Não leem as tabelas vivas do firmware nem acessam configuração PCIe.
-- **H0.4.1 — contrato implementado e validado na PR candidata #46:** `physical_memory.rs` prepara requests alinhados a páginas, presos a uma revisão do mapa, exige um único descritor validado e define provider read-only com lease RAII. Code/test SHA `2b2d370866a3c57c06135d45f658ef4c137486d7`: 138/138 testes UEFI, rustfmt, Clippy default e features QEMU/GPT, build PE/COFF e smoke QEMU/OVMF; seis workflows PASS. O merge ainda está pendente neste snapshot documental.
+- **H0.4.1 — contrato integrado pela PR #46:** `physical_memory.rs` prepara requests alinhados a páginas, presos a uma revisão do mapa, exige um único descritor validado e define provider read-only com lease RAII. Code/test SHA `2b2d370866a3c57c06135d45f658ef4c137486d7`: 138/138 testes UEFI, rustfmt, Clippy default e features QEMU/GPT, build PE/COFF e smoke QEMU/OVMF; seis workflows PASS. Squash merge na `main`: `8178803af1c7872b020d1556a83134907e185805`; os seis workflows pós-merge também passaram.
 - **H0.6 — PCIe Discovery:** enumeração de root bridges, funções, capacidades e relações topológicas ainda não implementada.
 - **Gates C–F:** installer, Bootstrap, ABI de boot, ExitBootServices(), Boot Manager, Recovery e prova end-to-end ainda não implementados.
 - **P3–P5:** Platform Supervisor, isolamento IOMMU/DMA, Native Operating Environment e autoridade progressiva continuam sendo objetivos arquiteturais, não capacidades disponíveis.
