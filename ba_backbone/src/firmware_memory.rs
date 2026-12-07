@@ -177,7 +177,6 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::vec;
     use std::vec::Vec;
 
     fn region(start: u64, pages: u64, memory_type: u32) -> FirmwareMemoryRegion {
@@ -427,7 +426,7 @@ mod tests {
         assert_eq!(coverage.descriptor_start, start);
         assert_eq!(
             coverage.descriptor_end_exclusive,
-            start + 4 * UEFI_PAGE_SIZE_BYTES
+            u128::from(start + 4 * UEFI_PAGE_SIZE_BYTES)
         );
         assert_eq!(coverage.memory_type, EFI_MEMORY_TYPE_ACPI_NON_VOLATILE);
     }
