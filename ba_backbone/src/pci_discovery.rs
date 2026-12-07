@@ -11,6 +11,7 @@
 pub const MAX_ROOT_RESOURCE_DESCRIPTORS: usize = 32;
 pub const MAX_PCI_BUS_WINDOWS: usize = 8;
 pub const MAX_PCI_ROOT_BRIDGES: usize = 8;
+pub const MAX_PCI_ROOT_BRIDGES: usize = 8;
 pub const MAX_PCI_FUNCTIONS: usize = 512;
 pub const MAX_PCI_CONFIG_READS: u32 = 32_768;
 
@@ -125,6 +126,7 @@ impl PciBusWindows {
 pub enum PciResourceListError {
     Empty,
     UnknownDescriptorTag,
+    UnknownResourceType,
     InvalidDescriptorLength,
     TruncatedDescriptor,
     MissingEndTag,
@@ -207,6 +209,9 @@ pub fn parse_pci_root_bridge_resources(
 
         let descriptor = &bytes[offset..descriptor_end];
         let resource_type = descriptor[3];
+        if resource_type > 2 {
+            return Err(PciResourceListError::UnknownResourceType);
+        }
         if resource_type == 2 {
             let first = read_u64_le(descriptor, 14)?;
             let last = read_u64_le(descriptor, 22)?;
@@ -553,6 +558,10 @@ fn scan_function<A: PciConfigAccess>(
         return Ok(None);
     }
 
+    if snapshot.function_count == policy.max_functions {
+        return Err(PciDiscoveryError::FunctionCapacityExceeded);
+    }
+
     let class_register = read_config(access, snapshot, address, 0x08, policy)?;
     let header_register = read_config(access, snapshot, address, 0x0C, policy)?;
     let header_type = ((header_register >> 16) & 0xFF) as u8;
@@ -590,9 +599,6 @@ fn scan_function<A: PciConfigAccess>(
         }
     }
 
-    if snapshot.function_count == policy.max_functions {
-        return Err(PciDiscoveryError::FunctionCapacityExceeded);
-    }
     snapshot.records[snapshot.function_count] = record;
     snapshot.function_count += 1;
 
@@ -874,6 +880,24 @@ mod tests {
     }
 
     #[test]
+    fn rejects_resource_descriptors_with_reserved_resource_types() {
+        let list = resource_list(&[qword_descriptor(3, 0, 3)]);
+        assert_eq!(
+            parse_pci_root_bridge_resources(&list),
+            Err(PciResourceListError::UnknownResourceType)
+        );
+    }
+
+    #[test]
+    fn rejects_resource_lists_over_the_descriptor_limit() {
+        let descriptors = [qword_descriptor(2, 0, 0); MAX_ROOT_RESOURCE_DESCRIPTORS + 1];
+        assert_eq!(
+            parse_pci_root_bridge_resources(&resource_list(&descriptors)),
+            Err(PciResourceListError::TooManyDescriptors)
+        );
+    }
+
+    #[test]
     fn rejects_resource_lists_without_bus_ranges() {
         let descriptors = [
             qword_descriptor(0, 0x8000_0000, 0x8FFF_FFFF),
@@ -912,10 +936,7 @@ mod tests {
     fn scans_additional_functions_only_when_function_zero_is_multifunction() {
         let mut function_zero = endpoint(0, 1, 0, 0x1002, 0x731F);
         function_zero.header_type = 0x80;
-        let functions = [
-            function_zero,
-            endpoint(0, 1, 1, 0x1002, 0x731F),
-        ];
+        let functions = [function_zero, endpoint(0, 1, 1, 0x1002, 0x731F)];
         let mut fake = FakePciConfig::new(&functions);
         let snapshot = scan_pci_root_bridge(
             &mut fake,
