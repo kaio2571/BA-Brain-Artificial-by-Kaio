@@ -493,7 +493,7 @@ Security and safety requirements:
 
 ### Gate P2 — BACKBONE UEFI foundation
 
-The independent UEFI package currently exists on PR #63, not on `main` in the baseline recorded here. Its branch includes Setup, hardware discovery, Device Path/GPT evidence validation and QEMU/OVMF tests. It does not yet include installer writes, Bootstrap, kernel handoff, recovery or a complete boot path.
+The UEFI foundation and BA Setup were integrated into fork `main` by PR #43; Hosted inventory H0.1 and Platform Discovery H0.2 are also in `main`. Draft PR #44 develops H0.3/H0.4: parser-only ACPI/SMBIOS and a contract for checking entry-point prefix ranges against the UEFI Memory Map. This candidate passed 6/6 workflows on exact HEAD `71ab1f0bebb21cbb5156a4a9d57a8923df5a7a6b`, but remains outside `main` pending independent review. It does not read or map physical payloads. There is no installer, Bootstrap, kernel handoff, Recovery or complete boot path.
 
 Next:
 - update the UEFI branch against the current `main`;

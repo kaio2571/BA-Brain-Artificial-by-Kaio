@@ -6,6 +6,11 @@
 //! This module intentionally reports observations, not authority. It does not
 //! dereference firmware configuration-table payloads or modify platform state.
 
+use crate::firmware_memory::{FirmwareRangeCoverage, FirmwareRangeError, FirmwareRangePurpose};
+use crate::firmware_tables::{
+    ACPI_RSDP_V1_LEN, ACPI_RSDP_V2_MIN_LEN, SMBIOS_32_ENTRY_POINT_MIN_LEN,
+    SMBIOS_64_ENTRY_POINT_MIN_LEN,
+};
 use uefi::table::cfg::ConfigTableEntry;
 
 /// Count of one known UEFI configuration-table GUID and its non-null pointers.
@@ -16,10 +21,15 @@ use uefi::table::cfg::ConfigTableEntry;
 pub struct ConfigTableObservation {
     pub entries: u32,
     pub non_null_addresses: u32,
+    /// Entries beyond the first occurrence of this GUID, forbidden by UEFI.
+    pub duplicate_entries: u32,
 }
 
 impl ConfigTableObservation {
     fn observe(&mut self, address_is_non_null: bool) {
+        if self.entries > 0 {
+            self.duplicate_entries = self.duplicate_entries.saturating_add(1);
+        }
         self.entries = self.entries.saturating_add(1);
         if address_is_non_null {
             self.non_null_addresses = self.non_null_addresses.saturating_add(1);
@@ -63,6 +73,115 @@ pub fn summarize_firmware_config_tables(
             _ => {
                 summary.unknown_entry_count = summary.unknown_entry_count.saturating_add(1);
             }
+        }
+    }
+
+    summary
+}
+
+/// Per-GUID outcome counts for memory-map coverage checks.
+///
+/// A covered range is still only metadata evidence. It does not prove that the
+/// bytes were read, mapped, parsed, or authorized for a later dereference.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct FirmwareConfigTableRangeObservation {
+    pub entries: u32,
+    pub covered_ranges: u32,
+    pub rejected_ranges: u32,
+    /// Entries beyond the first occurrence of this GUID, forbidden by UEFI.
+    pub duplicate_entries: u32,
+}
+
+impl FirmwareConfigTableRangeObservation {
+    fn observe(&mut self, result: Result<FirmwareRangeCoverage, FirmwareRangeError>) {
+        self.entries = self.entries.saturating_add(1);
+        if result.is_ok() {
+            self.covered_ranges = self.covered_ranges.saturating_add(1);
+        } else {
+            self.rejected_ranges = self.rejected_ranges.saturating_add(1);
+        }
+    }
+}
+
+/// Memory-map range coverage results for the known UEFI ACPI/SMBIOS GUIDs.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct FirmwareConfigTableRangeSummary {
+    pub acpi_1_0: FirmwareConfigTableRangeObservation,
+    pub acpi_2_0: FirmwareConfigTableRangeObservation,
+    pub smbios_legacy: FirmwareConfigTableRangeObservation,
+    pub smbios_3: FirmwareConfigTableRangeObservation,
+}
+
+/// Validate only the minimum entry-point prefix ranges advertised by known
+/// Configuration Table GUIDs. The validator must inspect the same live memory-map
+/// snapshot for each entry and must never dereference the supplied address.
+pub fn summarize_firmware_config_table_ranges<F>(
+    entries: &[ConfigTableEntry],
+    mut validate: F,
+) -> FirmwareConfigTableRangeSummary
+where
+    F: FnMut(u64, usize, FirmwareRangePurpose) -> Result<FirmwareRangeCoverage, FirmwareRangeError>,
+{
+    let mut summary = FirmwareConfigTableRangeSummary::default();
+
+    fn count_guid(entries: &[ConfigTableEntry], guid: uefi::Guid) -> u32 {
+        entries
+            .iter()
+            .filter(|entry| entry.guid == guid)
+            .fold(0_u32, |count, _| count.saturating_add(1))
+    }
+
+    fn reject_duplicate_guid(observation: &mut FirmwareConfigTableRangeObservation, count: u32) {
+        if count > 1 {
+            observation.entries = count;
+            observation.rejected_ranges = count;
+            observation.duplicate_entries = count.saturating_sub(1);
+        }
+    }
+
+    let acpi_1_count = count_guid(entries, ConfigTableEntry::ACPI_GUID);
+    let acpi_2_count = count_guid(entries, ConfigTableEntry::ACPI2_GUID);
+    let smbios_legacy_count = count_guid(entries, ConfigTableEntry::SMBIOS_GUID);
+    let smbios_3_count = count_guid(entries, ConfigTableEntry::SMBIOS3_GUID);
+
+    reject_duplicate_guid(&mut summary.acpi_1_0, acpi_1_count);
+    reject_duplicate_guid(&mut summary.acpi_2_0, acpi_2_count);
+    reject_duplicate_guid(&mut summary.smbios_legacy, smbios_legacy_count);
+    reject_duplicate_guid(&mut summary.smbios_3, smbios_3_count);
+
+    // UEFI 2.11 §4.6 permits at most one instance of each configuration-table
+    // type. When a known GUID is duplicated, reject every candidate for that
+    // type and do not let enumeration order select a pointer.
+    for entry in entries {
+        let address = entry.address as usize as u64;
+        match entry.guid {
+            ConfigTableEntry::ACPI_GUID if acpi_1_count == 1 => summary.acpi_1_0.observe(validate(
+                address,
+                ACPI_RSDP_V1_LEN,
+                FirmwareRangePurpose::AcpiTable,
+            )),
+            ConfigTableEntry::ACPI2_GUID if acpi_2_count == 1 => {
+                summary.acpi_2_0.observe(validate(
+                    address,
+                    ACPI_RSDP_V2_MIN_LEN,
+                    FirmwareRangePurpose::AcpiTable,
+                ));
+            }
+            ConfigTableEntry::SMBIOS_GUID if smbios_legacy_count == 1 => {
+                summary.smbios_legacy.observe(validate(
+                    address,
+                    SMBIOS_32_ENTRY_POINT_MIN_LEN,
+                    FirmwareRangePurpose::SmbiosTable,
+                ));
+            }
+            ConfigTableEntry::SMBIOS3_GUID if smbios_3_count == 1 => {
+                summary.smbios_3.observe(validate(
+                    address,
+                    SMBIOS_64_ENTRY_POINT_MIN_LEN,
+                    FirmwareRangePurpose::SmbiosTable,
+                ));
+            }
+            _ => {}
         }
     }
 
@@ -382,7 +501,7 @@ mod tests {
             0,
             0,
         );
-        let extended1 = registers(0, 0, (1 << 2), (1 << 20) | (1 << 29));
+        let extended1 = registers(0, 0, 1 << 2, (1 << 20) | (1 << 29));
         let inventory = decode_cpuid_snapshot(
             registers(7, 0, 0, 0),
             Some(leaf1),
@@ -462,6 +581,53 @@ mod tests {
     }
 
     #[test]
+    fn firmware_table_range_summary_checks_each_known_pointer_with_its_prefix_policy() {
+        let entries = [
+            config_entry(ConfigTableEntry::ACPI_GUID, true),
+            config_entry(ConfigTableEntry::ACPI2_GUID, true),
+            config_entry(ConfigTableEntry::SMBIOS_GUID, true),
+            config_entry(ConfigTableEntry::SMBIOS3_GUID, true),
+            config_entry(ConfigTableEntry::ESRT_GUID, true),
+        ];
+        let mut calls = 0_u32;
+        let summary =
+            summarize_firmware_config_table_ranges(&entries, |address, length, purpose| {
+                calls += 1;
+                assert_ne!(address, 0);
+                assert!(length > 0);
+                match purpose {
+                    FirmwareRangePurpose::AcpiTable => {
+                        assert!(length == ACPI_RSDP_V1_LEN || length == ACPI_RSDP_V2_MIN_LEN);
+                    }
+                    FirmwareRangePurpose::SmbiosTable => {
+                        assert!(
+                            length == SMBIOS_32_ENTRY_POINT_MIN_LEN
+                                || length == SMBIOS_64_ENTRY_POINT_MIN_LEN
+                        );
+                    }
+                }
+                if length == ACPI_RSDP_V1_LEN || length == SMBIOS_32_ENTRY_POINT_MIN_LEN {
+                    Ok(FirmwareRangeCoverage {
+                        physical_start: address,
+                        length: u32::try_from(length).unwrap(),
+                        descriptor_start: 0,
+                        descriptor_end_exclusive: 4096,
+                        memory_type: 9,
+                    })
+                } else {
+                    Err(FirmwareRangeError::NotMapped)
+                }
+            });
+
+        assert_eq!(calls, 4);
+        assert_eq!(summary.acpi_1_0.entries, 1);
+        assert_eq!(summary.acpi_1_0.covered_ranges, 1);
+        assert_eq!(summary.acpi_2_0.rejected_ranges, 1);
+        assert_eq!(summary.smbios_legacy.covered_ranges, 1);
+        assert_eq!(summary.smbios_3.rejected_ranges, 1);
+    }
+
+    #[test]
     fn firmware_table_summary_preserves_duplicate_guid_observations() {
         let entries = [
             config_entry(ConfigTableEntry::ACPI2_GUID, true),
@@ -470,5 +636,28 @@ mod tests {
         let summary = summarize_firmware_config_tables(&entries);
         assert_eq!(summary.acpi_2_0.entries, 2);
         assert_eq!(summary.acpi_2_0.non_null_addresses, 2);
+        assert_eq!(summary.acpi_2_0.duplicate_entries, 1);
+    }
+
+    #[test]
+    fn duplicate_configuration_table_guids_fail_closed_without_validating_either_pointer() {
+        let entries = [
+            config_entry(ConfigTableEntry::ACPI2_GUID, true),
+            config_entry(ConfigTableEntry::ACPI2_GUID, false),
+            config_entry(ConfigTableEntry::SMBIOS3_GUID, true),
+        ];
+        let mut validation_calls = 0_u32;
+        let summary = summarize_firmware_config_table_ranges(&entries, |_, _, _| {
+            validation_calls += 1;
+            Err(FirmwareRangeError::NotMapped)
+        });
+
+        assert_eq!(validation_calls, 1);
+        assert_eq!(summary.acpi_2_0.entries, 2);
+        assert_eq!(summary.acpi_2_0.covered_ranges, 0);
+        assert_eq!(summary.acpi_2_0.rejected_ranges, 2);
+        assert_eq!(summary.acpi_2_0.duplicate_entries, 1);
+        assert_eq!(summary.smbios_3.entries, 1);
+        assert_eq!(summary.smbios_3.rejected_ranges, 1);
     }
 }

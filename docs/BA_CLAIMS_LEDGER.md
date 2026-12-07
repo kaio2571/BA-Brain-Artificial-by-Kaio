@@ -5,7 +5,7 @@ SPDX-License-Identifier: GPL-3.0-only
 
 **Snapshot funcional de código:** `b9842715c928a8afc50cb4e0cd18a0c7e7fc1fc1`  
 **Snapshot Stage 0 de documentação/workflows e CI:** `161309009e5f8eadf59c457859d83933ec80b75a`  
-**Último incremento funcional integrado:** PR #42, squash merge `3f1b129a90e81ad4c0426c22c6325e4ebe294056`; a PR #39 (`ae3be53cf94fdc208b3db313ee5b62c91e5b0bd6`) é marco de continuidade anterior. O HEAD corrente de `main` é dinâmico e deve ser obtido do Git.  
+**Último incremento funcional integrado:** PR #43, squash merge `e55407fd2b1ef33acc8aa05285784c9a783667d3`; a PR #42 (`3f1b129a90e81ad4c0426c22c6325e4ebe294056`) é o marco anterior do ciclo adaptativo/feedback. PR #43 integrou a fundação UEFI, Hosted inventory H0.1 e Platform Discovery H0.2. H0.3/H0.4 estão em Draft PR #44 e ainda não integram a `main`. O HEAD corrente de `main` é dinâmico e deve ser obtido do Git.  
 **Branch:** `main`  
 **Data desta reconciliação:** 2026-12-06
 
@@ -179,18 +179,18 @@ Cada novo commit que introduza capacidade ou evidência deve acrescentar uma lin
 | Causal workload benefit / market readiness | No real-workload campaign or product acceptance | **NOT RUN** | No claim made |
 
 
-## BA BACKBONE / HCIS — candidate integration branch (2026-12-06)
+## BA BACKBONE — PR #43 integrada; H0.3 validado em CI na Draft PR #44 (2026-12-06)
 
 | Alegação | Referência | Evidência | Estado / limite |
 |---|---|---|---|
-| UEFI Foundation A/B builds and boots in OVMF | Fork code/test HEAD `7e4b00cce9ff6e3889c88787c6f07b220c27ff8f`; source upstream PR #63 HEAD `c94a25dad4027a298aac04a05b1180a41ad851ae` | Fork workflow `47710020784` and push `47709920611`; 56 unit tests, format, Clippy, PE/COFF build and QEMU/OVMF smoke. Log: `PASS: OVMF booted BA Setup; the read-only probe validated primary/backup GPT; the identity assessor detected duplicate Disk GUIDs and duplicate Partition GUIDs across three disposable disks.` | **PASS — software/VM only**; QEMU `1:10.2.1+ds-1ubuntu3.4`, OVMF `2025.11-3ubuntu7.4`; no physical Zyphon proof or installer |
+| UEFI Foundation A/B builds and boots in OVMF | PR #43 final PR HEAD `e6b166fb29b3ec7457d3b09cadee5d9a59932e3f`; source upstream PR #63 HEAD `c94a25dad4027a298aac04a05b1180a41ad851ae` | UEFI workflow [`47712452422`](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47712452422); 63 unit tests, format, Clippy default + `qemu-smoke,gpt-probe`, PE/COFF and QEMU/OVMF read-only smoke. PR #43 closed with 7/7 workflows and 14/14 check-runs successful; merge `e55407fd2b1ef33acc8aa05285784c9a783667d3` | **PASS — software/VM only**; no physical Zyphon proof or installer |
 | BACKBONE H/S/N platform architecture | Upstream PR #73 HEAD `1e3778c74d15c38ac16056dfbfad6b5ac1bfda66` | Imported document `docs/BA_BACKBONE_PLATFORM_ARCHITECTURE.md` | **SPECIFICATION**; no Sovereign supervisor, hypervisor, Native kernel or Operating Environment Manager |
 | HCIS architecture and capability audit | Upstream PR #104 HEAD `be3548b471a03c955ed1c95224da4e03551e4e25` | `docs/BA_HARDWARE_COMPATIBILITY_AND_INITIALIZATION.md`; dated historical audit | **SPECIFICATION**; no driver resolver, package coordinator, installer or offline recovery |
-| Linux PCI/USB Hosted inventory H0.1 | Fork code/test HEAD `7e4b00cce9ff6e3889c88787c6f07b220c27ff8f`; source upstream PR #105 HEAD `4be81bd1efa69c7a16f7784576a90101b780b4fa` | BA Core workflow `47710020738`: 389 tests pass under Rust stable and 1.75, including the 8 Linux inventory tests and 4 example tests | **PASS — fork software/fixtures**; read-only only; no physical Zyphon test in this fork and no driver/compatibility authority |
-| Physical Zyphon validation of fork BACKBONE | No fork execution log for the candidate SHA | No UEFI cold boot / installer / handoff log | **NOT RUN** |
-| Installer, Bootstrap, `ExitBootServices()`, Boot Manager and Recovery | No implementation artifact in the candidate scope | Gates C–F of `BA_BACKBONE_UEFI_FOUNDATION.md` | **NOT IMPLEMENTED** |
+| Linux PCI/USB Hosted inventory H0.1 | PR #43 final PR HEAD `e6b166fb29b3ec7457d3b09cadee5d9a59932e3f`; source upstream PR #105 HEAD `4be81bd1efa69c7a16f7784576a90101b780b4fa` | BA Core workflow [`47712452420`](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47712452420): 389 library tests on Rust stable and 1.75, including the 8 Linux inventory tests and 4 example tests | **PASS — fork software/fixtures**; read-only only; physical Zyphon inventory and driver/compatibility authority not claimed |
+| Physical Zyphon validation of fork BACKBONE | No physical execution receipt bound to the merged PR #43 SHA | No cold boot / physical installer / kernel handoff log | **NOT RUN** |
+| Installer, Bootstrap, `ExitBootServices()`, Boot Manager and Recovery | No implementation artifact in merged main | Gates C–F of `BA_BACKBONE_UEFI_FOUNDATION.md` | **NOT IMPLEMENTED** |
 
-The H0.1 source module is read-only and separate from BA Core telemetry. The QEMU/OVMF smoke validates only the firmware application path and the disposable virtual GPT fixtures; it does not prove installation or physical hardware boot. No upstream run or host result is promoted to a fork claim without a matching fork SHA.
+The H0.1 source module is read-only and separate from BA Core telemetry. The QEMU/OVMF smoke validates only the firmware application path and disposable virtual GPT fixtures; it does not prove installation or physical hardware boot. The merged PR #43 passed 7/7 PR workflows and 14/14 check-runs on exact HEAD `e6b166fb29b3ec7457d3b09cadee5d9a59932e3f`. The maintainer waived independent review; no independent technical approval is claimed. No upstream result is promoted to a fork claim without a matching fork SHA.
 
 
 ### BACKBONE — exact-HEAD validation receipt
@@ -216,7 +216,21 @@ Todos os 7 workflows de pull request terminaram em sucesso no HEAD `7e4b00cce9ff
 | UEFI Configuration Table reconhece GUIDs ACPI/SMBIOS | Mesmo code/test HEAD; `uefi::system::with_config_table` | Testes de contagem, ponteiros nulos e duplicatas; execução BA Setup no OVMF | **PASS — presença somente**; conteúdo, checksum, versão e endereços das tabelas não foram lidos/validados |
 | BA Setup continua inicializando após H0.2 e valida GPT read-only em fixtures descartáveis | Mesmo code/test HEAD; [PR run `47712195496`](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47712195496) | 63 testes da crate (56 baseline + 7 H0.2), fmt, Clippy default + features, PE/COFF e QEMU/OVMF; o log confirma GPT primária/backup e GUIDs duplicados em três discos descartáveis | **PASS — software/VM**; não é instalação nem boot físico |
 | H0.2 e regressões relacionadas passam na integração do fork | Mesmo code/test HEAD; 7 workflows PR e 13 check-runs | BA Core stable/1.75, Bridge, K.BA Runtime, Adaptive Cycle, RAPL, License e BACKBONE UEFI | **PASS — software**; exatidão limitada ao SHA indicado |
-| Gate B é inventário de plataforma completo | Ainda não há parser ACPI/SMBIOS, topologia SMP/cache/NUMA ou enumerador PCIe completo | Apenas CPUID do núcleo atual e presença de GUIDs de firmware | **NOT COMPLETE**; próximos incrementos necessários antes de consumir tabelas físicas |
+| Gate B é inventário de plataforma completo | O parser de payloads ACPI/SMBIOS e a topologia SMP/cache/NUMA/PCIe ainda não estão integrados à main | CPUID do núcleo atual e presença de GUIDs de firmware estão na main; parser puro H0.3 está somente na Draft PR #44 | **NOT COMPLETE**; H0.4 deve provar range/mapping antes de qualquer leitura física |
 | BACKBONE instalado e boot físico no Zyphon | Nenhum log físico ligado ao SHA | Nenhum cold boot, instalação ou handoff de kernel executado no hardware | **NOT RUN** |
 
-**Limite geral:** a revisão independente do diff e dos contratos de autoridade ainda está pendente. O merge da PR #43 não é autorizado por esta evidência isoladamente.
+### H0.3 / H0.4 — ACPI/SMBIOS parser and UEFI range contract (Draft PR #44)
+
+| Alegação | Referência | Evidência | Estado / limite |
+|---|---|---|---|
+| H0.3 valida RSDP/SDT/RSDT/XSDT e SMBIOS 2.x/3.x | Branch `integration/ba-backbone-firmware-tables-h0.3`; PR [#44](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/pull/44) | `ba_backbone/src/firmware_tables.rs`; parser puro, bounded, sem alocação/unsafe e sobre slices fornecidos | **PASS — testado por fixtures**; não lê firmware físico |
+| H0.3 respeita SMBIOS 2.1 e versões posteriores | Mesmo HEAD; walker SMBIOS | SMBIOS pre-2.2 (2.0/2.1) exige contagem e tamanho exato sem Type 127; SMBIOS 2.2+ exige Type 127, aceita comprimento variável e reporta bytes restantes no buffer limitado | **PASS — 94 testes da crate no SHA exato** |
+| H0.4 cobre por inteiro o prefixo da entry point em uma região de memória autorizada | `ba_backbone/src/firmware_memory.rs`, `platform_discovery.rs`, `hardware_discovery.rs` | UEFI Memory Map capturado uma vez; ACPI e SMBIOS usam allowlists diferentes; sem juntar descritores adjacentes; limite de 1.024 descritores | **PASS — contrato de cobertura somente**; não é mapping/dereference |
+| H0.4 representa o limite físico 2^64 e rejeita overflow | `FirmwareRangeCoverage.descriptor_end_exclusive: u128` | Teste específico de intervalo válido terminando exatamente em 2^64; intervalos acima do espaço são rejeitados | **PASS — software** |
+| GUIDs UEFI padrão duplicados não selecionam ponteiro por ordem de enumeração | `summarize_firmware_config_table_ranges` | GUID duplicado resulta em todos candidatos rejeitados; teste comprova que validador não é chamado para duplicatas | **PASS — fail closed** |
+| CI do conjunto H0.3/H0.4 conclui software/VM no SHA exato | Code/test SHA `e24a7523e6251b8d33f21e630e5593b6dd0eeb81` | UEFI [`47721549658`](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47721549658): 94 testes, fmt, Clippy default/QEMU, UEFI PE/COFF e QEMU/OVMF; BA Core [`47721549654`](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47721549654); K.BA [`47721549793`](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47721549793); Bridge [`47721549639`](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47721549639); RAPL [`47721549666`](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47721549666); License [`47721549705`](https://github.com/kaio2571/BA-Brain-Artificial-by-Kaio/actions/runs/47721549705) | **PASS 6/6 workflows**; Draft PR #44 não integrada à main |
+| O BACKBONE lê, mapeia e valida payloads físicos ACPI/SMBIOS | Nenhuma implementação de mapping/read nesta PR | H0.4 só valida prefixo de entry point; parsers H0.3 recebem slices do chamador | **NOT IMPLEMENTED**; não afirmar acesso físico ou checksum de tabelas vivas |
+| MADT/SRAT/SLIT/MCFG fornecem topologia operacional | Sem parsers específicos nem dados reconciliados com CPUID | H0.3/H0.4 não extraem CPU/APIC/NUMA/PCIe | **NOT IMPLEMENTED** |
+| Revisão técnica independente da PR #44 foi aprovada | Nenhuma review submission/inline thread registrada | PR permanece Draft e sem parecer independente | **PENDING** |
+
+**Limite geral:** H0.3/H0.4 passam validação de software/VM no SHA declarado. Isso não significa PR integrada, leitura física, instalação ou boot físico no Zyphon. A PR #44 permanece Draft até revisão independente e decisão de integração.
