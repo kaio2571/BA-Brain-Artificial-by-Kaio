@@ -493,7 +493,7 @@ Security and safety requirements:
 
 ### Gate P2 — BACKBONE UEFI foundation
 
-PR #43 integrou UEFI Foundation, BA Setup, Hosted inventory H0.1 e Platform Discovery H0.2. PR #44 integrou H0.3/H0.4. PR #45 integrou H0.5 e o mapa arquitetural mestre em `main` no commit `b0b76d1debc626bea00e65b0ca85bf81cca3b9e4`.
+PR #43 integrou UEFI Foundation, BA Setup, Hosted inventory H0.1 e Platform Discovery H0.2. PR #44 integrou H0.3/H0.4. PR #45 integrou H0.5 e o mapa arquitetural mestre. PR #46 integrou o contrato H0.4.1. PR #47 integrou H0.6 no squash `ddd21b3d59682df1716ecd5ccf029b14b00ccb64`.
 
 Estado atual:
 - **H0.1:** Linux PCI/USB inventory read-only para o modo Hosted.
@@ -501,13 +501,14 @@ Estado atual:
 - **H0.3:** parsers ACPI RSDP/SDT/RSDT/XSDT e SMBIOS 2.x/3.x sobre slices.
 - **H0.4:** range coverage no UEFI Memory Map; não cria mapping ou dereference.
 - **H0.5:** parsers bounded MADT/SRAT/SLIT/MCFG sobre buffers fornecidos; não lê tabelas físicas nem acessa PCI config space.
-- **H0.4.1 — integrado:** a camada de contrato para mapping read-only e lifecycle foi integrada pela PR #46 no squash `8178803af1c7872b020d1556a83134907e185805`; passou 138/138 testes UEFI + 6/6 workflows de PR no code/test SHA `2b2d370866a3c57c06135d45f658ef4c137486d7` e 6/6 workflows pós-merge. O backend físico continuará pendente até existir um provider real com ownership e handoff definidos.
+- **H0.4.1 — integrado:** contrato de mapping read-only/lifecycle com request page-aligned, revisão do mapa e lease RAII. Não cria mapping físico; provider real e page tables continuam pendentes.
+- **H0.6 — integrado pela PR #47:** descoberta PCI read-only por root bridge UEFI. Até 8 root bridges; 32 resource descriptors e 8 bus windows/root; até 512 funções e 32.768 config reads/root. Lê apenas DWORDs 0x00/0x08/0x0C/0x18; valida bus windows de bridges e resolve parent quando inequívoco. Code/test SHA `45b62e6f13b2beb7eb89faa4f614f011868a3974`: 160 testes, Clippy default/QEMU, PE/COFF e OVMF smoke com marcador após leitura PCI; squash `ddd21b3d59682df1716ecd5ccf029b14b00ccb64`.
 
 Próximos:
 - projetar o provider físico de mapping somente depois de definir Bootstrap, ownership do mapa e handoff de páginas;
 - implementar o provider físico somente no contexto de Bootstrap/kernel que possua o mapa e a vida útil das páginas;
 - reconciliar topologia ACPI com CPUID, SMBIOS e inventário de dispositivos sem extrapolar observações;
-- implementar PCIe discovery read-only com barreiras de autoridade;
+- ampliar a evidência PCIe sem writes: capacidades padrão/estendidas, BAR/resource topology por APIs explicitamente read-only, deduplicação de root bridges e escopo de identidade; manter BAR sizing, MMIO, DMA, interrupts e driver binding em gates separados;
 - projetar installer em disco virtual descartável, Bootstrap e boot-information ABI versionada;
 - implementar `ExitBootServices()` com retry limitado, Boot Manager e Recovery;
 - validar end-to-end em QEMU/OVMF antes de qualquer validação física.
@@ -608,6 +609,6 @@ The platform architecture above remains the normative responsibility model; this
 - **H0.4:** UEFI Memory Map interval coverage contract for minimum firmware entry-point ranges.
 - **Validation:** PR #44 code/test SHA `e24a7523e6251b8d33f21e630e5593b6dd0eeb81` passed 6/6 PR workflows, including 94 UEFI crate tests and QEMU/OVMF; final documentation HEAD and merge SHA each passed six workflows.
 
-**Implementation status after PR #46:** UEFI Foundation, H0.1–H0.5 and the H0.4.1 mapping-contract layer are integrated in `main` at `8178803af1c7872b020d1556a83134907e185805`. H0.5 parsers operate on caller-supplied buffers only. H0.4.1 passed 138 UEFI tests, all six PR workflows on code/test SHA `2b2d370866a3c57c06135d45f658ef4c137486d7`, and all six post-merge workflows. A concrete physical mapper, live firmware-table reads, PCIe config-space access, installer, Bootstrap, `ExitBootServices()`, Boot Manager, Recovery, Platform Supervisor, hypervisor, IOMMU/DMA enforcement and Native environment remain unimplemented. No physical BACKBONE cold boot has been validated on Zyphon. The PR #45 independent review was waived by explicit owner authorization; no independent review verdict is claimed.
+**Implementation status after PR #47:** UEFI Foundation, H0.1–H0.6 and the H0.4.1 mapping-contract layer are integrated in `main` at `ddd21b3d59682df1716ecd5ccf029b14b00ccb64`. H0.5 parsers remain limited to caller-supplied slices. H0.6 reads only the enumerated PCI Configuration DWORD offsets through EFI Root Bridge I/O, subject to explicit per-root bounds; it does not write configuration or access BAR/MMIO/I/O/DMA/interrupts/drivers. Code/test SHA `45b62e6f13b2beb7eb89faa4f614f011868a3974` passed 160 tests, rustfmt, Clippy default/QEMU, UEFI PE/COFF and OVMF smoke with a successful PCI-read marker. A concrete physical mapper, live firmware-table reads, BAR/resource allocation, driver control, installer, Bootstrap, `ExitBootServices()`, Boot Manager, Recovery, Platform Supervisor, hypervisor, IOMMU/DMA enforcement and Native environment remain unimplemented. No physical BACKBONE cold boot has been validated on Zyphon. No independent review submission is claimed for PR #47; the owner-authorized autonomous integration is not independent technical approval.
 
 This status note does not change the authority boundaries defined above: Hosted remains host-controlled; Sovereign and Native remain target modes, not implemented capabilities. See [BA_IMPLEMENTATION_STATUS.md](BA_IMPLEMENTATION_STATUS.md) and [BA_CLAIMS_LEDGER.md](BA_CLAIMS_LEDGER.md) for canonical maturity and exact claims.
